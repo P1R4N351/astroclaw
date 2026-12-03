@@ -79,7 +79,7 @@ export function portableRelativePath(rootDir: string, filePath: string) {
   return path.relative(rootDir, filePath).split(path.sep).join("/");
 }
 
-function hashInputFiles(
+export function hashInputFiles(
   rootDir: string,
   files: string[],
   fsImpl: typeof fs,
@@ -252,7 +252,7 @@ export function resolveTsdownCompilerFiles() {
   ];
 }
 
-function resolveTsdownCompilerIdentity() {
+export function resolveTsdownCompilerIdentity() {
   const hash = createHash("sha256");
   for (const file of resolveTsdownCompilerFiles()) {
     hash.update(fs.readFileSync(file));
