@@ -1,6 +1,13 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 
+export type GatewayWebSocketTargetOptions = {
+  url?: string;
+  tlsFingerprint?: string;
+  /** Original TLS peer hostname or IP when the transport endpoint is translated. */
+  tlsServerName?: string;
+};
+
 // Load ws below its package entry so Bun cannot substitute its smaller built-in adapter.
 const require = createRequire(import.meta.url);
 const wsPackageRoot = path.dirname(require.resolve("ws/package.json"));
