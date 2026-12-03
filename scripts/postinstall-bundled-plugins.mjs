@@ -6,6 +6,7 @@ import {
   existsSync,
   lstatSync,
   opendirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmdirSync,
@@ -352,6 +353,28 @@ export function isSourceCheckoutRoot(params) {
     pathExists(join(params.packageRoot, "src")) &&
     pathExists(join(params.packageRoot, "extensions"))
   );
+}
+
+// The explicit source build discards plugin-local installs so the bundler
+// resolves dependencies from the workspace root.
+export function pruneBundledPluginSourceNodeModules({
+  extensionsDir = join(DEFAULT_PACKAGE_ROOT, "extensions"),
+  existsSync: pathExists = existsSync,
+  lstatSync: statPath = lstatSync,
+  readdirSync: readDirectory = readdirSync,
+  rmSync: removePath = rmSync,
+} = {}) {
+  if (!pathExists(extensionsDir) || !statPath(extensionsDir).isDirectory()) {
+    return;
+  }
+  for (const entry of readDirectory(extensionsDir, { withFileTypes: true })) {
+    if (entry.isDirectory() && pathExists(join(extensionsDir, entry.name, "package.json"))) {
+      removePath(join(extensionsDir, entry.name, "node_modules"), {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
 }
 
 export function runBundledPluginPostinstall(params = {}) {

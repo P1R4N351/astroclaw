@@ -13,6 +13,7 @@ import {
   isSourceCheckoutRoot,
   isDirectPostinstallInvocation,
   MAX_INSTALLED_DIST_SCAN_ENTRIES,
+  pruneBundledPluginSourceNodeModules,
   pruneInstalledPackageDist,
   runBundledPluginPostinstall,
 } from "../../scripts/postinstall-bundled-plugins.mjs";
@@ -21,6 +22,32 @@ import { createScriptTestHarness } from "./test-helpers.js";
 
 const { createTempDirAsync } = createScriptTestHarness();
 const quietLog = () => ({ log: vi.fn(), warn: vi.fn() });
+
+it("prunes only generated dependencies in real source plugin directories", async () => {
+  const root = await createTempDirAsync("source-plugin-prune-");
+  await writeFiles(root, [
+    "extensions/plugin/package.json",
+    "extensions/plugin/node_modules/generated/package.json",
+    "extensions/fixtures/node_modules/fixture",
+    "external/package.json",
+    "external/node_modules/keep",
+    "node_modules/keep",
+  ]);
+  const extensionsDir = path.join(root, "extensions");
+  await fs.symlink(path.join(root, "external"), path.join(extensionsDir, "linked"), "junction");
+  pruneBundledPluginSourceNodeModules({ extensionsDir });
+  pruneBundledPluginSourceNodeModules({ extensionsDir });
+  await expect(fs.access(path.join(extensionsDir, "plugin", "node_modules"))).rejects.toMatchObject(
+    {
+      code: "ENOENT",
+    },
+  );
+  await fs.access(path.join(extensionsDir, "plugin", "package.json"));
+  await fs.access(path.join(extensionsDir, "fixtures", "node_modules", "fixture"));
+  await fs.access(path.join(root, "external", "node_modules", "keep"));
+  await fs.access(path.join(root, "node_modules", "keep"));
+});
+
 function prune(
   packageRoot: string,
   expected: string[],
