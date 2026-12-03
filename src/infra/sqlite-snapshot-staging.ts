@@ -331,7 +331,7 @@ export async function createSqliteSnapshotStagingDirectory(
   }
 }
 
-async function allocateSqliteSnapshotStagingDirectory(
+export async function allocateSqliteSnapshotStagingDirectory(
   root = resolvePrivateSqliteSnapshotStagingRoot(),
   allowLegacyWorker = false,
   signal?: AbortSignal,

@@ -1,4 +1,4 @@
-import { createPluginRuntimeProcessEntrypoint } from "openclaw/plugin-sdk/process-runtime";
+import { createPluginRuntimeProcessEntrypoint } from "astroclaw/plugin-sdk/process-runtime";
 
 export const documentExtractorWorkerEntrypoint = createPluginRuntimeProcessEntrypoint(
   "documentExtractor",

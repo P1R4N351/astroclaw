@@ -682,6 +682,23 @@ export function acquireStateDatabaseHandleExclusion(params: CoordinatorOptions) 
   };
 }
 
+/** A detached read must not reuse an expired source lease. */
+export function assertStateDatabaseSourceReadContext(databasePath: string): void {
+  const pathname = resolveLifecycleCoordinatorPath("state-handles", {
+    databasePath,
+    runtimeDirectory: resolveStateLifecycleRuntimeDirectory(),
+    uid: typeof process.getuid === "function" ? process.getuid() : undefined,
+  });
+  const scope = sourceReadScopes.getStore()?.get(pathname);
+  if (!scope) {
+    return;
+  }
+  if (!scope.active) {
+    throw new SqliteCoordinatorError("SQLite source read scope is closed");
+  }
+  scope.assertCurrent();
+}
+
 /** Only a live process-local exclusion owner may copy its already-drained source. */
 export function hasStateDatabaseSourceExclusion(databasePath: string): boolean {
   const pathname = resolveLifecycleCoordinatorPath("state-handles", {

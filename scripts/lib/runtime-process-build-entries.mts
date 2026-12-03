@@ -1,6 +1,6 @@
-import { documentExtractorWorkerEntrypoint } from "../../extensions/document-extract/document-extractor-worker-entrypoint.ts";
 import { memoryCpuProcessEntrypoints } from "../../extensions/memory-core/src/memory/manager-cpu-entrypoints.ts";
 import { vectorKnnProcessEntrypoint } from "../../extensions/memory-core/src/memory/manager-search-knn-entrypoint.ts";
+import { createPluginRuntimeProcessEntrypoint } from "../../src/infra/runtime-process-manifest.ts";
 import {
   createRuntimeProcessBuildEntries,
   runtimeProcessCoreEntrypoints,
@@ -9,7 +9,13 @@ import {
 export const runtimeProcessBuildEntrypoints = [
   ...runtimeProcessCoreEntrypoints,
   vectorKnnProcessEntrypoint,
-  documentExtractorWorkerEntrypoint,
+  createPluginRuntimeProcessEntrypoint(
+    "documentExtractor",
+    new URL(
+      "../../extensions/document-extract/document-extractor-worker-entrypoint.ts",
+      import.meta.url,
+    ).href,
+  ),
   ...Object.values(memoryCpuProcessEntrypoints),
 ];
 export const runtimeProcessBuildEntries = createRuntimeProcessBuildEntries(

@@ -72,7 +72,7 @@ export const WORKER_PROTOCOL_MAX_FEATURES = 64;
 export const WORKER_PROTOCOL_MAX_FEATURE_LENGTH = 128;
 export const WORKER_TRANSCRIPT_MAX_BATCH_MESSAGES = 64;
 export const WORKER_TRANSCRIPT_MAX_CONTENT_PARTS = 128;
-export const WORKER_TRANSCRIPT_MAX_JSON_DEPTH = 32;
+export { WORKER_TRANSCRIPT_MAX_JSON_DEPTH } from "./worker-protocol-primitives.js";
 // Keep the largest valid nested-session request below the frame ceiling even
 // when every bounded string requires six-byte JSON escaping.
 export const WORKER_SESSION_TOOL_MAX_TEXT_LENGTH = 8 * 1024;

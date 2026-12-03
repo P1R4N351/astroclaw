@@ -145,3 +145,25 @@ export function isSqliteCorruptionError(error: unknown): boolean {
   const primaryCode = sqlitePrimaryResultCode(error);
   return primaryCode === SQLITE_CORRUPT_RESULT_CODE || primaryCode === SQLITE_NOTADB_RESULT_CODE;
 }
+
+const nativeOpenFailures = new WeakSet<object>();
+
+export function markSqliteNativeOpenFailure(error: unknown): void {
+  if (error !== null && typeof error === "object") {
+    nativeOpenFailures.add(error);
+  }
+}
+
+/** Record the native effect without changing its error or tagging surrounding authority checks. */
+export function withSqliteNativeOpen<T>(open: () => T): T {
+  try {
+    return open();
+  } catch (error) {
+    markSqliteNativeOpenFailure(error);
+    throw error;
+  }
+}
+
+export function isSqliteNativeOpenFailure(error: unknown): boolean {
+  return error !== null && typeof error === "object" && nativeOpenFailures.has(error);
+}

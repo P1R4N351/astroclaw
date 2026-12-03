@@ -1,13 +1,14 @@
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
-import { SCHEMA_MAP_KEYS, SCHEMA_NESTED_KEYS } from "./schema-walk.js";
-import { inheritToolSchemaTruncation, truncateToolSchemaDepth } from "./tool-schema-depth.js";
 import {
   copySchemaMeta,
+  SCHEMA_MAP_KEYS,
+  SCHEMA_NESTED_KEYS,
   SCHEMA_MAP_KEYS as OPENAPI_MAP_KEYS,
   SCHEMA_OBJECT_KEYS as OPENAPI_OBJECT_KEYS,
   SCHEMA_ARRAY_KEYS as OPENAPI_ARRAY_KEYS,
   SCHEMA_LITERAL_KEYS,
-} from "./tool-schema-refs.js";
+} from "./schema-walk.js";
+import { inheritToolSchemaTruncation, truncateToolSchemaDepth } from "./tool-schema-depth.js";
 
 const OPENAPI_SCHEMA_ANNOTATION_KEYS = new Set([
   "discriminator",

@@ -1,15 +1,38 @@
+import type { PreparedSystemPrompt } from "@astroclaw/llm-core";
 /**
  * System prompt cache-boundary helpers.
  *
  * Keeps stable prompt prefixes separate from dynamic runtime additions for provider prompt caching.
  */
 import { normalizeStructuredPromptSection } from "./prompt-cache-stability.js";
+import { sanitizeSurrogates } from "./sanitize-unicode.js";
 
 export const SYSTEM_PROMPT_CACHE_BOUNDARY = "\n<!-- OPENCLAW_CACHE_BOUNDARY -->\n";
 
 /** Producer-delimited Runtime facts; instructions must remain outside this region. */
 export const SYSTEM_PROMPT_RELOCATABLE_BOUNDARY = "\n<!-- OPENCLAW-RELOCATABLE-BOUNDARY -->\n";
 export const SYSTEM_PROMPT_RELOCATABLE_BOUNDARY_END = "\n<!-- /OPENCLAW-RELOCATABLE-BOUNDARY -->";
+
+/** Carry this fact with its session; interleaved sessions cannot evict a live revision. */
+export function prepareSystemPrompt(
+  text: string,
+  previous?: PreparedSystemPrompt,
+): PreparedSystemPrompt {
+  if (previous?.text === text) {
+    return previous;
+  }
+  let stripped: string | undefined;
+  let instructions: string | undefined;
+  return Object.freeze({
+    text,
+    get stripped() {
+      return (stripped ??= stripSystemPromptCacheBoundary(text));
+    },
+    get instructions() {
+      return (instructions ??= sanitizeSurrogates(this.stripped));
+    },
+  });
+}
 
 export function stripSystemPromptCacheBoundary(text: string): string {
   return stripSystemPromptRelocatableBoundary(

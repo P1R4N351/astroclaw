@@ -10,6 +10,7 @@ import {
 /**
  * Shared utilities for Google Generative AI and Google Vertex providers.
  */
+import { isGoogleGemini3ThinkingLevelModel } from "../internal/google-model-family.js";
 import { clampThinkingLevel } from "../model-utils.js";
 import { transformProviderMessages as transformMessages } from "../provider-transcript-transform.js";
 import { googleFlashSupportsMinimalThinking } from "../transports/google-thinking-level.js";
@@ -36,6 +37,7 @@ import {
   convertGoogleTools,
 } from "./google-messages.js";
 import { consumeGoogleGenerateContentStream } from "./google-stream.js";
+import { adjustMaxTokensForThinking } from "./simple-options.js";
 
 type GoogleApiType = "google-generative-ai" | "google-vertex";
 
@@ -210,6 +212,75 @@ export function buildGoogleGenerateContentParams<T extends GoogleApiType>(
   };
 }
 
+/** Shared wire policy for the Gemini API and Vertex, with or without the Google SDK. */
+export function buildGoogleGenerationConfig(
+  model: Pick<Model, "id" | "reasoning" | "maxTokens">,
+  thinking: GoogleThinkingOptions | undefined,
+  maxTokens: number | undefined,
+): Pick<GenerateContentConfig, "maxOutputTokens" | "thinkingConfig"> {
+  let thinkingConfig: ThinkingConfig | undefined;
+  if (model.reasoning && thinking) {
+    if (thinking.enabled) {
+      thinkingConfig = { includeThoughts: true };
+      if (thinking.level !== undefined) {
+        const effort = {
+          MINIMAL: "minimal",
+          LOW: "low",
+          MEDIUM: "medium",
+          HIGH: "high",
+          THINKING_LEVEL_UNSPECIFIED: undefined,
+        } as const;
+        const level = effort[thinking.level];
+        thinkingConfig.thinkingLevel = level
+          ? getGoogleThinkingLevel(level, model)
+          : ThinkingLevel.THINKING_LEVEL_UNSPECIFIED;
+      } else if (thinking.budgetTokens !== undefined) {
+        if (isGoogleGemini3ThinkingLevelModel(model.id) && thinking.budgetTokens >= 0) {
+          const budget = thinking.budgetTokens;
+          thinkingConfig.thinkingLevel = getGoogleThinkingLevel(
+            budget === 0 ? "minimal" : budget <= 2048 ? "low" : budget <= 8192 ? "medium" : "high",
+            model,
+          );
+        } else {
+          thinkingConfig.thinkingBudget = thinking.budgetTokens;
+        }
+      }
+    } else {
+      thinkingConfig = getDisabledGoogleThinkingConfig(model);
+    }
+    if (model.id.toLowerCase().includes("gemini-2.5-pro") && thinkingConfig.thinkingBudget === 0) {
+      delete thinkingConfig.thinkingBudget;
+    }
+  }
+
+  let maxOutputTokens = maxTokens;
+  if (maxTokens !== undefined && model.reasoning) {
+    // Pro cannot disable thinking. Bound its hidden work instead of letting a
+    // dynamic budget consume a tiny visible-answer allowance.
+    if (model.id.toLowerCase().includes("gemini-2.5-pro") && thinking?.enabled === false) {
+      thinkingConfig = { thinkingBudget: 128 };
+    } else if (
+      model.id.toLowerCase().includes("gemini-2.5-pro") &&
+      thinking?.budgetTokens === 0 &&
+      thinkingConfig
+    ) {
+      thinkingConfig.thinkingBudget = 128;
+    }
+    const budget = thinkingConfig?.thinkingBudget;
+    if (thinkingConfig && budget !== undefined && budget >= 0) {
+      const adjusted = adjustMaxTokensForThinking(maxTokens, model.maxTokens, "low", {
+        low: budget,
+      });
+      maxOutputTokens = adjusted.maxTokens;
+      thinkingConfig.thinkingBudget = adjusted.thinkingBudget;
+    }
+  }
+  return {
+    ...(maxOutputTokens !== undefined && { maxOutputTokens }),
+    ...(thinkingConfig && Object.keys(thinkingConfig).length > 0 && { thinkingConfig }),
+  };
+}
+
 function isAdaptiveGoogleReasoningLevel(value: unknown): value is "adaptive" {
   return value === "adaptive";
 }
@@ -254,7 +325,7 @@ export function buildGoogleSimpleThinking<T extends GoogleApiType>(
   };
 }
 
-function getDisabledGoogleThinkingConfig<T extends GoogleApiType>(model: Model<T>): ThinkingConfig {
+function getDisabledGoogleThinkingConfig(model: Pick<Model, "id">): ThinkingConfig {
   // Google docs: Gemini 3.1 Pro cannot disable thinking, and Gemini 3 Flash / Flash-Lite
   // do not support full thinking-off either. For Gemini 3 models, use the lowest supported
   // thinkingLevel without includeThoughts so hidden thinking remains invisible to OpenClaw.
@@ -277,21 +348,21 @@ function getDisabledGoogleThinkingConfig<T extends GoogleApiType>(model: Model<T
 }
 
 /** @internal Directly tested provider implementation detail. */
-function isGemma4Model<T extends GoogleApiType>(model: Model<T>): boolean {
+function isGemma4Model(model: Pick<Model, "id">): boolean {
   return /gemma-?4/.test(model.id.toLowerCase());
 }
 
-function isGemini3ProModel<T extends GoogleApiType>(model: Model<T>): boolean {
+function isGemini3ProModel(model: Pick<Model, "id">): boolean {
   return /gemini-(?:3(?:\.\d+)?-pro|pro-latest)/.test(model.id.toLowerCase());
 }
 
-function isGemini3FlashModel<T extends GoogleApiType>(model: Model<T>): boolean {
+function isGemini3FlashModel(model: Pick<Model, "id">): boolean {
   return /gemini-(?:3(?:\.\d+)?-flash|flash(?:-lite)?-latest)/.test(model.id.toLowerCase());
 }
 
-function getGoogleThinkingLevel<T extends GoogleApiType>(
+function getGoogleThinkingLevel(
   effort: ClampedGoogleThinkingLevel,
-  model: Model<T>,
+  model: Pick<Model, "id">,
 ): ThinkingLevel {
   if (isGemini3ProModel(model)) {
     switch (effort) {

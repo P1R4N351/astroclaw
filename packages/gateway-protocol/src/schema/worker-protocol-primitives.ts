@@ -1,4 +1,5 @@
-import { Type } from "typebox";
+import { Type, type TSchema } from "typebox";
+import type { ValidationError } from "../validation-errors.js";
 import { closedObject } from "./closed-object.js";
 
 export const WORKER_PUBLIC_INGRESS_PATH = "/__openclaw__/worker";
@@ -70,6 +71,34 @@ export const WorkerErrorResponseFrameSchema = closedObject({
   error: WorkerErrorShapeSchema,
 });
 
+export function workerRequestSchema<const Method extends string, const Params extends TSchema>(
+  method: Method,
+  params: Params,
+) {
+  return closedObject({
+    type: Type.Literal("req"),
+    id: WorkerFrameIdSchema,
+    method: Type.Literal(method),
+    params,
+  });
+}
+
+export function workerResponseSchema<const Payload extends TSchema, const Errors extends TSchema[]>(
+  payload: Payload,
+  ...errors: Errors
+) {
+  return Type.Union([
+    closedObject({
+      type: Type.Literal("res"),
+      id: WorkerFrameIdSchema,
+      ok: Type.Literal(true),
+      payload,
+    }),
+    ...errors,
+    WorkerErrorResponseFrameSchema,
+  ]);
+}
+
 export const WorkerTranscriptUsageSchema = closedObject({
   input: Type.Number({ minimum: 0 }),
   output: Type.Number({ minimum: 0 }),
@@ -125,3 +154,50 @@ export const LiveSequenceSchema = Type.Integer({
   minimum: 1,
   maximum: Number.MAX_SAFE_INTEGER,
 });
+
+export const WORKER_TRANSCRIPT_MAX_JSON_DEPTH = 32;
+
+export function checkWorkerProtocolJson(data: unknown): ValidationError | undefined {
+  const stack: Array<{ depth: number; value: unknown }> = [{ depth: 0, value: data }];
+  const seen = new WeakSet<object>();
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current) {
+      break;
+    }
+    if (current.depth > WORKER_TRANSCRIPT_MAX_JSON_DEPTH) {
+      return {
+        keyword: "maxDepth",
+        params: { limit: WORKER_TRANSCRIPT_MAX_JSON_DEPTH },
+        message: `must not exceed JSON nesting depth ${WORKER_TRANSCRIPT_MAX_JSON_DEPTH}`,
+      };
+    }
+    if (
+      current.value === null ||
+      typeof current.value === "string" ||
+      typeof current.value === "boolean"
+    ) {
+      continue;
+    }
+    if (typeof current.value === "number") {
+      if (!Number.isFinite(current.value)) {
+        return { keyword: "finite", message: "must contain only finite JSON numbers" };
+      }
+      continue;
+    }
+    if (typeof current.value !== "object") {
+      return { keyword: "jsonValue", message: "must contain only JSON values" };
+    }
+    if (seen.has(current.value)) {
+      return { keyword: "acyclic", message: "must be an acyclic JSON value" };
+    }
+    seen.add(current.value);
+    const values = Array.isArray(current.value)
+      ? current.value
+      : Object.values(current.value as Record<string, unknown>);
+    for (const value of values) {
+      stack.push({ depth: current.depth + 1, value });
+    }
+  }
+  return undefined;
+}

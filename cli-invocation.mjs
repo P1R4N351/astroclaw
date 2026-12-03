@@ -79,6 +79,16 @@ export function isStandaloneRuntimeExecutable(executable = process.execPath) {
   return resolveStandaloneSidecarRoot(executable) !== undefined;
 }
 
+export function isEmbeddedStandaloneModule(modulePath) {
+  const filename = modulePath.startsWith("file:") ? fileURLToPath(modulePath) : modulePath;
+  // eslint-disable-next-line no-underscore-dangle -- Compiler bootstrap contract.
+  return globalThis.__openclawStandaloneIsEmbeddedModule?.(filename) === true;
+}
+
+export function resolveRuntimeScriptEnv(env) {
+  return isStandaloneRuntimeExecutable() ? { ...env, BUN_BE_BUN: "1" } : { ...env };
+}
+
 /** A null entry explicitly selects a CLI command; undefined inherits the current script. */
 export function resolveOpenClawCliInvocation({
   execPath = process.execPath,

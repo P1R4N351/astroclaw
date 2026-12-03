@@ -208,20 +208,18 @@ type PendingCustomApiRegistration = {
   streamFn: StreamFn;
 };
 
-const pendingCustomApiRegistrations: PendingCustomApiRegistration[] = [];
-
 function queueCustomApiRegistration(registry: ApiRegistry, api: Api, streamFn: StreamFn): boolean {
-  const existing = pendingCustomApiRegistrations.find(
+  const existing = hostState.pendingRegistrations.find(
     (registration) => registration.registry === registry && registration.api === api,
   );
   if (existing) {
     existing.streamFn = streamFn;
     return false;
   }
-  if (pendingCustomApiRegistrations.length >= MAX_PENDING_CUSTOM_API_REGISTRATIONS) {
+  if (hostState.pendingRegistrations.length >= MAX_PENDING_CUSTOM_API_REGISTRATIONS) {
     throw new Error("Too many custom transport APIs were registered before host configuration");
   }
-  pendingCustomApiRegistrations.push({ registry, api, streamFn });
+  hostState.pendingRegistrations.push({ registry, api, streamFn });
   return false;
 }
 
@@ -269,29 +267,139 @@ const inertAiTransportHost: ActiveAiTransportHost = {
   logWarn: () => {},
 };
 
-let activeAiTransportHost: ActiveAiTransportHost = inertAiTransportHost;
+type ProcessWithAsyncHooksBuiltin = NodeJS.Process & {
+  getBuiltinModule?: (id: "node:async_hooks") => {
+    AsyncLocalStorage: new <T>() => {
+      getStore(): T | undefined;
+      run<R>(store: T, callback: () => R): R;
+    };
+  };
+};
 
-/** Installs host implementations for the transport policy ports. */
-export function configureAiTransportHost(host: Partial<AiTransportHost>): void {
-  activeAiTransportHost = {
-    ...inertAiTransportHost,
+function createAiTransportHostScope() {
+  if (typeof process === "undefined") {
+    return undefined;
+  }
+  // SAFETY: Node's Process type can lag the process.getBuiltinModule runtime API.
+  const asyncHooks = (process as ProcessWithAsyncHooksBuiltin).getBuiltinModule?.(
+    "node:async_hooks",
+  );
+  return asyncHooks ? new asyncHooks.AsyncLocalStorage<ActiveAiTransportHost>() : undefined;
+}
+
+type AiTransportHostState = {
+  inert: ActiveAiTransportHost;
+  active: ActiveAiTransportHost;
+  scope: ReturnType<typeof createAiTransportHostScope>;
+  pendingHost: ActiveAiTransportHost | undefined;
+  pendingOperations: number;
+  pendingRegistrations: PendingCustomApiRegistration[];
+};
+
+const HOST_STATE_KEY = Symbol.for("openclaw.ai.transportHost");
+
+function resolveAiTransportHostState(): AiTransportHostState {
+  // SAFETY: globalThis is an object; this view only accesses our symbol-owned state.
+  const globalStore = globalThis as Record<PropertyKey, unknown>;
+  if (Object.hasOwn(globalStore, HOST_STATE_KEY)) {
+    // SAFETY: this module is the sole writer of this symbol and always stores AiTransportHostState.
+    return globalStore[HOST_STATE_KEY] as AiTransportHostState;
+  }
+  const state: AiTransportHostState = {
+    inert: inertAiTransportHost,
+    active: inertAiTransportHost,
+    // Avoid a static node:async_hooks import: transports also load in browsers.
+    scope: createAiTransportHostScope(),
+    pendingHost: undefined,
+    pendingOperations: 0,
+    pendingRegistrations: [],
+  };
+  globalStore[HOST_STATE_KEY] = state;
+  return state;
+}
+
+// Native plugins and source modules can share the retained default runtime.
+// Its providers must also share host policy and async scope across module copies.
+const hostState = resolveAiTransportHostState();
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof Reflect.get(value, "then") === "function"
+  );
+}
+
+function trackUnscopedOperation(host: ActiveAiTransportHost, result: unknown): void {
+  if (!isPromiseLike(result)) {
+    return;
+  }
+  hostState.pendingHost = host;
+  hostState.pendingOperations += 1;
+  const release = () => {
+    hostState.pendingOperations -= 1;
+    if (hostState.pendingOperations === 0) {
+      hostState.pendingHost = undefined;
+    }
+  };
+  void Promise.resolve(result).then(release, release);
+}
+
+/** Reports whether distinct host policy can survive asynchronous work. */
+export function supportsScopedAiTransportHosts(): boolean {
+  return hostState.scope !== undefined;
+}
+
+/** Resolves an explicit embedding policy without replacing the process default. */
+export function createAiTransportHost(host: Partial<AiTransportHost> = {}): ActiveAiTransportHost {
+  return {
+    ...hostState.inert,
     ...host,
     normalizeAnthropicInlineContentBlocks:
       host.normalizeAnthropicInlineContentBlocks ??
-      inertAiTransportHost.normalizeAnthropicInlineContentBlocks,
-    plugin: { ...inertAiTransportHost.plugin, ...host.plugin },
+      hostState.inert.normalizeAnthropicInlineContentBlocks,
+    plugin: { ...hostState.inert.plugin, ...host.plugin },
   };
-  const transportHost = activeAiTransportHost;
+}
+
+/** Provider operations retain their policy across lazy loads and asynchronous I/O. */
+export function runWithAiTransportHost<T>(host: ActiveAiTransportHost, run: () => T): T {
+  if (!hostState.scope) {
+    if (host !== hostState.active) {
+      throw new Error("Scoped AI transport hosts require Node.js async context support");
+    }
+    if (hostState.pendingHost && hostState.pendingHost !== host) {
+      throw new Error("AI transport host changed while browser provider work was still pending");
+    }
+    const result = run();
+    trackUnscopedOperation(host, result);
+    return result;
+  }
+  return hostState.scope.run(host, run);
+}
+
+/** Installers must read the process default, never an unrelated operation's scoped policy. */
+export function getDefaultAiTransportHost(): ActiveAiTransportHost {
+  return hostState.active;
+}
+
+/** Installs host implementations for the transport policy ports. */
+export function configureAiTransportHost(host: Partial<AiTransportHost>): void {
+  if (!hostState.scope && hostState.pendingOperations > 0) {
+    throw new Error("Cannot replace the AI transport host while browser provider work is pending");
+  }
+  hostState.active = createAiTransportHost(host);
+  const transportHost = hostState.active;
   if (
-    transportHost.registerCustomApi === inertAiTransportHost.registerCustomApi ||
-    pendingCustomApiRegistrations.length === 0
+    transportHost.registerCustomApi === hostState.inert.registerCustomApi ||
+    hostState.pendingRegistrations.length === 0
   ) {
     return;
   }
 
   // Transport modules may register before host wiring. Drain once after a concrete
   // registrar installs so module caching cannot permanently lose those registrations.
-  const pending = pendingCustomApiRegistrations.splice(0);
+  const pending = hostState.pendingRegistrations.splice(0);
   for (const [index, registration] of pending.entries()) {
     try {
       transportHost.registerCustomApi(
@@ -300,7 +408,7 @@ export function configureAiTransportHost(host: Partial<AiTransportHost>): void {
         registration.streamFn,
       );
     } catch (error) {
-      pendingCustomApiRegistrations.unshift(...pending.slice(index));
+      hostState.pendingRegistrations.unshift(...pending.slice(index));
       throw error;
     }
   }
@@ -308,7 +416,7 @@ export function configureAiTransportHost(host: Partial<AiTransportHost>): void {
 
 /** Returns the active transport host (inert defaults unless configured). */
 export function getAiTransportHost(): ActiveAiTransportHost {
-  return activeAiTransportHost;
+  return hostState.scope?.getStore() ?? hostState.active;
 }
 
 /** Resolves sentinel substrings in custom headers at a no-fetch adapter boundary. */

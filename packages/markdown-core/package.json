@@ -25,5 +25,12 @@
     "./render": "./src/render.ts",
     "./tables": "./src/tables.ts",
     "./types": "./src/types.ts"
+  },
+  "dependencies": {
+    "@astroclaw/normalization-core": "workspace:*",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm-table": "2.0.0",
+    "micromark": "4.0.3",
+    "micromark-extension-gfm-table": "2.1.2"
   }
 }

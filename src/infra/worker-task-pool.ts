@@ -58,3 +58,5 @@ export function createOwnedWorkerTaskPool<Input, Output>(options: WorkerTaskPool
     close: (error?: Error) => core.close(error),
   };
 }
+
+export { serveWorkerTasks } from "./worker-task-server.js";

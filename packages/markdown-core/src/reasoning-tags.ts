@@ -4,12 +4,12 @@ import {
   isInsideCode,
   parseMarkdownOwnership,
   parseReasoningTagAt,
-  parseReasoningTagName,
   reduceReasoningText,
   scanReasoningTags,
   type ReasoningTagTextDelta,
   type ReductionState,
 } from "./reasoning-tag-parser.js";
+import { parseReasoningTagName } from "./reasoning-tag-syntax.js";
 
 export {
   findMarkdownCodeSpans,

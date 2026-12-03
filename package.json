@@ -1765,7 +1765,7 @@
     "@lydell/node-pty": "1.2.0-beta.12",
     "@modelcontextprotocol/sdk": "1.29.0",
     "@mozilla/readability": "0.6.0",
-    "@openclaw/fs-safe": "0.2.4",
+    "@openclaw/fs-safe": "0.28.2",
     "@openclaw/proxyline": "0.3.0",
     "@silvia-odwyer/photon-node": "0.3.4",
     "ajv": "8.20.0",

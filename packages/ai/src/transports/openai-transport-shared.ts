@@ -15,7 +15,10 @@ import type { BaseOpenAIStreamOptions } from "../provider-options.js";
 /** Shared options, usage shape, cache identity, ordering, and stream scheduling for OpenAI APIs. */
 import { clampOpenAIPromptCacheKey } from "../providers/openai-prompt-cache.js";
 import { headersToRecord } from "../utils/headers.js";
-import { notifyProviderHttpResponse, transportAbortError } from "./transport-stream-shared.js";
+import {
+  notifyProviderHttpResponse,
+  throwIfModelStreamAborted,
+} from "./transport-stream-shared.js";
 
 export { sortPromptCacheToolsByName as sortTransportToolsByName } from "../utils/prompt-cache-stability.js";
 
@@ -389,10 +392,26 @@ type ModelStreamCooperativeScheduler = {
   afterEvent: () => Promise<void>;
 };
 
-export function throwIfModelStreamAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    throw transportAbortError(signal);
-  }
+export { throwIfModelStreamAborted } from "./transport-stream-shared.js";
+
+export function withOpenAIErrorResponseHook(
+  fetch: typeof globalThis.fetch,
+  onResponse: BaseOpenAIStreamOptions["onResponse"],
+  model: Model,
+): typeof globalThis.fetch {
+  return async (input, init) => {
+    const response = await fetch(input, init);
+    // The SDK consumes rejected bodies before exposing its response promise.
+    if (!response.ok) {
+      await notifyProviderHttpResponse({
+        options: { onResponse },
+        response,
+        model,
+        signal: init?.signal ?? (input instanceof Request ? input.signal : undefined),
+      });
+    }
+    return response;
+  };
 }
 
 /** Measure one UTF-8 append without double-counting a surrogate pair split across chunks. */

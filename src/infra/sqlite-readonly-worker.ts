@@ -20,6 +20,10 @@ import {
   type SqliteReadOnlyWorkerMode,
   type SqliteReadOnlyWorkerResult,
 } from "./sqlite-readonly-worker-protocol.js";
+import {
+  createSqliteReadOnlyWorkerSession,
+  type SqliteReadOnlyWorkerLaunch,
+} from "./sqlite-readonly-worker-session.js";
 import type { SqliteSchemaHeader } from "./sqlite-schema-header.js";
 
 const SQLITE_READONLY_STDERR_TAIL_CHARS = 4_000;
@@ -127,7 +131,7 @@ type SqliteReadOnlyWorkerScope = {
   controller: AbortController;
   pending: Set<Promise<SqliteReadOnlyWorkerValue>>;
   deadlineOwnedByCaller: boolean;
-  worker?: ReturnType<typeof createScopedSqliteReadOnlyWorker>;
+  worker?: ReturnType<typeof createReadOnlyWorkerForInspection>;
 };
 const readOnlyWorkerScope = new AsyncLocalStorage<SqliteReadOnlyWorkerScope>();
 
@@ -332,7 +336,36 @@ function sqliteReadOnlyWorkerEnv(): NodeJS.ProcessEnv {
   return directory ? { ...env, NODE_COMPILE_CACHE: directory } : env;
 }
 
-function createScopedSqliteReadOnlyWorker() {
+/** Staging workers own their token sessions and their launch environment. */
+export function captureSqliteReadOnlyWorkerLaunch(): SqliteReadOnlyWorkerLaunch {
+  return {
+    env: { ...sqliteReadOnlyWorkerEnv() },
+    cwd: process.cwd(),
+    transport: { kind: "native" },
+  };
+}
+
+export function createScopedSqliteReadOnlyWorker(
+  launch: SqliteReadOnlyWorkerLaunch & {
+    retainLifetime?: boolean;
+    retainOnOperationError?: boolean;
+  },
+): ReturnType<typeof createSqliteReadOnlyWorkerSession> {
+  const workerUrl = resolveRuntimeWorkerUrl(runtimeProcessEntrypoints.sqliteReadOnly);
+  return createSqliteReadOnlyWorkerSession({
+    ...launch,
+    argv: [...resolveRuntimeWorkerArgv(workerUrl), SQLITE_READONLY_CHILD_ARG, "session"],
+    requestArgs: sqliteReadOnlyWorkerRequestArgs,
+    readBudget: (pathname) => readSqliteInspectionBudget("read-only snapshot", pathname),
+    deadlineOwnedByCaller:
+      launch.retainLifetime === false ? () => false : isSqliteInspectionDeadlineOwnedByCaller,
+    timeoutError: (pathname, timeoutMs, size) =>
+      sqliteInspectionTimeoutError("read-only snapshot", pathname, timeoutMs, size),
+    closeTimeoutMs: SQLITE_INSPECTION_TIMEOUT_MS,
+  });
+}
+
+function createReadOnlyWorkerForInspection() {
   const env = { ...sqliteReadOnlyWorkerEnv() };
   const cwd = process.cwd();
   const workerUrl = resolveRuntimeWorkerUrl(runtimeProcessEntrypoints.sqliteReadOnly);
@@ -566,7 +599,7 @@ export function runSqliteReadOnlyWorker(
       if (!scope.worker?.compatible()) {
         await scope.worker?.close();
         scopedOptions.signal.throwIfAborted();
-        scope.worker = createScopedSqliteReadOnlyWorker();
+        scope.worker = createReadOnlyWorkerForInspection();
       }
       return await scope.worker.run(pathname, scopedOptions);
     } finally {

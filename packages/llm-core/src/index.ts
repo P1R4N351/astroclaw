@@ -8,4 +8,5 @@ export {
   AssistantMessageEventStream,
   createAssistantMessageEventStream,
 } from "./utils/event-stream.js";
+export { omitNullRequestHeaders } from "./utils/request-headers.js";
 export * from "./validation.js";

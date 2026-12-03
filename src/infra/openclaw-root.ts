@@ -2,9 +2,12 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getPluginCache } from "../plugins/plugin-cache.js";
-import { openClawRootFs, openClawRootFsSync } from "./astroclaw-root.fs.runtime.js";
+import {
+  astroClawRootFs as openClawRootFs,
+  astroClawRootFsSync as openClawRootFsSync,
+} from "./astroclaw-root.fs.runtime.js";
 
-const CORE_PACKAGE_NAMES = new Set(["openclaw"]);
+const CORE_PACKAGE_NAMES = new Set(["astroclaw", "openclaw"]);
 
 type PackageRootOptions = { cwd?: string; argv1?: string; moduleUrl?: string };
 
