@@ -93,6 +93,18 @@ if (loaded.length) assert(loaded[0].startsWith(path.dirname(rootDir) + path.sep)
 `;
 
 describe("tsdown config", () => {
+  it.each(["gateway-client", "retry", "media-core"])(
+    "builds source exports from the %s package instead of the root entry",
+    (packageDir) => {
+      const config = configs.find(
+        (candidate) =>
+          candidate.name === TSDOWN_PACKAGE_CONFIG_GROUP &&
+          candidate.outDir === `packages/${packageDir}/dist`,
+      );
+      expect(config?.entry).toHaveProperty("index", `packages/${packageDir}/src/index.ts`);
+    },
+  );
+
   it.each([false, true])(
     "runs the Docker-selected memory store with only production dependencies (verbose=%s)",
     async (verbose) => {
