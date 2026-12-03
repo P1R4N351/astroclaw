@@ -71,6 +71,7 @@ import type {
   SessionMessageSubscriberRegistry,
   ToolEventRecipientRegistry,
 } from "./server-chat-state.js";
+import { createTranscriptOnlyRunPolicy } from "./server-chat-transcript-only.js";
 import { roundedChatSendTimingMs } from "./server-methods/chat-server-timing.js";
 import { hasSessionChangeReceivers } from "./session-change-receivers.js";
 import { buildGatewaySessionSnapshot } from "./session-event-payload.js";
@@ -618,6 +619,10 @@ export function createAgentEventHandler({
     );
   };
 
+  const isTranscriptOnlyRun = createTranscriptOnlyRunPolicy(
+    process.env.ASTROCLAW_TRANSCRIPT_ONLY_SESSION_PREFIXES,
+  );
+
   const finalizeLifecycleEvent = (
     evt: AgentEventRuntimePayload,
     opts?: TerminalLifecycleOptions,
@@ -637,8 +642,9 @@ export function createAgentEventHandler({
       activeLifecycleGeneration ?? currentRunContext?.lifecycleGeneration;
 
     const { chatLink, sessionAgentId, eventSessionKey, sessionKey } = resolveEventSession(evt);
+    const transcriptOnly = isTranscriptOnlyRun(sessionKey, Boolean(chatLink));
     const isControlUiVisible =
-      evt.controlUiVisible ?? currentRunContext?.isControlUiVisible ?? true;
+      !transcriptOnly && (evt.controlUiVisible ?? currentRunContext?.isControlUiVisible ?? true);
     const projectSessionLifecycle =
       evt.projectSessionLifecycle ?? currentRunContext?.projectSessionLifecycle ?? true;
     const projectSessionMessages =
@@ -686,6 +692,7 @@ export function createAgentEventHandler({
     let terminalPersistence: Promise<void> | undefined;
 
     if (
+      !transcriptOnly &&
       !replyDispatchOwnsCompletion &&
       !suppressRestartRecoveryProjection &&
       sessionKey &&
@@ -1470,7 +1477,9 @@ export function createAgentEventHandler({
     const { chatLink, sessionAgentId, eventSessionKey, sessionKey } = resolveEventSession(evt);
     const runContext = getAgentRunContext(evt.runId);
     const activeLifecycleGeneration = resolveActiveLifecycleGenerationForRun(evt.runId);
-    const isControlUiVisible = evt.controlUiVisible ?? runContext?.isControlUiVisible ?? true;
+    const transcriptOnly = isTranscriptOnlyRun(sessionKey, Boolean(chatLink));
+    const isControlUiVisible =
+      !transcriptOnly && (evt.controlUiVisible ?? runContext?.isControlUiVisible ?? true);
     const projectSessionLifecycle =
       evt.projectSessionLifecycle ?? runContext?.projectSessionLifecycle ?? true;
     const projectSessionMessages =
@@ -1808,6 +1817,7 @@ export function createAgentEventHandler({
         evt.stream === "assistant" ? resolveAssistantTextInput(evt.data) : undefined;
       const suppressAssistant = shouldSuppressAssistantEventForLiveChat(evt.data);
       if (
+        !transcriptOnly &&
         !isAborted &&
         assistantLiveChatInput &&
         (!suppressAssistant || assistantLiveChatInput.itemId)

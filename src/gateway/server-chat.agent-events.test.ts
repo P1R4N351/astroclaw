@@ -144,6 +144,7 @@ describe("agent event handler", () => {
 
   afterEach(() => {
     lineageProjection?.dispose();
+    vi.unstubAllEnvs();
     vi.useRealTimers();
     resetAgentEventsForTest({ preserveListeners: true });
   });
@@ -173,6 +174,48 @@ describe("agent event handler", () => {
       legacyKey: undefined,
     });
   }
+
+  it.each(["agent:main:cron:wiki:run:fixture", "agent:pve-heal:explicit:pve-heal-lane-1796250060"])(
+    "keeps unattended run %s out of chat fanout even with a live subscriber",
+    async (sessionKey) => {
+      vi.stubEnv(
+        "ASTROCLAW_TRANSCRIPT_ONLY_SESSION_PREFIXES",
+        "agent:pve-heal:explicit:pve-heal-lane-",
+      );
+      const h = createHarness();
+      h.sessionMessageSubscribers.subscribe("phone", sessionKey);
+      h.emitMany("unattended", [
+        ["assistant", { text: "maintenance result" }, { sessionKey }],
+        ["lifecycle", { phase: "end" }, { sessionKey }],
+      ]);
+      expect(h.chat()).toEqual([]);
+      expect(h.targetedChat()).toEqual([]);
+      expect(h.nodeChat()).toEqual([]);
+      await waitForFast(() =>
+        expect(persistGatewaySessionLifecycleEventMock).toHaveBeenCalledWith(
+          expect.objectContaining({ sessionKey }),
+        ),
+      );
+    },
+  );
+
+  it("still emits a final reply for an interactive chat on an isolated session", () => {
+    const h = createHarness();
+    const sessionKey = "agent:main:cron:wiki:run:fixture";
+    h.register("interactive", sessionKey, "interactive-client");
+    h.emitMany("interactive", [
+      ["assistant", { text: "ordinary reply" }],
+      ["lifecycle", { phase: "end" }],
+    ]);
+    expect(h.chat()).toContainEqual([
+      "chat",
+      expect.objectContaining({
+        state: "final",
+        message: expect.objectContaining({ role: "assistant" }),
+      }),
+      expect.anything(),
+    ]);
+  });
 
   it("projects successful widgets into live assistant snapshots without final text", async () => {
     const h = createHarness();
