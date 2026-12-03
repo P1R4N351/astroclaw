@@ -3,10 +3,25 @@ import {
   computeBackoff,
   computeBackoffSchedule,
   createRetryRunner,
+  resolveSleepDelayMs,
   RetrySupervisor,
   retryAsync,
   sleepWithAbort,
 } from "./index.js";
+
+describe("resolveSleepDelayMs", () => {
+  it.each([
+    [Number.NaN, 0],
+    [Number.POSITIVE_INFINITY, 0],
+    [-1, 0],
+    [0, 0],
+    [0.5, 1],
+    [5.9, 5],
+    [Number.MAX_SAFE_INTEGER, 2_147_000_000],
+  ])("normalizes %s to %s", (input, expected) => {
+    expect(resolveSleepDelayMs(input)).toBe(expected);
+  });
+});
 
 describe("RetrySupervisor", () => {
   it("owns attempt counting, overrides, rebasing, and exhaustion", () => {
