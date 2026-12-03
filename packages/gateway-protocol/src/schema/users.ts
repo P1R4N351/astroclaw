@@ -351,3 +351,112 @@ export type PersonalGitHubStatus = Static<typeof PersonalGitHubStatusSchema>;
 export type UsersGitHubStatusResult = Static<typeof UsersGitHubStatusResultSchema>;
 export type UsersGitHubAuthorizeStartResult = Static<typeof UsersGitHubAuthorizeStartResultSchema>;
 export type UsersGitHubAuthorizePollResult = Static<typeof UsersGitHubAuthorizePollResultSchema>;
+
+// The profile and relative path are derived from the authenticated connection.
+export const UsersPersonalFileGetParamsSchema = closedObject({ agentId: NonEmptyString });
+export const UsersPersonalFileSetParamsSchema = closedObject({
+  agentId: NonEmptyString,
+  content: Type.String({ maxLength: 4_000 }),
+  expectedHash: Type.Union([Type.String({ pattern: "^[a-f0-9]{64}$" }), Type.Null()]),
+});
+export const UsersPersonalFileGetResultSchema = closedObject({
+  agentId: NonEmptyString,
+  profileId: UserProfileIdSchema,
+  content: Type.String(),
+  hash: Type.Union([Type.String({ pattern: "^[a-f0-9]{64}$" }), Type.Null()]),
+  missing: Type.Boolean(),
+});
+export const UsersPersonalFileSetResultSchema = UsersPersonalFileGetResultSchema;
+export type UsersPersonalFileGetParams = Static<typeof UsersPersonalFileGetParamsSchema>;
+export type UsersPersonalFileSetParams = Static<typeof UsersPersonalFileSetParamsSchema>;
+export type UsersPersonalFileGetResult = Static<typeof UsersPersonalFileGetResultSchema>;
+export type UsersPersonalFileSetResult = Static<typeof UsersPersonalFileSetResultSchema>;
+
+const ChannelIdentityPartSchema = Type.String({
+  minLength: 1,
+  maxLength: 512,
+  pattern: "^\\S(?:.*\\S)?$",
+});
+export const UserChannelIdentitySchema = closedObject({
+  channelId: ChannelIdentityPartSchema,
+  accountId: ChannelIdentityPartSchema,
+  senderId: ChannelIdentityPartSchema,
+});
+export const UserChannelIdentityLinkSchema = closedObject({
+  profileId: UserProfileIdSchema,
+  identity: UserChannelIdentitySchema,
+});
+export const UsersLinkChannelIdentityParamsSchema = UserChannelIdentityLinkSchema;
+export const UsersLinkChannelIdentityResultSchema = UserChannelIdentityLinkSchema;
+export const UsersUnlinkChannelIdentityParamsSchema = UserChannelIdentityLinkSchema;
+export const UsersUnlinkChannelIdentityResultSchema = closedObject({ removed: Type.Boolean() });
+export const UsersListChannelIdentitiesParamsSchema = closedObject({
+  profileId: UserProfileIdSchema,
+});
+export const UsersListChannelIdentitiesResultSchema = closedObject({
+  links: Type.Array(UserChannelIdentityLinkSchema),
+});
+
+// Self-service proof never accepts a target profile or a claimed provider user ID.
+const ChannelIdentityTarget = {
+  channelId: Type.String({ minLength: 1, maxLength: 64 }),
+  accountId: Type.String({ minLength: 1, maxLength: 128 }),
+};
+export const UsersChannelIdentityParamsSchema = Type.Union([
+  // Without a channel, status covers every configured channel.
+  closedObject({
+    action: Type.Literal("status"),
+    channelId: Type.Optional(ChannelIdentityTarget.channelId),
+  }),
+  closedObject({
+    action: Type.Literal("start"),
+    ...ChannelIdentityTarget,
+    browserNonce: Type.String({
+      pattern: "^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$",
+    }),
+  }),
+  closedObject({
+    action: Type.Literal("poll"),
+    ...ChannelIdentityTarget,
+    requestId: NonEmptyString,
+  }),
+  closedObject({
+    action: Type.Literal("cancel"),
+    ...ChannelIdentityTarget,
+    requestId: NonEmptyString,
+  }),
+  closedObject({ action: Type.Literal("disconnect"), ...ChannelIdentityTarget }),
+  // A short-lived code the member sends to the bot in a direct message.
+  closedObject({ action: Type.Literal("code"), ...ChannelIdentityTarget }),
+]);
+export const UsersChannelIdentityResultSchema = closedObject({
+  status: Type.Union([
+    Type.Literal("ready"),
+    Type.Literal("pending"),
+    Type.Literal("linked"),
+    Type.Literal("failed"),
+    Type.Literal("cancelled"),
+  ]),
+  accounts: Type.Optional(
+    Type.Array(
+      closedObject({
+        channelId: NonEmptyString,
+        label: NonEmptyString,
+        accountId: NonEmptyString,
+        available: Type.Boolean(),
+        senderIds: Type.Array(NonEmptyString),
+        /** Linked senders notifications cannot reach, with the reason shown to the person. */
+        unreachable: Type.Optional(
+          Type.Array(closedObject({ senderId: NonEmptyString, reason: NonEmptyString })),
+        ),
+      }),
+    ),
+  ),
+  requestId: Type.Optional(NonEmptyString),
+  authorizationUrl: Type.Optional(NonEmptyString),
+  code: Type.Optional(NonEmptyString),
+  expiresAt: Type.Optional(Type.Integer({ minimum: 0 })),
+  message: Type.Optional(NonEmptyString),
+});
+export type UsersChannelIdentityParams = Static<typeof UsersChannelIdentityParamsSchema>;
+export type UsersChannelIdentityResult = Static<typeof UsersChannelIdentityResultSchema>;

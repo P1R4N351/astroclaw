@@ -153,7 +153,7 @@ export const WorkerInferenceModelRefSchema = workerInferenceObject({
   model: WorkerIdentifierSchema,
 });
 
-const WorkerInferenceContextSchema = workerInferenceObject({
+export const WorkerInferenceContextSchema = workerInferenceObject({
   systemPrompt: Type.Optional(InferenceTextSchema),
   messages: Type.Array(WorkerInferenceMessageSchema, {
     maxItems: WORKER_INFERENCE_MAX_CONTEXT_MESSAGES,

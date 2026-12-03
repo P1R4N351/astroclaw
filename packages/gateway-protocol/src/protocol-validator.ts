@@ -1,6 +1,7 @@
 import { normalizeTypeBoxValidationErrors } from "@astroclaw/normalization-core/json-schema";
 import type { Static, TSchema } from "typebox";
 import { Compile, type Validator as TypeBoxValidator } from "typebox/compile";
+import { Errors } from "typebox/schema";
 import type { ValidationError } from "./validation-errors.js";
 
 /** Runtime validator shape shared by gateway clients and server handlers. */
@@ -44,6 +45,60 @@ export function lazyCompile<T = unknown>(
     errors = valid ? null : normalizeTypeBoxValidationErrors([...current.Errors(data)]);
     return valid;
   }) as ProtocolValidator<T>;
+
+  Object.defineProperties(validate, {
+    errors: {
+      configurable: true,
+      enumerable: true,
+      get: () => errors,
+      set: (nextErrors: ValidationError[] | null | undefined) => {
+        // Preserve Ajv-compatible mutability for callers/tests that clear errors.
+        errors = nextErrors ?? null;
+      },
+    },
+    schema: {
+      configurable: true,
+      enumerable: true,
+      get: () => schema,
+    },
+  });
+
+  return validate;
+}
+
+type ValidationDiagnostics = (data: unknown) => ValidationError[] | undefined;
+
+// Checks are generated from this schema; only invalid input needs the diagnostic walker.
+/* @__NO_SIDE_EFFECTS__ */
+export function createProtocolValidator<T>(
+  schema: TSchema,
+  check: (data: unknown) => data is T,
+  precheck?: (data: unknown) => ValidationError | undefined,
+  diagnostics?: ValidationDiagnostics,
+): ProtocolValidator<T> {
+  let errors: ValidationError[] | null = null;
+  const properties: { errors: ValidationError[] | null; schema: unknown } = {
+    errors: null,
+    schema,
+  };
+  const validate = Object.assign((data: unknown): data is T => {
+    const precheckError = precheck?.(data);
+    if (precheckError) {
+      errors = [precheckError];
+      return false;
+    }
+    const valid = check(data);
+    if (valid) {
+      errors = null;
+    } else {
+      const originalErrors = Errors(schema, data)[1];
+      // Diagnostic views never admit input or expand the validator's error budget.
+      errors = normalizeTypeBoxValidationErrors(
+        (diagnostics?.(data) ?? originalErrors).slice(0, originalErrors.length),
+      );
+    }
+    return valid;
+  }, properties);
 
   Object.defineProperties(validate, {
     errors: {

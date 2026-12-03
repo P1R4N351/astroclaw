@@ -556,6 +556,7 @@ export const CronStatusParamsSchema = closedObject({});
 
 /** Looks up a job by stable id or legacy jobId alias. */
 export const CronGetParamsSchema = cronIdOrJobIdParams({});
+export const CronBindParamsSchema = cronIdOrJobIdParams({});
 
 export const CronScratchSchema = closedObject({
   content: Type.String({ maxLength: 262144 }),
