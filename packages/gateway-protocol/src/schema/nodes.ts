@@ -1,5 +1,6 @@
 // Gateway Protocol schema module defines protocol validation shapes.
 import { type Static, Type } from "typebox";
+import { NODE_PERMISSION_STATES } from "../node-permissions.js";
 import { NODE_PRESENCE_ALIVE_REASONS } from "../node-presence.js";
 import { closedObject } from "./closed-object.js";
 import { NonEmptyString } from "./primitives.js";
@@ -171,6 +172,12 @@ export const NodeInvokeParamsSchema = closedObject({
 });
 
 /** Result callback payload for a node command invocation. */
+export const NodePermissionDetailsSchema = closedObject({
+  capabilities: Type.Array(NonEmptyString, { minItems: 1, uniqueItems: true }),
+  state: Type.Enum(NODE_PERMISSION_STATES),
+});
+export type NodePermissionDetails = Static<typeof NodePermissionDetailsSchema>;
+
 export const NodeInvokeResultParamsSchema = closedObject({
   id: NonEmptyString,
   nodeId: NonEmptyString,
@@ -181,6 +188,7 @@ export const NodeInvokeResultParamsSchema = closedObject({
     closedObject({
       code: Type.Optional(NonEmptyString),
       message: Type.Optional(NonEmptyString),
+      details: Type.Optional(NodePermissionDetailsSchema),
     }),
   ),
 });
@@ -283,3 +291,8 @@ export type NodePendingDrainParams = Static<typeof NodePendingDrainParamsSchema>
 export type NodePendingDrainResult = Static<typeof NodePendingDrainResultSchema>;
 export type NodePendingEnqueueParams = Static<typeof NodePendingEnqueueParamsSchema>;
 export type NodePendingEnqueueResult = Static<typeof NodePendingEnqueueResultSchema>;
+
+export const NodeInvokeCancelEventSchema = closedObject({
+  invokeId: NonEmptyString,
+  nodeId: NonEmptyString,
+});

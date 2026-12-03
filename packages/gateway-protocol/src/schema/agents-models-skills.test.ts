@@ -25,9 +25,9 @@ import {
   SkillsProposalEventsListResultSchema,
   SkillsProposalInspectResultSchema,
   SkillsProposalRequestRevisionResultSchema,
-  ToolsEffectiveResultSchema,
   ToolsInvokeParamsSchema,
 } from "./agents-models-skills.js";
+import { ToolsEffectiveResultSchema } from "./tools-catalog.js";
 
 type ProtocolSchema = TSchema;
 
@@ -265,6 +265,24 @@ describe("AgentsUpdateParamsSchema", () => {
 });
 
 describe("ModelsListParamsSchema", () => {
+  it("accepts one account scope and rejects ambiguous or unknown fields", () => {
+    expectAccepted(
+      ModelsListParamsSchema,
+      {},
+      { sessionKey: "agent:writer:main" },
+      { authProfileId: "openai:writer" },
+      { preparedOnly: false, refresh: true },
+      { preparedOnly: true, refresh: false },
+    );
+    expectRejected(
+      ModelsListParamsSchema,
+      { sessionKey: "agent:writer:main", authProfileId: "openai:writer" },
+      { sessionKey: "" },
+      { authProfileId: "" },
+      { unexpected: true },
+    );
+  });
+
   it("accepts the provider-config inventory view", () => {
     expectAccepted(
       ModelsListParamsSchema,
