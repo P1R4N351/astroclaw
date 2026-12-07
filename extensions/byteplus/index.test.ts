@@ -1,9 +1,8 @@
 // Byteplus tests cover index plugin behavior.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { expectDefined } from "@astroclaw/normalization-core";
 import { registerSingleProviderPlugin } from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { describe, expect, it } from "vitest";
+import manifest from "./astroclaw.plugin.json" with { type: "json" };
 import plugin from "./index.js";
 import {
   BYTEPLUS_CODING_MODEL_CATALOG,
@@ -55,13 +54,13 @@ describe("byteplus plugin", () => {
     ]);
   });
 
-  it("declares its coding provider auth alias in the manifest", () => {
-    const pluginJson = JSON.parse(
-      readFileSync(resolve(import.meta.dirname, "openclaw.plugin.json"), "utf-8"),
-    );
-
-    expect(pluginJson.providerAuthAliases).toEqual({
+  it("declares provider auth and streaming usage capabilities in the manifest", () => {
+    expect(manifest.providerAuthAliases).toEqual({
       "byteplus-plan": "byteplus",
+    });
+    expect(manifest.providerRequest?.providers).toMatchObject({
+      byteplus: { openAICompletions: { supportsStreamingUsage: true } },
+      "byteplus-plan": { openAICompletions: { supportsStreamingUsage: true } },
     });
   });
 
