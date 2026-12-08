@@ -1,3 +1,4 @@
+import { formatCliCommand } from "../cli/command-format.js";
 import type { ConfigValidationIssue } from "../config/types.openclaw.js";
 import { createUpdateFailureFact } from "../infra/update-failure-facts.js";
 import { isConfiguredPluginPathDiagnosticCode } from "../plugins/discovery-availability.js";
@@ -12,39 +13,53 @@ export const FINAL_CONFIG_VALIDATION_CHECK_ID = "core/doctor/final-config-valida
 export function configValidationIssuesToHealthFindings(
   issues: readonly ConfigValidationIssue[],
 ): readonly HealthFinding[] {
-  return issues.map(
-    (issue): HealthFinding => ({
-      checkId: FINAL_CONFIG_VALIDATION_CHECK_ID,
-      severity: "error",
-      message: issue.message,
-      path: issue.path || "<root>",
-      requirement: "valid-config",
-      fixHint:
-        issue.fixHint ??
-        "Run `openclaw doctor --fix` to migrate or remove retired keys. If no migration applies, correct the value or use `openclaw config unset <key>` with the rejected key path, then rerun Doctor.",
-    }),
-  );
+  return issues.map((issue): HealthFinding => ({
+    checkId: FINAL_CONFIG_VALIDATION_CHECK_ID,
+    severity: "error",
+    message: issue.message,
+    path: issue.path || "<root>",
+    requirement: "valid-config",
+    fixHint:
+      issue.fixHint ??
+      `Run \`${formatCliCommand("openclaw doctor --fix")}\` to migrate or remove retired keys. If no migration applies, find the active config with \`${formatCliCommand("openclaw config file")}\`, correct or remove the reported setting manually, and rerun Doctor.`,
+  }));
 }
 
 export function configValidationWarningsToHealthFindings(
   warnings: readonly ConfigValidationIssue[],
 ): readonly HealthFinding[] {
-  return warnings
-    .filter(
-      (warning) =>
-        isConfiguredPluginPathDiagnosticCode(warning.code) && warning.path === "plugins.load.paths",
-    )
-    .map((warning) => ({
-      checkId: FINAL_CONFIG_VALIDATION_CHECK_ID,
-      severity: PLUGIN_AVAILABILITY_POLICY.severity,
-      target: PLUGIN_AVAILABILITY_POLICY.state,
-      requirement: warning.code,
-      source: warning.source,
-      errorCode: warning.errorCode,
-      message: warning.message,
-      path: warning.path,
-      fixHint: warning.fixHint ?? PLUGIN_AVAILABILITY_POLICY.repairCommand,
-    }));
+  return warnings.flatMap((warning): HealthFinding[] => {
+    if (warning.errorCode === "tool-policy-denied-write-patch") {
+      return [
+        {
+          checkId: FINAL_CONFIG_VALIDATION_CHECK_ID,
+          severity: "warning",
+          errorCode: warning.errorCode,
+          message: warning.message,
+          path: warning.path,
+        },
+      ];
+    }
+    if (
+      !isConfiguredPluginPathDiagnosticCode(warning.code) ||
+      warning.path !== "plugins.load.paths"
+    ) {
+      return [];
+    }
+    return [
+      {
+        checkId: FINAL_CONFIG_VALIDATION_CHECK_ID,
+        severity: PLUGIN_AVAILABILITY_POLICY.severity,
+        target: PLUGIN_AVAILABILITY_POLICY.state,
+        requirement: warning.code,
+        source: warning.source,
+        errorCode: warning.errorCode,
+        message: warning.message,
+        path: warning.path,
+        fixHint: warning.fixHint ?? PLUGIN_AVAILABILITY_POLICY.repairCommand,
+      },
+    ];
+  });
 }
 
 export async function runFinalConfigValidationHealth(ctx: DoctorHealthFlowContext): Promise<void> {
@@ -65,18 +80,16 @@ export async function runFinalConfigValidationHealth(ctx: DoctorHealthFlowContex
       : []),
     ...(ctx.configResult.stateMigrationStepReceipts ?? [])
       .filter((receipt) => receipt.requiredness === "required" && receipt.outcome === "deferred")
-      .map(
-        (receipt): HealthFinding => ({
-          checkId: `core/doctor/${receipt.id}`,
-          severity: "error",
-          requirement: "required-migration-deferred",
-          message:
-            (receipt.refusal?.message ?? receipt.warnings.join("\n")) ||
-            `Required migration ${receipt.id} was deferred.`,
-          fixHint:
-            "Resolve the reported blocker, then rerun `openclaw doctor --fix` before restarting the Gateway.",
-        }),
-      ),
+      .map((receipt): HealthFinding => ({
+        checkId: `core/doctor/${receipt.id}`,
+        severity: "error",
+        requirement: "required-migration-deferred",
+        message:
+          (receipt.refusal?.message ?? receipt.warnings.join("\n")) ||
+          `Required migration ${receipt.id} was deferred.`,
+        fixHint:
+          "Resolve the reported blocker, then rerun `openclaw doctor --fix` before restarting the Gateway.",
+      })),
   ];
   if (findings.length > 0) {
     renderStructuredHealthFindings(ctx, findings);
