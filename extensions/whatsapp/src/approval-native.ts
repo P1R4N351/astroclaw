@@ -1,21 +1,21 @@
-import { createApproverRestrictedNativeApprovalCapabilityFromForwardingRoutes } from "openclaw/plugin-sdk/approval-delivery-runtime";
-import { createLazyChannelApprovalNativeRuntimeAdapter } from "openclaw/plugin-sdk/approval-handler-adapter-runtime";
-import type { ChannelApprovalKind } from "openclaw/plugin-sdk/approval-handler-runtime";
-import { buildApprovalReactionPromptPayloadForRequest } from "openclaw/plugin-sdk/approval-reaction-runtime";
-import { buildTypedApprovalPresentation } from "openclaw/plugin-sdk/approval-reply-runtime";
+import { createApproverRestrictedNativeApprovalCapabilityFromForwardingRoutesAsync } from "astroclaw/plugin-sdk/approval-delivery-runtime";
+import { createLazyChannelApprovalNativeRuntimeAdapterAsync } from "astroclaw/plugin-sdk/approval-handler-adapter-runtime";
+import type { ChannelApprovalKind } from "astroclaw/plugin-sdk/approval-handler-runtime";
+import { buildApprovalReactionPromptPayloadForRequest } from "astroclaw/plugin-sdk/approval-reaction-runtime";
+import { buildTypedApprovalPresentation } from "astroclaw/plugin-sdk/approval-reply-runtime";
 import type {
   ExecApprovalRequest,
   PluginApprovalRequest,
-} from "openclaw/plugin-sdk/approval-runtime";
-import type { ChannelApprovalCapability } from "openclaw/plugin-sdk/channel-contract";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+} from "astroclaw/plugin-sdk/approval-runtime";
+import type { ChannelApprovalCapability } from "astroclaw/plugin-sdk/channel-contract";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   listWhatsAppAccountIds,
   resolveDefaultWhatsAppAccountId,
   resolveWhatsAppAccount,
 } from "./accounts.js";
 import { getWhatsAppApprovalApprovers, whatsappApprovalAuth } from "./approval-auth.js";
-import { isWhatsAppGroupJid, normalizeWhatsAppMessagingTarget } from "./normalize.js";
+import { isWhatsAppGroupJid, normalizeWhatsAppMessagingTarget } from "./normalize-target.js";
 
 function isWhatsAppApprovalTransportEnabled(params: {
   cfg: OpenClawConfig;
@@ -24,10 +24,11 @@ function isWhatsAppApprovalTransportEnabled(params: {
   return resolveWhatsAppAccount({ cfg: params.cfg, accountId: params.accountId }).enabled;
 }
 
-const whatsappApproval = createApproverRestrictedNativeApprovalCapabilityFromForwardingRoutes({
+const whatsappApproval = createApproverRestrictedNativeApprovalCapabilityFromForwardingRoutesAsync({
   channel: "whatsapp",
   channelLabel: "WhatsApp",
   authorizeActorAction: (params) => whatsappApprovalAuth.authorizeActorAction(params),
+  authorizeActorActionAsync: (params) => whatsappApprovalAuth.authorizeActorActionAsync(params),
   routing: {
     defaultForwardingMode: "session",
     isTransportEnabled: isWhatsAppApprovalTransportEnabled,
@@ -58,7 +59,7 @@ const whatsappApproval = createApproverRestrictedNativeApprovalCapabilityFromFor
     },
   },
   createNativeRuntime: (routing) =>
-    createLazyChannelApprovalNativeRuntimeAdapter({
+    createLazyChannelApprovalNativeRuntimeAdapterAsync({
       capabilityBoundary: true,
       eventKinds: ["exec", "plugin", "system-agent"],
       isConfigured: ({ cfg, accountId, context }) =>
@@ -68,7 +69,7 @@ const whatsappApproval = createApproverRestrictedNativeApprovalCapabilityFromFor
           accountId,
           nativeSessionOnly: true,
         }),
-      shouldHandle: ({ cfg, accountId, context, approvalKind, request }) =>
+      shouldHandle: async ({ cfg, accountId, context, approvalKind, request }) =>
         Boolean(context) &&
         routing.shouldHandleApprovalRequest({ cfg, accountId, approvalKind, request }),
       load: async () =>
