@@ -3,7 +3,7 @@ import {
   executeSqliteQuerySync,
   getNodeSqliteKysely,
   runSqliteImmediateTransactionSync,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
 import type { Static } from "typebox";
 import { claimCard } from "./claim-card.js";
 import type { LoadedRecord } from "./model.js";
@@ -103,7 +103,7 @@ function syncRecentProjection(db: DatabaseSync, scope: string) {
         }
       }
       const kysely = getNodeSqliteKysely<StorageTables>(db);
-      for (const row of db.prepare(`SELECT m.request, m.plan, m.receipt ${fresh}`).all(scope)) {
+      for (const row of db.prepare(`SELECT m.request, m.plan, m.receipt ${fresh}`).iterate(scope)) {
         const projected = projectRequest(
           scope,
           String(row.request),
