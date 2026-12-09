@@ -2,8 +2,8 @@ import {
   type AgentMessage,
   type assembleHarnessContextEngine,
   estimateRenderedLlmBoundaryTokenPressure,
-} from "openclaw/plugin-sdk/agent-harness-runtime";
-import type { ImageContent } from "openclaw/plugin-sdk/llm";
+} from "astroclaw/plugin-sdk/agent-harness-runtime";
+import type { ImageContent } from "astroclaw/plugin-sdk/llm";
 import {
   CodexContextAttachmentError,
   formatCodexContextSenderSuffix,
@@ -115,7 +115,9 @@ export async function buildCodexSelectedHistoryItems(params: {
     const body = renderMessageBody(message, {
       maxTextPartChars: Infinity,
       toolPayloadMode: "preserve",
-      mediaPrepared: message.role === "user" && params.prepareFileContext !== undefined,
+      mediaPrepared:
+        (message.role === "user" || message.role === "assistant") &&
+        params.prepareFileContext !== undefined,
     });
     const separator = hasMessage ? "\n\n" : "";
     const remaining = maxChars - used - separator.length - label.length - body.length;
@@ -123,7 +125,7 @@ export async function buildCodexSelectedHistoryItems(params: {
       throw new CodexContextAttachmentError(HISTORY_OVERFLOW);
     }
     const files =
-      message.role === "user"
+      message.role === "user" || message.role === "assistant"
         ? await params.prepareFileContext?.(message, Math.max(0, remaining - (body ? 2 : 0)) + 1)
         : undefined;
     const text = [body, files?.text].filter(Boolean).join("\n\n");
