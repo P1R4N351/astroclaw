@@ -1,11 +1,12 @@
-import { normalizeAccountId } from "openclaw/plugin-sdk/account-resolution";
-import type { ChannelMessageActionContext } from "openclaw/plugin-sdk/channel-contract";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import { resolveOpenProviderRuntimeGroupPolicy } from "openclaw/plugin-sdk/runtime-group-policy";
-import { normalizeOptionalLowercaseString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { normalizeAccountId } from "astroclaw/plugin-sdk/account-resolution";
+import type { ChannelMessageActionContext } from "astroclaw/plugin-sdk/channel-contract";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import { resolveOpenProviderRuntimeGroupPolicy } from "astroclaw/plugin-sdk/runtime-group-policy";
+import { normalizeOptionalLowercaseString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { ResolvedSlackAccount } from "./accounts.js";
 import type { SlackActionContext } from "./action-context.js";
+import { resolveSlackBoundChannelEntries } from "./channel-policy-state.js";
 import type { SlackConversationInfo } from "./channel-type.js";
 import { buildSlackChannelIdCandidates, hasPotentialSlackNamedPolicy } from "./group-policy.js";
 import { getSlackInstallationKind } from "./installation-identity-state.js";
@@ -86,7 +87,11 @@ export function resolveSlackChannelReadPolicy(params: {
   metadataResolved?: boolean;
   currentConversation?: boolean;
 }) {
-  const channels = params.account.config.channels;
+  // Same entries inbound uses: a resolved name key applies to its channel ID.
+  const channels = resolveSlackBoundChannelEntries(
+    params.account.accountId,
+    params.account.config.channels,
+  );
   const channelKeys = Object.keys(channels ?? {});
   const channelConfig = resolveSlackChannelConfig({
     teamId: params.teamId,
