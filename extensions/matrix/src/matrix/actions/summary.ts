@@ -1,4 +1,4 @@
-import { asNullableObjectRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { asNullableObjectRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { isMatrixNotFoundError } from "../errors.js";
 import { resolveMatrixReplacementContent, resolveMatrixMessageAttachment } from "../media-text.js";
 import { fetchMatrixPollMessageSummary } from "../poll-summary.js";
@@ -56,7 +56,7 @@ export function summarizeMatrixRawEvent(event: MatrixRawEvent): MatrixMessageSum
       : (resolveMatrixReplacementContent(event) ?? content);
   let relType: string | undefined;
   let eventId: string | undefined;
-  if (relates) {
+  if (relates && typeof relates === "object") {
     if ("rel_type" in relates) {
       relType = relates.rel_type;
       eventId = relates.event_id;
