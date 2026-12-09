@@ -3,16 +3,55 @@ import path from "node:path";
 import { normalizeGitPathForFilesystem, type GitCommandOptions } from "../../infra/git-exec.js";
 import type { WorktreeGitPolicy } from "./checkout-git-config.js";
 import { requireGit, worktreePathExists } from "./git.js";
-import { setWorktreePreparationTemplate } from "./preparation-timing.js";
+import {
+  recordWorktreeTemplateProbeFailure,
+  setWorktreePreparationTemplate,
+} from "./preparation-timing.js";
+import type { WorktreeTemplateRecord } from "./template-registry.js";
 
-// Path-dependent filters and sparse configuration need a fresh checkout.
-// Hash effective checkout configuration so policy changes retire the cache.
-export async function resolveWorktreeCheckoutKey(
-  options: { destination: string; commonDir: string },
-  commit: string,
+export async function validateWorktreeTemplateStatus(
+  record: Pick<WorktreeTemplateRecord, "path" | "sourceCommit">,
   git: WorktreeGitPolicy,
-  commandOptions: GitCommandOptions,
+  options: GitCommandOptions,
+): Promise<boolean> {
+  const status = await git.run(
+    record.path,
+    ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--ignored"],
+    options,
+  );
+  // NUL records keep filenames from impersonating HEAD headers.
+  const fields = status.stdout.split("\0");
+  const heads = fields.filter((field) => field.startsWith("# branch.oid "));
+  if (status.termination !== "exit" || status.code !== 0 || status.stdoutTruncatedBytes) {
+    recordWorktreeTemplateProbeFailure("validation-failed", status);
+    return false;
+  }
+  const failure =
+    fields.pop() !== ""
+      ? "status-malformed"
+      : !fields.every((field) => field.startsWith("# "))
+        ? "dirty"
+        : heads.length !== 1 || heads[0] !== `# branch.oid ${record.sourceCommit}`
+          ? "head-mismatch"
+          : undefined;
+  if (failure) {
+    setWorktreePreparationTemplate(undefined, { validationFailure: failure });
+  }
+  return !failure;
+}
+
+export async function resolveWorktreeCheckoutKey(
+  options: {
+    destination: string;
+    commonDir: string;
+    commit: string;
+    git: WorktreeGitPolicy;
+    gitOptions: GitCommandOptions;
+    previousContentKey?: string;
+  },
+  scope: "template" | "prompt" = "template",
 ): Promise<string | undefined> {
+  const { git, commit } = options;
   if (
     [
       "GIT_INDEX_FILE",
@@ -23,13 +62,15 @@ export async function resolveWorktreeCheckoutKey(
       "GIT_ATTR_SOURCE",
     ].some((key) => process.env[key])
   ) {
-    setWorktreePreparationTemplate("unavailable", { reason: "git-environment" });
+    if (scope === "template") {
+      setWorktreePreparationTemplate("unavailable", { reason: "git-environment" });
+    }
     return undefined;
   }
   const config = await git.require(
     options.destination,
     ["config", "--null", "--list"],
-    commandOptions,
+    options.gitOptions,
   );
   const checkoutConfig: string[] = [];
   for (const field of config.split("\0")) {
@@ -39,24 +80,30 @@ export async function resolveWorktreeCheckoutKey(
     if (key.startsWith("branch.")) {
       continue;
     }
+    // Installed drivers (for example Git LFS) need not apply to prompt files.
+    // Their effective attributes are checked against the selected index below.
+    if (scope === "prompt" && key.startsWith("filter.")) {
+      continue;
+    }
     if (
       /^(filter\.|includeif\.|core\.(attributesfile|worktree|sparsecheckout|splitindex)$|index\.sparse$)/u.test(
         key,
       )
     ) {
-      setWorktreePreparationTemplate("unavailable", { reason: "checkout-configuration" });
+      if (scope === "template") {
+        setWorktreePreparationTemplate("unavailable", { reason: "checkout-configuration" });
+      }
       return undefined;
     }
     checkoutConfig.push(field);
   }
   if (git.sourceOnly) {
-    // The isolated policy hides native config, but a sparse checkout can already
-    // have changed the retained index and files. Bind that worktree's config too.
+    // Native worktree config can already have changed the retained index and files.
     const fields = (
       await requireGit(
         options.destination,
         ["config", "--null", "--show-scope", "--list"],
-        commandOptions,
+        options.gitOptions,
       )
     ).split("\0");
     checkoutConfig.push(
@@ -72,14 +119,16 @@ export async function resolveWorktreeCheckoutKey(
     !git.sourceOnly &&
     (await worktreePathExists(path.join(options.commonDir, "info", "attributes")))
   ) {
-    setWorktreePreparationTemplate("unavailable", { reason: "repository-attributes" });
+    if (scope === "template") {
+      setWorktreePreparationTemplate("unavailable", { reason: "repository-attributes" });
+    }
     return undefined;
   }
   // Join both probes before returning or throwing, including cancellation, so
   // checkout cleanup cannot race an admitted Git process.
   const attributePaths = await Promise.allSettled(
     ["GIT_ATTR_GLOBAL", "GIT_ATTR_SYSTEM"].map((variable) =>
-      git.run(options.destination, ["var", variable], commandOptions),
+      git.run(options.destination, ["var", variable], options.gitOptions),
     ),
   );
   for (const probe of attributePaths) {
@@ -105,13 +154,27 @@ export async function resolveWorktreeCheckoutKey(
       (result.stdout.trim() &&
         (await worktreePathExists(normalizeGitPathForFilesystem(result.stdout.trim()))))
     ) {
-      setWorktreePreparationTemplate("unavailable", {
-        reason: result.code === 0 ? "external-attributes" : "attributes-probe-failed",
-      });
+      if (scope === "template") {
+        setWorktreePreparationTemplate("unavailable", {
+          reason: result.code === 0 ? "external-attributes" : "attributes-probe-failed",
+        });
+      }
       return undefined;
     }
   }
-  return createHash("sha256")
-    .update(`source-v2\n${git.sourceOnly}\n${commit}\n${checkoutConfig.join("\0")}`)
-    .digest("hex");
+  const hash = (fields: string[]) =>
+    createHash("sha256")
+      .update(`source-v2\n${git.sourceOnly}\n${commit}\n${fields.join("\0")}`)
+      .digest("hex");
+  const contentKey = hash(
+    checkoutConfig.filter(
+      (field) => !/^remote\..+\.(?:fetch|push|pushurl|url)(?:\n|$)/iu.test(field),
+    ),
+  );
+  const { previousContentKey } = options;
+  return previousContentKey &&
+    previousContentKey !== contentKey &&
+    hash(checkoutConfig) === previousContentKey
+    ? previousContentKey
+    : contentKey;
 }
