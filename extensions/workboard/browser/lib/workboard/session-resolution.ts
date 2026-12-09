@@ -3,7 +3,7 @@ import type {
   ControlUiHost,
   ControlUiSessionListResult,
   ControlUiSessionListSubscription,
-} from "openclaw/plugin-sdk/control-ui";
+} from "astroclaw/plugin-sdk/control-ui";
 import type { GatewaySessionRow } from "../../api/types.ts";
 import { workboardHost } from "../../host.ts";
 import { formatUiError } from "../format-error.ts";
@@ -97,7 +97,7 @@ export function createWorkboardSessionResolver(host: ControlUiHost, notify: () =
             configuredAgentsOnly: false,
             includeGlobal: false,
             includeUnknown: false,
-            includeDerivedTitles: false,
+            includeDerivedTitles: true,
             includeLastMessage: false,
           },
           ({ result, error }) => {
