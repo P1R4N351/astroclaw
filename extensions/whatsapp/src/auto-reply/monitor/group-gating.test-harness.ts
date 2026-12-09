@@ -1,5 +1,6 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { getChildLogger, logVerbose } from "openclaw/plugin-sdk/runtime-env";
+import { buildChannelInboundEventContext } from "astroclaw/plugin-sdk/channel-inbound";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { getChildLogger, logVerbose } from "astroclaw/plugin-sdk/runtime-env";
 import { vi } from "vitest";
 import type { AdmittedWebInboundMessage } from "../../inbound/types.js";
 import type { GroupHistoryEntry } from "./inbound-context.js";
@@ -18,8 +19,8 @@ vi.mock("./ack-reaction.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ack-reaction.js")>()),
   maybeSendAckReaction: vi.fn(async () => null),
 }));
-vi.mock("openclaw/plugin-sdk/runtime-env", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/runtime-env")>()),
+vi.mock("astroclaw/plugin-sdk/runtime-env", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/runtime-env")>()),
   logVerbose: vi.fn(),
 }));
 
@@ -40,6 +41,7 @@ export function createGroupGatingTestHandler(params: {
     return undefined;
   });
   const handler = createWebOnMessageHandler({
+    buildContext: buildChannelInboundEventContext,
     cfg: params.cfg,
     verbose: false,
     connectionId: "group-admission-test",
