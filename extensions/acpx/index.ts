@@ -5,9 +5,9 @@ import {
   requireAcpRuntimeBackend,
   unregisterAcpRuntimeBackend,
   tryDispatchAcpReplyHook,
-} from "openclaw/plugin-sdk/acp-runtime-backend";
-import type { OpenClawPluginService, OpenClawPluginServiceContext } from "openclaw/plugin-sdk/core";
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
+} from "astroclaw/plugin-sdk/acp-runtime-backend";
+import type { OpenClawPluginService, OpenClawPluginServiceContext } from "astroclaw/plugin-sdk/core";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
 import type { OpenClawPluginApi } from "./runtime-api.js";
 import { ACPX_NATIVE_AGENT_IDS } from "./src/config-schema.js";
 import { createAcpAgentHarness } from "./src/harness.js";
@@ -59,6 +59,7 @@ const plugin = {
           await loadServiceModule();
         const activeService = createAcpxRuntimeServiceLocal({
           pluginConfig,
+          runtimeSource: api.runtimeSource,
           getAllowedAgents: () => api.runtime.config.current().acp?.allowedAgents,
           openKeyedStore: (options) => api.runtime.state.openKeyedStoreV2(options),
           probeAtStartup,
