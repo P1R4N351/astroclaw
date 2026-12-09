@@ -1,18 +1,24 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { MediaUnderstandingProvider } from "openclaw/plugin-sdk/media-understanding";
-import type { ProviderAuthContext, ProviderAuthResult } from "openclaw/plugin-sdk/plugin-entry";
+import type { MediaUnderstandingProvider } from "astroclaw/plugin-sdk/media-understanding";
+import type { ProviderAuthContext, ProviderAuthResult } from "astroclaw/plugin-sdk/plugin-entry";
 import type {
   ModelDefinitionConfig,
   ModelProviderConfig,
-} from "openclaw/plugin-sdk/provider-model-shared";
+} from "astroclaw/plugin-sdk/provider-model-shared";
 import {
+  DEFAULT_LLAMA_CPP_EMBEDDING_MODEL,
   LLAMA_CPP_PROVIDER_ID,
   buildLlamaCppProviderConfig,
   resolveLlamaCppDataDir,
   resolveLlamaCppModelCacheDir,
 } from "./defaults.js";
+import { cleanupLlamaCppSetupDownloads } from "./download-cleanup.js";
+import {
+  pinImplicitLlamaCppEmbeddingModel,
+  preserveLlamaCppEmbeddingModel,
+} from "./embedding-config.js";
 import { detectLlamaCppHardware, formatLlamaCppMemory } from "./hardware.js";
 import { resolveManagedLlamaServerPaths, selectLlamaServerAsset } from "./llama-server-assets.js";
 import { ensureLlamaServerInstalled } from "./llama-server-install.js";
@@ -97,6 +103,8 @@ export async function runLlamaCppMediaSetup(
     );
   }
   const cacheDir = resolveLlamaCppModelCacheDir(existing);
+  // Reclaim interrupted staging before free space constrains the recommendation.
+  await cleanupLlamaCppSetupDownloads(cacheDir, ctx.signal);
   const hardware = await detectLlamaCppHardware({ cacheDir, signal: ctx.signal });
   if (hardware.platform !== "linux" || hardware.arch !== "x64") {
     await ctx.prompter.note(
@@ -246,13 +254,19 @@ export async function runLlamaCppMediaSetup(
       ...existing?.params,
       mediaModels: { ocr: recommendation.ocr.id, vision: recommendation.vision.id },
     };
+    // The first media router is also usable by configured local memory. Record its
+    // model now so Doctor does not mistake a new EG2 index for an implicit 300M one.
+    const embeddingConfig = existing
+      ? preserveLlamaCppEmbeddingModel(ctx.config)
+      : pinImplicitLlamaCppEmbeddingModel(ctx.config, DEFAULT_LLAMA_CPP_EMBEDDING_MODEL);
     const configPatch: NonNullable<ProviderAuthResult["configPatch"]> = {
+      ...(embeddingConfig.memory !== ctx.config.memory ? { memory: embeddingConfig.memory } : {}),
       models: {
         ...ctx.config.models,
         providers: { ...ctx.config.models?.providers, [LLAMA_CPP_PROVIDER_ID]: provider },
       },
       agents: {
-        ...ctx.config.agents,
+        ...embeddingConfig.agents,
         defaults: {
           ...ctx.config.agents?.defaults,
           imageModel: {
