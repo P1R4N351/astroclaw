@@ -1,11 +1,11 @@
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
 import {
   buildOauthProviderAuthResult,
   resolveOAuthApiKeyMarker,
-} from "openclaw/plugin-sdk/provider-auth";
-import { runLiveProviderCatalog } from "openclaw/plugin-sdk/provider-catalog-live-runtime";
-import { defineSingleProviderPluginEntry } from "openclaw/plugin-sdk/provider-entry";
-import type { ModelProviderConfig } from "openclaw/plugin-sdk/provider-model-shared";
+} from "astroclaw/plugin-sdk/provider-auth";
+import { runLiveProviderCatalog } from "astroclaw/plugin-sdk/provider-catalog-live-runtime";
+import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
+import type { ModelProviderConfig } from "astroclaw/plugin-sdk/provider-model-shared";
 import manifest from "./openclaw.plugin.json" with { type: "json" };
 
 const loadCatalog = createLazyRuntimeModule(() => import("./catalog.js"));
@@ -103,7 +103,7 @@ export default defineSingleProviderPluginEntry({
     },
     prepareDynamicModel: async (ctx) => {
       const { resolveApiKeyForProvider } =
-        await import("openclaw/plugin-sdk/provider-auth-runtime");
+        await import("astroclaw/plugin-sdk/provider-auth-runtime");
       const { apiKey } = await resolveApiKeyForProvider({
         provider: "radius",
         cfg: ctx.config,
@@ -118,16 +118,10 @@ export default defineSingleProviderPluginEntry({
       const model = catalog.models.find((entry) => entry.id === ctx.modelId);
       return model
         ? {
-            id: model.id,
-            name: model.name,
+            ...model,
             provider: "radius",
             api: "pi-messages",
             baseUrl: catalog.baseUrl,
-            reasoning: model.reasoning,
-            input: model.input,
-            cost: model.cost,
-            contextWindow: model.contextWindow,
-            maxTokens: model.maxTokens,
             thinkingLevelMap: model.thinkingLevelMap,
           }
         : undefined;
@@ -139,7 +133,6 @@ export default defineSingleProviderPluginEntry({
     buildReplayPolicy: () => ({
       sanitizeToolCallIds: false,
       preserveSignatures: true,
-      appendOnlyRuntimeContext: true,
       dropThinkingBlocks: false,
       dropReasoningFromHistory: false,
     }),
