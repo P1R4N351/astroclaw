@@ -1,6 +1,6 @@
 import type { ActionsBlock } from "@slack/types";
 import type { Block, KnownBlock } from "@slack/web-api";
-import { questionGatewayRuntime } from "openclaw/plugin-sdk/question-gateway-runtime";
+import { questionGatewayRuntime } from "astroclaw/plugin-sdk/question-gateway-runtime";
 import { buildSlackCompleteBlocksFallbackText } from "./blocks-fallback.js";
 import { escapeSlackMrkdwn } from "./monitor/mrkdwn.js";
 import {
@@ -8,7 +8,7 @@ import {
   resolveSlackQuestionActionIds,
   SLACK_QUESTION_FINALIZATION_BLOCKS,
 } from "./reply-action-ids.js";
-import type { SlackSendResult } from "./send.js";
+import type { SlackSendResult } from "./send-results.js";
 
 export function registerSlackQuestionDelivery(params: {
   questionId: string;
