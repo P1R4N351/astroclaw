@@ -1,8 +1,8 @@
 import type { MessageMetadata } from "@slack/types";
-import type { InboundReplyRecordOptions } from "openclaw/plugin-sdk/channel-inbound";
-import type { ReplyToMode } from "openclaw/plugin-sdk/config-contracts";
-import type { FinalizedMsgContext, GetReplyOptions } from "openclaw/plugin-sdk/reply-runtime";
-import type { ResolvedAgentRoute } from "openclaw/plugin-sdk/routing";
+import type { InboundReplyRecordOptions } from "astroclaw/plugin-sdk/channel-inbound";
+import type { ReplyToMode } from "astroclaw/plugin-sdk/config-contracts";
+import type { FinalizedMsgContext, GetReplyOptions } from "astroclaw/plugin-sdk/reply-runtime";
+import type { ResolvedAgentRoute } from "astroclaw/plugin-sdk/routing";
 import type { ResolvedSlackAccount } from "../../accounts.js";
 import type { SlackSendIdentity } from "../../send.js";
 import type { SlackMessageEvent } from "../../types.js";
@@ -11,7 +11,8 @@ import type { SlackMonitorContext } from "../context.js";
 import type { SlackEventScope } from "../event-scope.js";
 
 export type SlackMessageSourceOptions = {
-  source: "message" | "app_mention";
+  /** `block_action`: an agent-button tap, admitted as the tapper's message. */
+  source: "message" | "app_mention" | "block_action";
   wasMentioned?: boolean;
   relayIdentity?: SlackSendIdentity;
   senderAuthentication?: "verified" | "asserted";
