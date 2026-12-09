@@ -1,10 +1,11 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { prepareFilesystemRestrictedLaunch } from "@openclaw/proc-safe/filesystem-launch";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import * as openclawRoot from "../infra/openclaw-root.js";
-import * as temporaryDirectory from "../infra/tmp-openclaw-dir.js";
+import * as temporaryDirectory from "../infra/tmp-astroclaw-dir.js";
 import { prepareNodeWorkerFilesystem } from "./node-worker-filesystem.js";
 
 const tempDirs = useAutoCleanupTempDirTracker(afterEach);
@@ -22,7 +23,7 @@ function fixture() {
   }
   // External installation discovery and temp-root selection use this test-owned layout.
   vi.spyOn(openclawRoot, "resolveOpenClawPackageRootSync").mockReturnValue(packageRoot);
-  vi.spyOn(temporaryDirectory, "resolvePreferredOpenClawTmpDir").mockReturnValue(
+  vi.spyOn(temporaryDirectory, "resolvePreferredAstroclawTmpDir").mockReturnValue(
     sharedTemporaryRoot,
   );
   const env: NodeJS.ProcessEnv = { HOME: homeDir };
@@ -57,7 +58,7 @@ describe.runIf(process.platform === "linux")("node worker writable workspace gra
       const target = kind === "bundle" ? f.bundleRoot : kind === "home" ? f.homeDir : f.root;
       fs.symlinkSync(target, alias);
       if (kind === "temporary") {
-        vi.mocked(temporaryDirectory.resolvePreferredOpenClawTmpDir).mockReturnValue(
+        vi.mocked(temporaryDirectory.resolvePreferredAstroclawTmpDir).mockReturnValue(
           path.join(alias, "shared-tmp"),
         );
       }
@@ -156,7 +157,7 @@ describe.runIf(process.platform === "linux")("node worker writable workspace gra
         workspace = path.join(f.root, "tmp-parent");
         fs.mkdirSync(workspace);
         fs.renameSync(f.sharedTemporaryRoot, path.join(workspace, "shared-tmp"));
-        vi.mocked(temporaryDirectory.resolvePreferredOpenClawTmpDir).mockReturnValue(
+        vi.mocked(temporaryDirectory.resolvePreferredAstroclawTmpDir).mockReturnValue(
           path.join(workspace, "shared-tmp"),
         );
         break;
@@ -164,7 +165,7 @@ describe.runIf(process.platform === "linux")("node worker writable workspace gra
         workspace = f.sharedTemporaryRoot;
         const alias = path.join(f.root, "tmp-alias");
         fs.symlinkSync(workspace, alias);
-        vi.mocked(temporaryDirectory.resolvePreferredOpenClawTmpDir).mockReturnValue(alias);
+        vi.mocked(temporaryDirectory.resolvePreferredAstroclawTmpDir).mockReturnValue(alias);
         break;
       }
       case "captured-ca-alias":
@@ -228,7 +229,7 @@ describe.runIf(process.platform === "linux")("node worker writable workspace gra
     const workspace = path.join(f.root, "workspace");
     fs.mkdirSync(workspace);
     if (layout === "scratch") {
-      vi.mocked(temporaryDirectory.resolvePreferredOpenClawTmpDir).mockReturnValue(f.packageRoot);
+      vi.mocked(temporaryDirectory.resolvePreferredAstroclawTmpDir).mockReturnValue(f.packageRoot);
     }
     await expect(
       f.prepare(workspace, layout === "home" ? f.packageRoot : f.homeDir),
@@ -262,6 +263,43 @@ describe.runIf(process.platform === "linux")("node worker writable workspace gra
     async () => {
       const f = fixture();
       await expect(f.prepare("/usr/src")).resolves.toBeDefined();
+    },
+  );
+
+  it.skipIf(!fs.existsSync("/etc/pki/tls/openssl.cnf"))(
+    "starts a confined worker with Red Hat-family OpenSSL configuration and trust",
+    async () => {
+      const f = fixture();
+      const workspace = path.join(f.root, "workspace");
+      fs.mkdirSync(workspace);
+      const config = "/etc/pki/tls/openssl.cnf";
+      const includes = "/etc/pki/tls/openssl.d";
+      const files = [
+        config,
+        "/etc/pki/tls/fips_local.cnf",
+        "/etc/crypto-policies/back-ends/opensslcnf.config",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+      ].filter((file) => fs.existsSync(file));
+      const code = [
+        'const fs = require("node:fs");',
+        ...files.map((file) => `fs.readFileSync(${JSON.stringify(file)});`),
+        ...(fs.existsSync(includes) ? [`fs.readdirSync(${JSON.stringify(includes)});`] : []),
+      ].join("\n");
+      const launch = await prepareNodeWorkerFilesystem({
+        workspaceDir: workspace,
+        bundleRoot: f.bundleRoot,
+        entry: path.join(f.entryRoot, "worker.mjs"),
+        homeDir: f.homeDir,
+        env: f.env,
+        args: ["--openssl-shared-config", `--openssl-config=${config}`, "-e", code],
+      });
+      try {
+        const result = spawnSync(launch.command, launch.args, { encoding: "utf8" });
+        expect(result.error).toBeUndefined();
+        expect(result.status, result.stderr).toBe(0);
+      } finally {
+        await launch.cleanup();
+      }
     },
   );
 });
