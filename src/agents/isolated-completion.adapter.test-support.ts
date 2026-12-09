@@ -6,7 +6,7 @@ import type { AuthProfileStore } from "./auth-profiles/types.js";
 import * as modelResolution from "./embedded-agent-runner/model.js";
 import * as runtimePlugin from "./harness/runtime-plugin.js";
 import * as selection from "./harness/selection-decision.js";
-import type { AgentHarness } from "./harness/types.js";
+import type { AgentHarnessImplementation } from "./harness/types.js";
 import { runIsolatedCompletion, type IsolatedCompletionResult } from "./isolated-completion.js";
 import * as modelAuth from "./model-auth.js";
 import type { ModelCatalogSnapshot } from "./model-catalog.types.js";
@@ -18,7 +18,7 @@ export type IsolatedCompletionBoundaryFixtureParams = {
   root: string;
   catalog: ModelCatalogSnapshot;
   authStore: AuthProfileStore;
-  harness: AgentHarness;
+  harness: AgentHarnessImplementation;
   resolveModel: (call: number) => Promise<Model>;
 };
 
@@ -46,6 +46,7 @@ export function createIsolatedCompletionBoundaryFixture(
         inlineProviderModels: [],
         configuredCatalogEntries: [],
       },
+      run: <T>(run: () => T): T => run(),
       [Symbol.asyncDispose]: async () => {},
     });
   let modelCalls = 0;
@@ -56,7 +57,9 @@ export function createIsolatedCompletionBoundaryFixture(
       logicalRef: { provider, model: modelId },
       ...snapshot.createStores(),
     }));
-  const authStore = vi.spyOn(modelAuth, "ensureAuthProfileStore").mockReturnValue(params.authStore);
+  const authStore = vi
+    .spyOn(modelAuth, "ensureAuthProfileStoreAsync")
+    .mockResolvedValue(params.authStore);
   const ensurePlugin = vi
     .spyOn(runtimePlugin, "ensureSelectedAgentHarnessPlugin")
     .mockResolvedValue(undefined);
