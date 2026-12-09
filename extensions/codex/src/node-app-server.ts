@@ -4,9 +4,9 @@ import path from "node:path";
 import type {
   OpenClawPluginNodeHostCommand,
   OpenClawPluginNodeInvokePolicy,
-} from "openclaw/plugin-sdk/plugin-entry";
-import { resolveStateDir } from "openclaw/plugin-sdk/state-paths";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/plugin-entry";
+import { resolveStateDir } from "astroclaw/plugin-sdk/state-paths";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { resolveCodexWorkerAppServerCommand } from "./node-app-server-command.js";
 import { parseCodexNodePlacementWorkspace } from "./node-exec-server.js";
 
@@ -42,7 +42,7 @@ export function createCodexNodeAppServerCommand(): OpenClawPluginNodeHostCommand
         return;
       }
       const { readWorkerCodexRuntime } = await import("./node-app-server.runtime.js");
-      await readWorkerCodexRuntime(command);
+      await readWorkerCodexRuntime(command, "prepare", env);
     },
     hasActiveWork: () => activeProcesses.size > 0,
     onDisconnect: async () => {
