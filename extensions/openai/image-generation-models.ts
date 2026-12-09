@@ -1,4 +1,4 @@
-import type { ImageGenerationProvider } from "openclaw/plugin-sdk/image-generation";
+import type { ImageGenerationProvider } from "astroclaw/plugin-sdk/image-generation";
 import { OPENAI_DEFAULT_IMAGE_MODEL as DEFAULT_OPENAI_IMAGE_MODEL } from "./default-models.js";
 
 // OpenAI image model catalog and per-model request limits advertised to image generation.
@@ -38,8 +38,6 @@ export const OPENAI_IMAGE_MODELS = [
   DEFAULT_OPENAI_IMAGE_MODEL,
   ...OPENAI_SUNBURST_FLARE_IMAGE_MODELS,
   OPENAI_TRANSPARENT_BACKGROUND_IMAGE_MODEL,
-  "gpt-image-1",
-  "gpt-image-1-mini",
 ] as const;
 const OPENAI_FLEXIBLE_IMAGE_MODELS = [
   DEFAULT_OPENAI_IMAGE_MODEL,
