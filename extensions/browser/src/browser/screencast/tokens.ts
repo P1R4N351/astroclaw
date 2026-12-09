@@ -1,11 +1,12 @@
-import type { SsrFPolicy } from "openclaw/plugin-sdk/security-runtime";
-import { createOneTimeTicketStore } from "openclaw/plugin-sdk/websocket-runtime";
+import type { SsrFPolicy } from "astroclaw/plugin-sdk/security-runtime";
+import { createOneTimeTicketStore } from "astroclaw/plugin-sdk/websocket-runtime";
 
 export type BrowserScreencastTokenParams = {
   profileName: string;
+  observePasskeys?: boolean;
   targetId: string;
   cdpUrl: string;
-  ssrfPolicy?: SsrFPolicy;
+  cdpPolicy: SsrFPolicy;
   maxWidth: number;
   maxHeight: number;
   quality: number;
