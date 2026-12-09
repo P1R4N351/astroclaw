@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { parseModelRef } from "openclaw/plugin-sdk/model-ref-parse";
-import { parseStrictPositiveInteger } from "openclaw/plugin-sdk/number-runtime";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-import type { CommandOptions } from "openclaw/plugin-sdk/process-runtime";
+import { parseModelRef } from "astroclaw/plugin-sdk/model-ref-parse";
+import { parseStrictPositiveInteger } from "astroclaw/plugin-sdk/number-runtime";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
+import type { CommandOptions } from "astroclaw/plugin-sdk/process-runtime";
 import {
   withConfiguredModelEgress,
   type ConfiguredModelEgress,
-} from "openclaw/plugin-sdk/secret-egress-runtime";
-import { shellEscape } from "openclaw/plugin-sdk/string-normalization-runtime";
+} from "astroclaw/plugin-sdk/secret-egress-runtime";
+import { shellEscape } from "astroclaw/plugin-sdk/string-normalization-runtime";
 import { resolveCrabboxBinary } from "./crabbox-binary.js";
 import { ensureManagedCrabboxBinary } from "./crabbox-managed-binary.js";
 import { runCrabboxProcess } from "./crabbox-process.js";
@@ -82,6 +82,7 @@ export function registerCrabboxModelRunCommand({
         if (seconds === undefined || seconds > 86_400) {
           throw new Error("--timeout must be an integer between 1 and 86400 seconds");
         }
+        const cwd = process.cwd();
         const controller = new AbortController();
         const cancel = () => controller.abort(new Error("Crabbox model command interrupted"));
         process.once("SIGINT", cancel);
@@ -98,12 +99,17 @@ export function registerCrabboxModelRunCommand({
             throw new Error("--model must name an explicit provider/model");
           }
           const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), controller.signal]);
-          const { binary } = await ensureManagedCrabboxBinary({ binary: preferredBinary, signal });
+          const { binary } = await ensureManagedCrabboxBinary({
+            binary: preferredBinary,
+            cwd,
+            signal,
+          });
           const command = (
             args: string[],
             commandOptions: Pick<CommandOptions, "env" | "input" | "onOutputChunk"> = {},
           ) =>
             runCrabboxProcess([binary, "egress", "run", ...args], {
+              cwd,
               timeoutMs,
               maxOutputBytes: MAX_OUTPUT_BYTES,
               killProcessTree: true,
@@ -118,16 +124,6 @@ export function registerCrabboxModelRunCommand({
                 ...commandOptions.env,
               },
             });
-          const help = await command(["--help"]);
-          if (
-            help.termination !== "exit" ||
-            help.code !== 0 ||
-            !/(?:^|\n)\s+-{1,2}upstream-proxy-env(?:\s|$)/u.test(`${help.stdout}\n${help.stderr}`)
-          ) {
-            throw new Error(
-              "This Crabbox binary lacks native egress run support; update Crabbox first",
-            );
-          }
           const result = await withConfiguredModelEgress(
             {
               config,
