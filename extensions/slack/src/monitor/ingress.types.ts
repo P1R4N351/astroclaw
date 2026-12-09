@@ -1,10 +1,15 @@
-import type { ChannelIngressMonitorLifecycle } from "openclaw/plugin-sdk/channel-outbound";
+import type { ChannelIngressMonitorLifecycle } from "astroclaw/plugin-sdk/channel-outbound";
 
 export type SlackIngressTurnLifecycle = Omit<
   ChannelIngressMonitorLifecycle,
-  "onAdoptionFinalizing"
+  "onAdoptionFinalizing" | "abortSignal"
 > & {
-  onSessionRouted?: (sessionKey: string) => Promise<void>;
+  /** Durable ingress cancellation; without one the message owner keeps its own. */
+  abortSignal?: AbortSignal;
+  onSessionRouted?: (sessionKey: string, onWaiting?: () => void) => Promise<void>;
+  onDebounceBuffered?: () => { laneKey: string; lifecycle: ChannelIngressMonitorLifecycle };
+  /** The first row of a distinct flush must not overtake a failed predecessor. */
+  debouncePredecessor?: Promise<boolean>;
   /** A logical duplicate awaits its existing owner before session routing. */
   onDispatchWaiting?: () => void;
 };
