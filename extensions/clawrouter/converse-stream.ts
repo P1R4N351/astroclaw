@@ -1,12 +1,12 @@
-import type { ProviderPlugin } from "openclaw/plugin-sdk/plugin-entry";
+import type { ProviderPlugin } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   createProviderOperationDeadline,
   createProviderOperationTimeoutResolver,
   readProviderBinaryResponse,
-} from "openclaw/plugin-sdk/provider-http";
-import { createConverseStreamFn } from "openclaw/plugin-sdk/provider-stream-family";
-import { fetchWithSsrFGuard, mergeSsrFPolicies } from "openclaw/plugin-sdk/ssrf-runtime";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/provider-http";
+import { createConverseStreamFn } from "astroclaw/plugin-sdk/provider-stream-family";
+import { fetchWithSsrFGuard, mergeSsrFPolicies } from "astroclaw/plugin-sdk/ssrf-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   fetchClawRouterCapabilityOffers,
   resolveClawRouterCapabilityHttpContext,
@@ -19,9 +19,6 @@ const MAX_BYTES = 2 * 1024 * 1024;
 export function createClawRouterConverseStream(
   ctx: Parameters<NonNullable<ProviderPlugin["createStreamFn"]>>[0],
 ) {
-  if (ctx.model.api !== "bedrock-converse-stream") {
-    return undefined;
-  }
   const route = asOptionalRecord(ctx.model.params?.[CLAWROUTER_ROUTE_METADATA_KEY]);
   return createConverseStreamFn(async (model, options) => {
     options.signal?.throwIfAborted();
