@@ -1,5 +1,5 @@
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import type { OpenClawPluginCommandDefinition } from "openclaw/plugin-sdk/plugin-entry";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import type { OpenClawPluginCommandDefinition } from "astroclaw/plugin-sdk/plugin-entry";
 import type { CodexCommandDeps } from "./command-handler-deps.js";
 
 const loadCommandDispatch = createLazyRuntimeModule(() => import("./command-dispatch.js"));
@@ -31,6 +31,7 @@ export function createCodexCommand(options: CodexCommandOptions): OpenClawPlugin
     ],
     acceptsArgs: true,
     requireAuth: true,
+    activeRunSafe: (args) => /^permissions(?:\s|$)/iu.test(args.trim()),
     handler: async (ctx) => {
       const commandContext = { ...ctx, gatewayClientScopes: ctx.gatewayClientScopes?.slice() };
       const { handleCodexCommand } = await loadCommandDispatch();
