@@ -19,5 +19,11 @@ export type SharedWorkerHostRequest =
   | { type: "stop"; id: number };
 
 export type SharedWorkerHostReply =
-  | { type: "started" | "stopped"; id: number }
+  | { type: "started" | "stopping" | "stopped"; id: number }
   | { type: "failed"; id: number; reason: string };
+
+/** Carrier identity shared by broker routing and physical-memory accounting. */
+export const sharedHostSqliteKeys = {
+  agent: "sqlite-store:agent",
+  "shared-state": "sqlite-store:shared-state",
+} as const;
