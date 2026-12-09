@@ -1,12 +1,11 @@
-// Mattermost plugin module implements session route behavior.
 import {
   buildChannelOutboundSessionRoute,
   buildThreadAwareOutboundSessionRoute,
   stripChannelTargetPrefix,
   stripTargetKindPrefix,
   type ChannelOutboundSessionRouteParams,
-} from "openclaw/plugin-sdk/core";
-import { normalizeLowercaseStringOrEmpty } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/core";
+import { normalizeLowercaseStringOrEmpty } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 /**
  * Reads the peer chat-kind already recorded for `peerId` in an agent session
@@ -58,7 +57,7 @@ export function resolveMattermostOutboundSessionRoute(params: ChannelOutboundSes
   // addressed as `channel:<id>` (the same prefix as a public channel). Without an
   // authoritative signal the outbound route would key it as `channel`, forking a
   // phantom `channel:<id>` session from the inbound `group:<id>` one and breaking
-  // threaded/scheduled delivery (#95646). Honor a group signal from the resolved
+  // threaded/scheduled delivery. Honor a group signal from the resolved
   // target, an explicit `group:` prefix, or the inbound session key for this peer.
   const isGroup =
     !isUser &&
