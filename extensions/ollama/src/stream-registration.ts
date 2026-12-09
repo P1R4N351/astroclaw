@@ -1,6 +1,6 @@
-import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import type { OpenClawPluginApi, ProviderRuntimeModel } from "openclaw/plugin-sdk/plugin-entry";
+import type { StreamFn } from "astroclaw/plugin-sdk/agent-core";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import type { OpenClawPluginApi, ProviderRuntimeModel } from "astroclaw/plugin-sdk/plugin-entry";
 
 const loadOllamaStreamRuntime = createLazyRuntimeModule(() => import("./stream.runtime.js"));
 
@@ -13,6 +13,7 @@ export function createLazyConfiguredOllamaStreamFn(params: {
   model: Pick<Partial<ProviderRuntimeModel>, "baseUrl" | "headers">;
   localService?: OllamaLocalService;
   providerBaseUrl?: string;
+  allowCloudProviderHint?: boolean;
 }): StreamFn {
   const streamFnPromise = loadOllamaStreamRuntime().then((runtime) =>
     runtime.createConfiguredOllamaStreamFn(params),
