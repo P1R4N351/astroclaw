@@ -1,4 +1,4 @@
-import type { ControlUiHost, ControlUiViewContext } from "openclaw/plugin-sdk/control-ui";
+import type { ControlUiHost, ControlUiViewContext } from "astroclaw/plugin-sdk/control-ui";
 import { vi } from "vitest";
 
 export function createWorkboardTestHost() {
@@ -113,14 +113,20 @@ export function createWorkboardTestHost() {
       },
     },
     ui: {
+      showToast: vi.fn(),
       invalidate: vi.fn(),
       registerPage: register("page"),
       registerNavigation: register("navigation"),
+      pinNavigation: vi.fn(),
+      unpinNavigation: vi.fn(),
+      isNavigationPinned: vi.fn(() => false),
       registerPanel: register("panel"),
       openPanel: vi.fn(),
       registerAction: register("action"),
       registerAccessory: register("accessory"),
       registerWidget: register("widget"),
+      registerInlineView: register("inline"),
+      registerNoticeView: register("notice"),
       registerReplacement: register("replacement"),
       selectReplacement: vi.fn(),
     },
