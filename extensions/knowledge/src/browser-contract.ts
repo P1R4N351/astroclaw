@@ -1,4 +1,4 @@
-import type { FeatureClientContract } from "openclaw/plugin-sdk/feature-contract";
+import type { FeatureClientContract } from "astroclaw/plugin-sdk/feature-contract";
 import type { FullOutputContract } from "./contract.js";
 
 // Keep backend schemas out of the browser while checking every operation's kind.
@@ -23,6 +23,9 @@ export const browserContract = {
     edit_body: { kind: "action" },
     extract_section: { kind: "action" },
     save_page: { kind: "action" },
+    plan_conversations: { kind: "query" },
+    finish_conversation: { kind: "action" },
+    memory_import_progress: { kind: "action" },
     remember: { kind: "action" },
     relink: { kind: "action" },
     create_claim: { kind: "action" },
@@ -45,6 +48,7 @@ export const browserContract = {
     record_detail: { kind: "query" },
     ontology: { kind: "query" },
     diagnostics: { kind: "query" },
+    scribe_preflight: { kind: "query" },
     maintenance_status: { kind: "query" },
     stores_snapshot: { kind: "query" },
     stores_change: { kind: "action" },
