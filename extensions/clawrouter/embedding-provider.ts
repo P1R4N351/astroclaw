@@ -1,30 +1,34 @@
-import { voyageEmbeddingRequestFields } from "openclaw/plugin-sdk/embedding-native-runtime";
+import { voyageEmbeddingRequestFields } from "astroclaw/plugin-sdk/embedding-native-runtime";
 import type {
   EmbeddingInput,
   EmbeddingProviderCallOptions,
   EmbeddingProviderCreateOptions,
-} from "openclaw/plugin-sdk/embedding-providers";
+} from "astroclaw/plugin-sdk/embedding-providers";
 import {
   createRemoteEmbeddingProvider,
   embeddingProviderOwnsDestination,
   resolveRemoteEmbeddingClient,
   sanitizeEmbeddingCacheHeaders,
   type MemoryEmbeddingProviderAdapter,
-} from "openclaw/plugin-sdk/memory-core-host-engine-embeddings";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-embeddings";
 import {
   createProviderHttpError,
   fetchWithTimeoutGuarded,
   readProviderJsonObjectResponse,
-} from "openclaw/plugin-sdk/provider-http";
-import { fetchWithRuntimeDispatcherOrMockedGlobal } from "openclaw/plugin-sdk/runtime-fetch";
-import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-input";
-import { mergeSsrFPolicies } from "openclaw/plugin-sdk/ssrf-runtime";
+} from "astroclaw/plugin-sdk/provider-http";
+import { fetchWithRuntimeDispatcherOrMockedGlobal } from "astroclaw/plugin-sdk/runtime-fetch";
+import { normalizeResolvedSecretInputString } from "astroclaw/plugin-sdk/secret-input";
+import { mergeSsrFPolicies } from "astroclaw/plugin-sdk/ssrf-runtime";
 import { normalizeClawRouterApiBaseUrl } from "./base-url.js";
 import {
   fetchClawRouterCapabilityOffers,
   resolveClawRouterCapabilityHttpContext,
 } from "./capability-offers.js";
-import { configuredNativeInputLimit, planClawRouterEmbeddingCall } from "./embedding-native.js";
+import {
+  configuredNativeInputLimit,
+  isQualifiedClawRouterBedrockEmbeddingModel,
+  planClawRouterEmbeddingCall,
+} from "./embedding-native.js";
 
 const normalizeModel = (options: EmbeddingProviderCreateOptions) =>
   options.model.trim().replace(/^clawrouter\//u, "");
@@ -145,6 +149,7 @@ export const clawrouterEmbeddingProvider: MemoryEmbeddingProviderAdapter = {
         timeoutMs,
         signal,
         ssrfPolicy: client.ssrfPolicy,
+        requireFreshProxyCatalog: isQualifiedClawRouterBedrockEmbeddingModel(model),
       });
       const plan = planClawRouterEmbeddingCall(offers, model, inputs, options, call);
       if (plan.kind === "native") {
