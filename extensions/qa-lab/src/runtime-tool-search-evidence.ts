@@ -1,26 +1,14 @@
 import path from "node:path";
-import { resolveStorePath } from "openclaw/plugin-sdk/session-store-runtime";
+import { resolveStorePath } from "astroclaw/plugin-sdk/session-store-runtime";
 import {
   loadSqliteTrajectoryRuntimeEvents,
   type SqliteTrajectoryRuntimeEventForTest,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { isRecord, normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { isRecord, normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { readRawQaSessionStore } from "./suite-runtime-agent-session.js";
 import type { QaSuiteRuntimeEnv } from "./suite-runtime-types.js";
 
-type QaToolSearchDiscoveryReceipt = {
-  searchCallId: string;
-  searchCallExecution: string;
-  searchCallStatus?: string;
-  searchOutputExecution: string;
-  searchOutputStatus: string;
-  discoveredNamespace: string;
-  discoveredTool: string;
-  targetCallId: string;
-  targetNamespace: string;
-  targetTool: string;
-  targetSuccess: boolean;
-};
+type QaToolSearchDiscoveryReceipt = NonNullable<ReturnType<typeof readToolSearchDiscoveryReceipt>>;
 
 export function needsSearchEvidence(
   env: Pick<QaSuiteRuntimeEnv, "runtimeId" | "runtimeSelection">,
@@ -33,9 +21,7 @@ export function needsSearchEvidence(
   );
 }
 
-function readToolSearchDiscoveryReceipt(
-  event: SqliteTrajectoryRuntimeEventForTest,
-): QaToolSearchDiscoveryReceipt | undefined {
+function readToolSearchDiscoveryReceipt(event: SqliteTrajectoryRuntimeEventForTest) {
   if (event.type !== "tool.search.discovery" || !isRecord(event.data)) {
     return undefined;
   }
@@ -64,18 +50,14 @@ function readToolSearchDiscoveryReceipt(
   ) {
     return undefined;
   }
-  const discovered = search.tools.find(
-    (tool) =>
-      isRecord(tool) &&
-      normalizeOptionalString(tool.namespace) === targetNamespace &&
-      normalizeOptionalString(tool.name) === targetTool,
-  );
-  if (!isRecord(discovered)) {
-    return undefined;
-  }
-  const discoveredNamespace = normalizeOptionalString(discovered.namespace);
-  const discoveredTool = normalizeOptionalString(discovered.name);
-  if (!discoveredNamespace || !discoveredTool) {
+  if (
+    !search.tools.some(
+      (tool) =>
+        isRecord(tool) &&
+        normalizeOptionalString(tool.namespace) === targetNamespace &&
+        normalizeOptionalString(tool.name) === targetTool,
+    )
+  ) {
     return undefined;
   }
   return {
@@ -84,8 +66,6 @@ function readToolSearchDiscoveryReceipt(
     ...(searchCallStatus ? { searchCallStatus } : {}),
     searchOutputExecution,
     searchOutputStatus,
-    discoveredNamespace,
-    discoveredTool,
     targetCallId,
     targetNamespace,
     targetTool,
@@ -102,10 +82,32 @@ export function formatToolSearchDiscoveryReceipt(
     `search=${receipt.searchCallId}`,
     `search-call=${receipt.searchCallExecution}${receipt.searchCallStatus ? `/${receipt.searchCallStatus}` : ""}`,
     `search-output=${receipt.searchOutputExecution}/${receipt.searchOutputStatus}`,
-    `discovered=${receipt.discoveredNamespace}.${receipt.discoveredTool}`,
+    `discovered=${receipt.targetNamespace}.${receipt.targetTool}`,
     `target=${receipt.targetNamespace}.${receipt.targetTool}#${receipt.targetCallId}`,
     `success=${receipt.targetSuccess}`,
   ].join(" ");
+}
+
+async function readSearchRuntimeEvents(
+  env: Pick<QaSuiteRuntimeEnv, "gateway">,
+  sessionKey: string,
+) {
+  const sessionStore = await readRawQaSessionStore(env);
+  const sessionId = normalizeOptionalString(sessionStore[sessionKey]?.sessionId);
+  if (!sessionId) {
+    throw new Error(`session entry not found for search discovery: ${sessionKey}`);
+  }
+  const runtimeEnv = {
+    ...process.env,
+    OPENCLAW_STATE_DIR: path.join(env.gateway.tempRoot, "state"),
+  };
+  const storePath = resolveStorePath(undefined, { agentId: "qa", env: runtimeEnv });
+  return await loadSqliteTrajectoryRuntimeEvents({
+    agentId: "qa",
+    env: runtimeEnv,
+    sessionId,
+    storePath,
+  });
 }
 
 export async function requireToolSearchDiscoveryEvidence(
@@ -126,22 +128,7 @@ export async function requireToolSearchDiscoveryEvidence(
       "tool_search discovery evidence requires a session key, tool name, and call ID",
     );
   }
-  const sessionStore = await readRawQaSessionStore(env);
-  const sessionId = normalizeOptionalString(sessionStore[normalizedSessionKey]?.sessionId);
-  if (!sessionId) {
-    throw new Error(`session entry not found for tool_search discovery: ${normalizedSessionKey}`);
-  }
-  const runtimeEnv = {
-    ...process.env,
-    OPENCLAW_STATE_DIR: path.join(env.gateway.tempRoot, "state"),
-  };
-  const storePath = resolveStorePath(undefined, { agentId: "qa", env: runtimeEnv });
-  const events = await loadSqliteTrajectoryRuntimeEvents({
-    agentId: "qa",
-    env: runtimeEnv,
-    sessionId,
-    storePath,
-  });
+  const events = await readSearchRuntimeEvents(env, normalizedSessionKey);
   const receipt = events
     .map(readToolSearchDiscoveryReceipt)
     .filter((candidate): candidate is QaToolSearchDiscoveryReceipt => candidate !== undefined)
@@ -151,14 +138,58 @@ export async function requireToolSearchDiscoveryEvidence(
         candidate.targetCallId === params.expectedCallId &&
         candidate.targetNamespace === "openclaw" &&
         candidate.targetTool === normalizedToolName &&
-        candidate.discoveredNamespace === "openclaw" &&
-        candidate.discoveredTool === normalizedToolName &&
         candidate.targetSuccess === params.expectedSuccess,
     );
   if (!receipt) {
     throw new Error(`expected live ${phase} tool_search discovery for ${normalizedToolName}`);
   }
   return receipt;
+}
+
+export async function requireCodeModeSearchDiscoveryDetails(
+  env: Pick<QaSuiteRuntimeEnv, "gateway">,
+  params: {
+    sessionKeys: readonly [string, string];
+    callIds: readonly [string | undefined, string | undefined];
+    toolName: string;
+  },
+): Promise<string[]> {
+  const details: string[] = [];
+  for (const [index, phase] of ["happy", "failure"].entries()) {
+    const callId = params.callIds[index];
+    const events = await readSearchRuntimeEvents(env, params.sessionKeys[index]!);
+    const target = callId
+      ? events.find(
+          (event) =>
+            event.source === "runtime" &&
+            event.type === "tool.call" &&
+            event.data?.toolCallId === callId &&
+            event.data.name === params.toolName,
+        )
+      : undefined;
+    const search =
+      target?.runId &&
+      events.find(
+        (event) =>
+          event.source === "runtime" &&
+          event.type === "tool.search.result" &&
+          event.traceId === target.traceId &&
+          event.runId === target.runId &&
+          event.seq < target.seq &&
+          Array.isArray(event.data?.toolIds) &&
+          event.data.toolIds.includes(`openclaw:core:${params.toolName}`),
+      );
+    const searchCallId = search && normalizeOptionalString(search.data?.parentToolCallId);
+    if (!searchCallId) {
+      throw new Error(
+        `expected live ${phase}-path catalog.search discovery for ${params.toolName} before target call`,
+      );
+    }
+    details.push(
+      `${params.toolName} catalog.search discovery phase=${phase} search=${searchCallId} target=${callId}`,
+    );
+  }
+  return details;
 }
 
 export async function requireRuntimeToolSearchDiscoveryDetails(
