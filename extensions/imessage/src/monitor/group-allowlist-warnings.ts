@@ -4,10 +4,9 @@
 // channels.imessage.groups. A non-empty groupAllowFrom can admit groups despite
 // an empty groups map (senderFilterBypass in src/config/group-policy.ts).
 // Without these warnings the drop-all case is invisible at default log level
-// during iMessage config migration. See
-// https://github.com/openclaw/openclaw/issues/78749.
+// during iMessage config migration.
 
-import { createDedupeCache } from "openclaw/plugin-sdk/dedupe-runtime";
+import { createDedupeCache } from "astroclaw/plugin-sdk/dedupe-runtime";
 
 const PER_CHAT_WARNING_CACHE_MAX_SIZE = 512;
 const startupWarned = new Set<string>();
