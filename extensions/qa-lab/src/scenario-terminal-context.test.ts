@@ -1,4 +1,4 @@
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { describe, expect, it } from "vitest";
 import { readQaScenarioById } from "./scenario-catalog.js";
 import { runLoadedScenarioFlow } from "./scenario-flow-runner.test-support.js";
@@ -36,18 +36,26 @@ function replay(input: unknown[]) {
 }
 
 describe("terminal private completion request", () => {
-  it.each(["developer", "system", "user"])(
-    "keeps the private result separate from the user turn with a %s carrier",
-    async (role) => {
-      await expect(
-        replay([
-          { role: "user", content: userText },
-          {
-            role,
-            content: [{ type: "input_text", text: role === "user" ? carrier() : privateResult }],
-          },
-        ]),
-      ).resolves.toMatchObject({ status: "pass" });
+  it.each([
+    ["developer", false],
+    ["system", false],
+    ["user", false],
+    ["developer", true],
+    ["system", true],
+    ["user", true],
+  ] as const)(
+    "keeps the private result separate with a %s carrier (context first: %s)",
+    async (role, contextFirst) => {
+      const input = [
+        { role: "user", content: userText },
+        {
+          role,
+          content: [{ type: "input_text", text: role === "user" ? carrier() : privateResult }],
+        },
+      ];
+      await expect(replay(contextFirst ? input.toReversed() : input)).resolves.toMatchObject({
+        status: "pass",
+      });
     },
   );
 
@@ -70,6 +78,7 @@ describe("terminal private completion request", () => {
     await expect(
       replay([
         { role: "user", content: carrier() },
+        { role: "assistant", content: [{ type: "output_text", text: "Previous turn finished." }] },
         { role: "user", content: userText },
       ]),
     ).rejects.toThrow("The private completion was not split");
