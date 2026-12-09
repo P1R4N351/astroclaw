@@ -1,6 +1,7 @@
-import type { dispatchChannelInboundTurn } from "openclaw/plugin-sdk/channel-inbound";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { dispatchReplyWithDispatcher } from "openclaw/plugin-sdk/reply-dispatch-runtime";
+import { buildChannelInboundEventContext } from "astroclaw/plugin-sdk/channel-inbound";
+import type { dispatchChannelInboundTurn } from "astroclaw/plugin-sdk/channel-inbound";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { dispatchReplyWithDispatcher } from "astroclaw/plugin-sdk/reply-dispatch-runtime";
 import { createNoopThreadBindingManager } from "./thread-bindings.js";
 
 export function nativeCommandContext(
@@ -8,6 +9,7 @@ export function nativeCommandContext(
   discordConfig = cfg.channels?.discord ?? {},
 ) {
   return {
+    buildContext: buildChannelInboundEventContext,
     cfg,
     discordConfig,
     accountId: "default",
