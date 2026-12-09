@@ -1,16 +1,38 @@
 import type { AsyncLocalStorage } from "node:async_hooks";
+import {
+  captureSessionActorStorageOwner,
+  getSessionActorStorageBinding,
+} from "../config/sessions/session-actor-storage-binding.js";
 import { isIncognitoSessionKey } from "../routing/session-key.js";
+import {
+  awaitSessionProjectionPreparation,
+  sessionProjectionNotReady,
+} from "./session-projection-work.js";
 import type { createSessionRowPlacementProjection } from "./session-row-placement-projection.js";
-import type {
-  SessionRowReadView,
-  SessionRowPreparationOptions,
-  withPreparedSessionRows,
+import {
+  SessionRowFactsPending,
+  withReadySessionRows,
+  type SessionRowReadView,
+  type SessionRowPreparationOptions,
+  type SessionRowSelectionPreparationOptions,
 } from "./session-row-prepared-read.js";
 import * as records from "./session-row-projection-record.js";
-import { resolveStoredSessionKeyForAgentStore } from "./session-store-key.js";
+import {
+  resolveIncognitoSessionStoreKey,
+  selectStoredSessionLineage,
+} from "./session-store-key.js";
+import type { SessionChildLink } from "./session-utils-core.js";
+import { projectGatewaySessionRunState } from "./session-utils-display.js";
+import { reuseSessionRowChildLinks } from "./session-utils-projection.js";
 
 /** Materialization reads current physical relations from the projection's existing indexes. */
 export function createSessionRowRelationReads(owner: {
+  env: NodeJS.ProcessEnv;
+  inOwnerContext: ReturnType<typeof AsyncLocalStorage.snapshot>;
+  isReady: () => boolean;
+  assertCurrent: () => void;
+  preparedContext: () => SessionRowReadView["state"]["rowContext"] | undefined;
+  lookup: (query: records.Lookup) => records.Row | undefined;
   config: () => records.Inputs["cfg"];
   rows: ReadonlyMap<string, records.Row>;
   byParent: ReadonlyMap<string, Set<string>>;
@@ -20,6 +42,43 @@ export function createSessionRowRelationReads(owner: {
   acquireEntry: (row: records.Row, entry: records.Row["storedEntry"]) => records.Row | undefined;
 }) {
   return {
+    readPreparedSpawnedBy(this: void, query: records.Lookup): string | undefined {
+      if (!owner.isReady()) {
+        return undefined;
+      }
+      const memory = getSessionActorStorageBinding({});
+      return owner.inOwnerContext(() => {
+        const { key, value: entry } = selectStoredSessionLineage({
+          cfg: owner.config(),
+          agentId: query.agentId,
+          sessionKey: query.key,
+          read: (agentId, storedKey) => {
+            if (!isIncognitoSessionKey(storedKey)) {
+              const row = owner.lookup({ ...query, agentId, key: storedKey });
+              return row?.key === storedKey ? row.sharingEntry : undefined;
+            }
+            const selected = captureSessionActorStorageOwner(
+              { agentId, sessionKey: storedKey, sessionActor: memory, env: owner.env },
+              memory?.authority ?? {
+                assertCurrent: owner.assertCurrent,
+                authorize: owner.assertCurrent,
+              },
+            );
+            return selected?.owner?.readSession(storedKey, selected.authority)?.entry;
+          },
+        });
+        if (!entry) {
+          return undefined;
+        }
+        const rowContext = owner.preparedContext();
+        return (
+          (rowContext
+            ? projectGatewaySessionRunState({ key, now: Date.now(), rowContext }).subagent
+                ?.ownerSessionKey
+            : undefined) || entry.spawnedBy
+        );
+      });
+    },
     readSourceEntry(this: void, row: records.Row, key: string, residentOnly = false) {
       const source = owner.referenced(
         records.parentReference(
@@ -32,24 +91,48 @@ export function createSessionRowRelationReads(owner: {
       );
       return (
         source &&
-        (!residentOnly && owner.dirty.has(records.identity(source))
+        (!residentOnly &&
+        !source.retainedDatabaseFacts &&
+        source.unresolvedDatabaseFacts !== "category" &&
+        owner.dirty.has(records.identity(source))
           ? owner.readEntry(source)
           : source.storedEntry)
       );
     },
     readChildLinks(this: void, row: records.Row, residentOnly = false) {
-      const links = [...records.dependents(row, owner.byParent)].flatMap((child) => {
+      // For resident reads, resolve each indexed parent once for all its children.
+      const children = records.dependents(
+        row,
+        owner.byParent,
+        residentOnly ? owner.referenced : undefined,
+      );
+      const links: SessionChildLink[] = [];
+      for (const child of residentOnly ? children : [...children]) {
         let value = owner.rows.get(child);
-        if (value && !residentOnly && owner.dirty.has(child)) {
+        if (
+          value &&
+          !residentOnly &&
+          !value.retainedDatabaseFacts &&
+          value.unresolvedDatabaseFacts !== "category" &&
+          owner.dirty.has(child)
+        ) {
           value = owner.acquireEntry(value, owner.readEntry(value));
         }
-        return value?.entry && [...value.parents].some((ref) => owner.referenced(ref) === row)
-          ? [{ key: value.key, entry: value.entry }]
-          : [];
-      });
+        if (
+          value?.entry &&
+          (residentOnly || [...value.parents].some((ref) => owner.referenced(ref) === row))
+        ) {
+          links.push({
+            key: value.key,
+            entry: value.entry,
+            agentId: value.agentId,
+            storePath: value.storeTarget.storePath,
+          });
+        }
+      }
       // Keyed child refreshes reorder the parent index; presentation must stay stable.
       links.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-      return links;
+      return reuseSessionRowChildLinks(links, row.materialized?.source.childLinks);
     },
   };
 }
@@ -113,11 +196,23 @@ function readSessionRowAncestors<T extends records.Row>(
 
 /** Exact event frames prepare the same bounded lineage later projected for each recipient. */
 export function createSessionRowAncestorReads(owner: {
-  state: () => { cfg: records.Inputs["cfg"]; context: SessionRowReadView["state"]["rowContext"] };
+  state: () => {
+    cfg: records.Inputs["cfg"];
+    context: SessionRowReadView["state"]["rowContext"];
+  };
   referenced: (reference: string) => records.Row | undefined;
   lookup: (query: records.Lookup) => records.Row | undefined;
-  prepareExactRows: (queries: readonly records.Lookup[]) => Promise<void> | undefined;
-  assertExactRowsPrepared: (queries: readonly records.Lookup[]) => void;
+  prepareExactRows: (
+    queries: readonly records.Lookup[],
+    fromSelection?: boolean,
+    selectedRows?: readonly (records.Row | undefined)[],
+    prepared?: Map<string, number>,
+  ) => Promise<void> | undefined;
+  prepareSelection: (
+    options?: SessionRowSelectionPreparationOptions,
+    candidateIds?: () => Iterable<string>,
+  ) => Promise<void> | undefined;
+  retainExactPreparation: () => () => void;
   retainArchiveRows: () => { update: (ids: readonly string[]) => void; release: () => void };
   describe: SessionRowReadView["describe"];
   inOwnerContext: ReturnType<typeof AsyncLocalStorage.snapshot>;
@@ -127,12 +222,16 @@ export function createSessionRowAncestorReads(owner: {
     needsPreparation: (
       queries: (config: records.Inputs["cfg"]) => readonly records.Lookup[],
     ) => boolean;
+    readonly published: boolean;
   };
   isActive: () => boolean;
-  projection: () => SessionRowReadView & { isCurrent(row: records.Row): boolean };
+  projection: () => SessionRowReadView & {
+    isCurrent(row: records.Row): boolean;
+    getPolicyConfig(): records.Inputs["cfg"];
+  };
 }) {
   return {
-    ancestorRows: (record: records.MaterializedRow) =>
+    ancestorRows: (record: records.MaterializedRow, read?: SessionRowReadView) =>
       readSessionRowAncestors(record, {
         ...owner.state(),
         referenced: owner.referenced,
@@ -142,14 +241,14 @@ export function createSessionRowAncestorReads(owner: {
           !owner.membership.needsPreparation(() => [
             { ...row, storePath: row.storeTarget.storePath },
           ])
-            ? owner.describe({ ...row, storePath: row.storeTarget.storePath }, row)
+            ? (read ?? owner).describe({ ...row, storePath: row.storeTarget.storePath }, row)
             : undefined,
       }),
-    async withPreparedExactRows<T>(
+    withPreparedExactRows: async function withPreparedExactRows<T>(
       queries: (config: records.Inputs["cfg"]) => readonly records.Lookup[],
       consume: (read: SessionRowReadView) => T,
       options?: SessionRowPreparationOptions,
-    ): ReturnType<typeof withPreparedSessionRows<T>> {
+    ): Promise<T> {
       const selected = options?.includeAncestors
         ? (config: records.Inputs["cfg"]) => {
             const targets = queries(config);
@@ -162,7 +261,8 @@ export function createSessionRowAncestorReads(owner: {
                   readSessionRowAncestors(row, {
                     ...owner.state(),
                     referenced: owner.referenced,
-                    prepare: (parent) => (records.hasEntry(parent) ? parent : undefined),
+                    // Resident identities must enter preparation even after a reset cleared metadata.
+                    prepare: (parent) => parent,
                   });
                 return (
                   ancestors?.map((parent) => ({
@@ -175,61 +275,90 @@ export function createSessionRowAncestorReads(owner: {
             ]);
           }
         : queries;
-      const archivedRows = owner.retainArchiveRows();
-      const membershipPending = Symbol("session-membership-pending");
+      const archivedRows = options?.metadataOnly ? undefined : owner.retainArchiveRows();
+      // Reserve priority before topology can release both this request and a bulk drain.
+      const releaseExactPreparation = owner.retainExactPreparation();
+      // Await each preparation once, then serve what is published; later writes reach the
+      // next request.
+      let membershipPrepared = false;
+      const preparedRows = new Map<string, number>();
+      const preparedPending = new Set<string>();
       try {
         while (owner.isActive()) {
-          while (owner.isActive() && owner.membership.needsPreparation(selected)) {
-            await owner.membership.prepare();
-          }
-          const prepared = await owner.placementFacts.withPreparedRows<
-            T | typeof membershipPending
-          >(
-            owner.projection(),
-            owner.isActive,
-            owner.lookup,
-            selected,
-            (targets) => {
-              archivedRows.update(
-                targets.flatMap((query) => {
-                  if (
-                    isIncognitoSessionKey(
-                      resolveStoredSessionKeyForAgentStore({
-                        cfg: owner.state().cfg,
-                        sessionKey: query.key,
-                        agentId: query.agentId,
-                      }),
+          try {
+            return await owner.placementFacts.withPreparedRows<T>(
+              owner.projection(),
+              owner.isActive,
+              owner.lookup,
+              selected,
+              (targets, selectedRows) => {
+                archivedRows?.update(
+                  targets.flatMap((query, index) => {
+                    if (
+                      !options?.selection &&
+                      resolveIncognitoSessionStoreKey(owner.state().cfg, query.agentId, query.key)
+                    ) {
+                      return [];
+                    }
+                    const row = selectedRows[index];
+                    return row?.entry?.archivedAt !== undefined ? [records.identity(row)] : [];
+                  }),
+                );
+                if (
+                  !membershipPrepared &&
+                  !options?.committedAccess &&
+                  owner.membership.needsPreparation(() => targets)
+                ) {
+                  membershipPrepared = true;
+                  return awaitSessionProjectionPreparation(
+                    owner.membership.prepare(),
+                    () => !owner.membership.published,
+                  );
+                }
+                if (options?.metadataOnly) {
+                  return owner.prepareSelection({ metadataOnly: true }, () =>
+                    selectedRows.flatMap((row) => (row ? [records.identity(row)] : [])),
+                  );
+                }
+                return owner.prepareExactRows(
+                  targets,
+                  Boolean(options?.selection),
+                  selectedRows,
+                  preparedRows,
+                );
+              },
+              consume,
+              options?.selection
+                ? () =>
+                    owner.prepareSelection(
+                      typeof options.selection === "object" ? options.selection : undefined,
                     )
-                  ) {
-                    return [];
-                  }
-                  const row = owner.lookup(query);
-                  return row?.entry?.archivedAt !== undefined ? [records.identity(row)] : [];
-                }),
-              );
-              if (owner.membership.needsPreparation(() => targets)) {
-                return owner.membership.prepare();
-              }
-              return owner.prepareExactRows(targets);
-            },
-            (read, targets) => {
-              if (owner.membership.needsPreparation(() => targets)) {
-                return membershipPending;
-              }
-              owner.assertExactRowsPrepared(targets);
-              return consume(read);
-            },
-          );
-          if (prepared.kind === "pending") {
-            return prepared;
-          }
-          if (prepared.value !== membershipPending) {
-            return { kind: "complete", value: prepared.value };
+                : undefined,
+              options?.metadataOnly,
+            );
+          } catch (error) {
+            if (!(error instanceof SessionRowFactsPending)) {
+              throw error;
+            }
+            const pending = error.queries.map((query) =>
+              JSON.stringify([query.agentId, query.storePath, query.key]),
+            );
+            if (pending.some((key) => preparedPending.has(key))) {
+              // These rows were prepared once and still have no published facts.
+              throw sessionProjectionNotReady();
+            }
+            pending.forEach((key) => preparedPending.add(key));
+            await withReadySessionRows(
+              { withPreparedExactRows },
+              () => error.queries,
+              () => undefined,
+            );
           }
         }
         throw new Error("Session row projection is no longer active");
       } finally {
-        archivedRows.release();
+        releaseExactPreparation();
+        archivedRows?.release();
       }
     },
   };
