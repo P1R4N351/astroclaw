@@ -9,8 +9,15 @@ import type {
   PluginsInstallResult,
   PluginsUninstallResult,
 } from "../../../packages/gateway-protocol/src/schema/plugins.js";
+import { formatErrorMessage } from "../../infra/errors.js";
+import { withInstallActivity } from "../../infra/install-progress.js";
+import { pluginCatalogId } from "../../plugins/catalog-discovery.js";
 import { pluginInstallRequiresLocalHost } from "../../plugins/install-source-plan.js";
-import type { PluginRuntimeApplication } from "../../plugins/lifecycle.js";
+import {
+  capturePluginRuntimeApplications,
+  type PluginLifecycleRuntimeApply,
+  type PluginRuntimeApplication,
+} from "../../plugins/lifecycle.js";
 import { ManagedPluginLifecycleError } from "../../plugins/management-lifecycle-error.js";
 import {
   installManagedPlugin,
@@ -19,11 +26,8 @@ import {
   setManagedPluginEnabled,
 } from "../../plugins/management-mutations.js";
 import { uninstallManagedPlugin } from "../../plugins/management-uninstall.js";
-import {
-  captureGatewayPluginRuntimeApplications,
-  pluginLifecycleError,
-  withGatewayPluginLifecycleLease,
-} from "./plugins-lifecycle-error.js";
+import { withPluginLifecycleLeaseAsync } from "../../plugins/plugin-lifecycle-lease.js";
+import { pluginLifecycleError } from "./plugins-lifecycle-error.js";
 import type { GatewayRequestHandler, GatewayRequestHandlers } from "./types.js";
 import { assertValidParams, type Validator } from "./validation.js";
 
@@ -34,7 +38,7 @@ type PluginLifecycleResult = Partial<
 
 type PluginLifecycleOptions = Required<
   Pick<Parameters<typeof installManagedPlugin>[0], "applyRuntime" | "beforePersistentApply">
-> & { signal?: AbortSignal };
+> & { signal?: AbortSignal; logger?: import("../../plugins/install-types.js").PluginInstallLogger };
 
 function lifecycleHandler<T>(
   method: string,
@@ -45,11 +49,14 @@ function lifecycleHandler<T>(
     client: Parameters<GatewayRequestHandler>[0]["client"],
   ) => Promise<PluginLifecycleResult>,
 ): GatewayRequestHandler {
-  return async ({ params, respond, context, signal, sessionMutationCommitGuard, client }) => {
+  return async (invocation) => {
+    const { req, params, respond, context, signal, sessionMutationCommitGuard, client } =
+      invocation;
     if (!assertValidParams(params, validate, method, respond)) {
       return;
     }
-    let captured: ReturnType<typeof captureGatewayPluginRuntimeApplications> | undefined;
+    let captured: ReturnType<typeof capturePluginRuntimeApplications> | undefined;
+    let entered = false;
     try {
       const applyRuntime = context.applyPluginLifecycleChange;
       if (!applyRuntime) {
@@ -59,26 +66,60 @@ function lifecycleHandler<T>(
         signal?.throwIfAborted();
         sessionMutationCommitGuard?.();
       };
-      captured = captureGatewayPluginRuntimeApplications(applyRuntime, beforePersistentApply);
+      const connId = client?.connId;
+      const logger: PluginLifecycleOptions["logger"] =
+        method === "plugins.install" && connId
+          ? {
+              activity: (event) =>
+                context.broadcastToConnIds(
+                  "plugins.install.progress",
+                  { ...event, requestId: req.id },
+                  new Set([connId]),
+                ),
+            }
+          : undefined;
+      // Runtime application owns preparation through cleanup; its receipt is not final install success.
+      const applyCapturedRuntime: PluginLifecycleRuntimeApply = logger
+        ? (change) => withInstallActivity(logger, "runtime", () => applyRuntime(change))
+        : applyRuntime;
+      beforePersistentApply();
+      let newlyInstalled: readonly string[] | undefined;
+      captured = capturePluginRuntimeApplications((change) => {
+        beforePersistentApply();
+        newlyInstalled = change.newInstall ? change.pluginIds : undefined;
+        return applyCapturedRuntime({
+          ...change,
+          assertInvokerOwned: () => {
+            beforePersistentApply();
+            change.assertInvokerOwned?.();
+          },
+        });
+      });
       const lifecycle: PluginLifecycleOptions = {
+        ...(logger ? { logger } : {}),
         applyRuntime: captured.applyRuntime,
         beforePersistentApply,
         ...(signal ? { signal } : {}),
       };
+      // A request must not wait on a config reload that is draining that request.
       const { application, plugin, pluginId, pluginIds, removed, warnings } =
-        await withGatewayPluginLifecycleLease(signal, () => run(params, lifecycle, client));
+        await withPluginLifecycleLeaseAsync({ signal, waitMs: 0 }, () => {
+          entered = true;
+          return run(params, lifecycle, client);
+        });
       if (!application) {
         throw new Error("Plugin lifecycle did not return a runtime application receipt.");
       }
-      const { warnings: runtimeWarnings, ...runtime } = application;
+      const { warnings: runtimeWarnings, restartRequired = false, ...runtime } = application;
       const combinedWarnings = [...new Set([...(warnings ?? []), ...(runtimeWarnings ?? [])])];
       respond(
         true,
         {
           ok: true,
-          restartRequired: false,
+          restartRequired,
           runtime,
-          ...(plugin ? { plugin } : {}),
+          // Clients merge this row into plugins.list inventory; keep its catalog join.
+          ...(plugin ? { plugin: { ...plugin, catalogId: pluginCatalogId(plugin) } } : {}),
           ...(pluginId ? { pluginId } : {}),
           ...(pluginIds ? { pluginIds } : {}),
           ...(removed ? { removed } : {}),
@@ -86,8 +127,31 @@ function lifecycleHandler<T>(
         },
         undefined,
       );
+      const target = invocation.sessionMutationAuthorization?.admittedTarget;
+      if (
+        method === "plugins.install" &&
+        target &&
+        plugin?.enabled &&
+        newlyInstalled?.includes(plugin.id) &&
+        captured.application?.selectedEntries?.[plugin.id] &&
+        !restartRequired
+      ) {
+        // The install receipt is final, even when loading the chat runtime fails.
+        try {
+          const { continueChatAfterPluginInstall } = await import("./plugins-install-chat.js");
+          await continueChatAfterPluginInstall(invocation, target, plugin);
+        } catch (error) {
+          context.logGateway.warn(
+            `Could not start post-install chat: ${formatErrorMessage(error)}`,
+          );
+        }
+      }
     } catch (error) {
-      respond(false, undefined, pluginLifecycleError(error, captured?.application));
+      respond(
+        false,
+        undefined,
+        pluginLifecycleError(error, { application: captured?.application, entered, signal }),
+      );
     }
   };
 }
@@ -112,7 +176,16 @@ export const pluginMutationHandlers: GatewayRequestHandlers = {
           "Local plugin artifacts require a connection from the Gateway host. Run `openclaw plugins install` on that host.",
         );
       }
-      return installManagedPlugin({ request: params, ...lifecycle });
+      return installManagedPlugin({
+        request: params,
+        ...lifecycle,
+        // The admin's install request accepts this staged surface, not new grants.
+        // The artifact owner rechecks it before commit; no second request is needed.
+        onCapabilityConsent: async (review) => {
+          lifecycle.beforePersistentApply();
+          return { reviewToken: review.reviewToken };
+        },
+      });
     },
   ),
   "plugins.uninstall": lifecycleHandler(
