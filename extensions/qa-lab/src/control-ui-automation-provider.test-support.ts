@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { buffer } from "node:stream/consumers";
 import { inspect } from "node:util";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { listenOnLoopback } from "../../test-support/hanging-loopback-server.js";
 import { redactQaGatewayDebugText } from "./gateway-log-redaction.ts";
 import { hasToolDefinition } from "./providers/mock-openai/mock-openai-directives.ts";
@@ -39,8 +39,9 @@ export async function startAutomationProvider() {
         throw new Error("Expected a Responses request");
       }
       const input = body.input.filter(isRecord);
+      const userText = extractLastUserText(input);
       marker =
-        /\[automation-proof:([a-z-]+)\]/u.exec(extractLastUserText(input))?.[1] ??
+        /\[automation-proof:([a-z-]+)\]/u.exec(userText)?.[1] ??
         (restartHold && JSON.stringify(input).includes(`[automation-proof:${restartHold.marker}]`)
           ? restartHold.marker
           : undefined);
