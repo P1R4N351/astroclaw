@@ -1,5 +1,5 @@
 // MiniMax thinking policy keeps M3 active by default while preserving M2.x leak prevention.
-import type { ProviderThinkingProfile } from "openclaw/plugin-sdk/plugin-entry";
+import type { ProviderThinkingProfile } from "astroclaw/plugin-sdk/plugin-entry";
 
 export const MINIMAX_M31_MODEL_ID = "MiniMax-M3.1-Flash";
 export const MINIMAX_M31_PREVIEW_MODEL_ID = "MiniMax-M3.1-Flash-Preview";
@@ -13,6 +13,10 @@ export function isMinimaxM31ModelId(modelId: string): boolean {
   return [MINIMAX_M31_MODEL_ID, MINIMAX_M31_PREVIEW_MODEL_ID].some(
     (id) => id.toLowerCase() === normalized,
   );
+}
+
+export function isMinimaxLegacyThinkingModel(id: string): boolean {
+  return /^minimax-m[23](?:[.-]|$)/iu.test(id);
 }
 
 export function resolveMinimaxThinkingProfile(
