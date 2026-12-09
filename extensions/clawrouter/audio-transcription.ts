@@ -1,14 +1,14 @@
 import type {
   AudioTranscriptionConfigContext,
   MediaUnderstandingProvider,
-} from "openclaw/plugin-sdk/media-understanding";
-import { transcribeOpenAiCompatibleAudio } from "openclaw/plugin-sdk/media-understanding";
+} from "astroclaw/plugin-sdk/media-understanding";
+import { transcribeOpenAiCompatibleAudio } from "astroclaw/plugin-sdk/media-understanding";
 import {
   ensureAuthProfileStoreAsync,
   listProfilesForProvider,
-} from "openclaw/plugin-sdk/provider-auth";
-import { requireApiKey, resolveApiKeyForProvider } from "openclaw/plugin-sdk/provider-auth-runtime";
-import { fetchWithRuntimeDispatcher } from "openclaw/plugin-sdk/runtime-fetch";
+} from "astroclaw/plugin-sdk/provider-auth";
+import { requireApiKey, resolveApiKeyForProvider } from "astroclaw/plugin-sdk/provider-auth-runtime";
+import { fetchWithRuntimeDispatcher } from "astroclaw/plugin-sdk/runtime-fetch";
 import { normalizeClawRouterRootUrl } from "./base-url.js";
 
 const MODEL = "gpt-4o-transcribe";
@@ -16,9 +16,6 @@ const MODEL = "gpt-4o-transcribe";
 async function prepare(context: AudioTranscriptionConfigContext & { signal?: AbortSignal }) {
   context.signal?.throwIfAborted();
   const model = context.model ?? MODEL;
-  if (model !== MODEL && model !== "openai/" + MODEL) {
-    throw new Error("ClawRouter transcription supports only gpt-4o-transcribe");
-  }
   // These overrides would replace the credential selected by the canonical auth owner.
   if (context.request?.auth && context.request.auth.mode !== "provider-default") {
     throw new Error("ClawRouter transcription requires provider-default request auth");
