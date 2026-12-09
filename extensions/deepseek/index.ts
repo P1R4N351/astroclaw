@@ -1,14 +1,14 @@
-import { readConfiguredProviderCatalogEntries } from "openclaw/plugin-sdk/provider-catalog-shared";
-import { defineSingleProviderPluginEntry } from "openclaw/plugin-sdk/provider-entry";
-import { buildProviderReplayFamilyHooks } from "openclaw/plugin-sdk/provider-model-shared";
-import { buildProviderToolCompatFamilyHooks } from "openclaw/plugin-sdk/provider-tools";
+import { readConfiguredProviderCatalogEntries } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
+import { buildProviderReplayFamilyHooks } from "astroclaw/plugin-sdk/provider-model-shared";
+import { buildProviderToolCompatFamilyHooks } from "astroclaw/plugin-sdk/provider-tools";
 import {
   fetchDeepSeekUsage,
   resolveProviderUsageApiKeyAuth,
-} from "openclaw/plugin-sdk/provider-usage";
-import manifest from "./astroclaw.plugin.json" with { type: "json" };
+} from "astroclaw/plugin-sdk/provider-usage";
 import { isDeepSeekV4ModelId } from "./models.js";
 import { applyDeepSeekConfig } from "./onboard.js";
+import manifest from "./astroclaw.plugin.json" with { type: "json" };
 import { buildDeepSeekProvider } from "./provider-catalog.js";
 import { createDeepSeekV4ThinkingWrapper } from "./stream.js";
 import { createDeepSeekWebSearchProvider } from "./web-search-provider.js";
@@ -30,10 +30,17 @@ export default defineSingleProviderPluginEntry({
     docsPath: "/providers/deepseek",
     manifestAuth: { applyConfig: applyDeepSeekConfig },
     catalog: {
-      discoveryMode: "strict",
-      buildProvider: buildDeepSeekProvider,
-      buildStaticProvider: buildDeepSeekProvider,
-      liveModelDiscovery: true,
+      run: async (ctx) => {
+        const { buildOpenAICompatibleProviderCatalog } =
+          await import("astroclaw/plugin-sdk/provider-catalog-live-runtime");
+        return buildOpenAICompatibleProviderCatalog({
+          ctx,
+          providerId: PROVIDER_ID,
+          discoveryMode: "strict",
+          buildProvider: () => buildDeepSeekProvider(ctx.manifestModelDefaults),
+        });
+      },
+      staticRun: async (ctx) => ({ provider: buildDeepSeekProvider(ctx.manifestModelDefaults) }),
     },
     augmentModelCatalog: ({ config }) =>
       readConfiguredProviderCatalogEntries({
