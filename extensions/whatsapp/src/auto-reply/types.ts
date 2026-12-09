@@ -1,7 +1,7 @@
 import type {
   ChannelAccountSnapshot,
   ChannelRuntimeSurface,
-} from "openclaw/plugin-sdk/channel-contract";
+} from "astroclaw/plugin-sdk/channel-contract";
 import type { WebInboundMessage } from "../inbound/types.js";
 import type { ReconnectPolicy } from "../reconnect.js";
 import type { WhatsAppSocketTimingOptions } from "../socket-timing.js";
@@ -31,6 +31,8 @@ export type WebChannelStatus = {
     loggedOut?: boolean;
   } | null;
   lastInboundAt?: number | null;
+  /** A direct message the agent finished handling; filtered or failed messages never set it. */
+  lastDirectDispatchAt?: number | null;
   lastMessageAt?: number | null;
   lastEventAt?: number | null;
   lastTransportActivityAt?: number | null;
