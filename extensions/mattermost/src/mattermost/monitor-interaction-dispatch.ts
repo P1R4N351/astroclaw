@@ -1,4 +1,4 @@
-import { resolveHumanDelayConfig } from "openclaw/plugin-sdk/agent-runtime";
+import { resolveHumanDelayConfig } from "astroclaw/plugin-sdk/agent-runtime";
 import { resolveMattermostInteractionReplyRootId } from "./monitor-context.js";
 import type { MattermostEventPlan } from "./monitor-event-plan.js";
 import type { MattermostMonitorContext } from "./monitor-types.js";
@@ -9,7 +9,7 @@ export async function dispatchMattermostInteractionReply(
   monitor: MattermostMonitorContext,
   eventPlan: MattermostEventPlan,
   params: {
-    ctxPayload: ReturnType<MattermostEventPlan["finalizeContext"]>;
+    ctxPayload: ReturnType<MattermostEventPlan["buildContext"]>;
     interactionMessageSid: string;
     sourcePostId: string;
     kind: "button-click" | "model picker";
