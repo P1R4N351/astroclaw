@@ -1,8 +1,9 @@
-import type { PluginRuntime } from "openclaw/plugin-sdk/channel-core";
-import { createPluginRuntimeMock } from "openclaw/plugin-sdk/channel-test-helpers";
-import type { createChannelInteractiveDispatcher } from "openclaw/plugin-sdk/plugin-runtime";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/channel-core";
+import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/channel-test-helpers";
+import type { createChannelInteractiveDispatcher } from "astroclaw/plugin-sdk/plugin-runtime";
 import { beforeAll, beforeEach, vi } from "vitest";
 import type { SlackInteractiveHandlerContext } from "../../interactive-dispatch.js";
+import type { SlackMessageHandler } from "../message-handler.js";
 import { createContext } from "./interactions.test-support.js";
 
 const enqueueSessionEventMock = vi.hoisted(() =>
@@ -42,11 +43,11 @@ const dispatchPluginInteractiveHandlerMock = vi.hoisted(() =>
 );
 const resolvePluginConversationBindingApprovalMock = vi.hoisted(() =>
   vi.fn<
-    typeof import("openclaw/plugin-sdk/conversation-runtime").resolvePluginConversationBindingApproval
+    typeof import("astroclaw/plugin-sdk/conversation-runtime").resolvePluginConversationBindingApproval
   >(),
 );
 const buildPluginBindingResolvedTextMock = vi.hoisted(() =>
-  vi.fn<typeof import("openclaw/plugin-sdk/conversation-runtime").buildPluginBindingResolvedText>(
+  vi.fn<typeof import("astroclaw/plugin-sdk/conversation-runtime").buildPluginBindingResolvedText>(
     () => "Binding updated.",
   ),
 );
@@ -88,8 +89,8 @@ vi.mock("../../test-runtime.test-support.js", async (importOriginal) => {
   };
 });
 
-vi.mock("openclaw/plugin-sdk/approval-gateway-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/approval-gateway-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/approval-gateway-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/approval-gateway-runtime")>()),
   resolveApprovalOverGateway: (arg: unknown) => resolveApprovalOverGatewayMock(arg),
 }));
 
@@ -98,9 +99,9 @@ vi.mock("../../actions.js", async (importOriginal) => ({
   readSlackMessages: readSlackMessagesMock,
 }));
 
-vi.mock("openclaw/plugin-sdk/question-gateway-runtime", async (importOriginal) => {
+vi.mock("astroclaw/plugin-sdk/question-gateway-runtime", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("openclaw/plugin-sdk/question-gateway-runtime")>();
+    await importOriginal<typeof import("astroclaw/plugin-sdk/question-gateway-runtime")>();
   return {
     ...actual,
     questionGatewayRuntime: {
@@ -110,16 +111,16 @@ vi.mock("openclaw/plugin-sdk/question-gateway-runtime", async (importOriginal) =
   };
 });
 
-vi.mock("openclaw/plugin-sdk/plugin-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/plugin-runtime")>();
+vi.mock("astroclaw/plugin-sdk/plugin-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/plugin-runtime")>();
   return {
     ...actual,
     createChannelInteractiveDispatcher: () => dispatchPluginInteractiveHandlerMock,
   };
 });
 
-vi.mock("openclaw/plugin-sdk/conversation-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/conversation-runtime")>();
+vi.mock("astroclaw/plugin-sdk/conversation-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/conversation-runtime")>();
 
   return {
     ...actual,
@@ -173,9 +174,10 @@ beforeEach(() => {
 
 export function setupInteractions(options?: Parameters<typeof createContext>[0]) {
   const context = createContext(options);
+  const handleSlackMessage = vi.fn<SlackMessageHandler>(async () => false);
   // SAFETY: createContext supplies the listener registration, policy, routing, and runtime fields exercised by these handlers; unrelated monitor services stay absent.
-  registerSlackInteractionEvents({ ctx: context.ctx as never });
-  return context;
+  registerSlackInteractionEvents({ ctx: context.ctx as never, handleSlackMessage });
+  return { ...context, handleSlackMessage };
 }
 
 export function getSlackInteractionMocks() {
