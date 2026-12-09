@@ -15,15 +15,16 @@ import { loadavg } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { notifyLlmRequestActivity } from "@openclaw/ai/internal/runtime";
 import { createAssistantMessageEventStream } from "@astroclaw/llm-core/event-stream";
 import type { AssistantMessage, AssistantMessageEvent, Model } from "@astroclaw/llm-core/types";
-import { notifyLlmRequestActivity } from "@openclaw/ai/internal/runtime";
 import type { EmbeddedAttemptExecutionPhaseInput } from "../../src/agents/embedded-agent-runner/run/attempt-execution-types.js";
 import type { installEmbeddedAttemptStreamGuards } from "../../src/agents/embedded-agent-runner/run/attempt-stream.js";
 import type { StreamFn } from "../../src/agents/runtime/index.js";
 import { createDiagnosticTraceContext } from "../../src/infra/diagnostic-trace-context.js";
 import { createDiagnosticEmbeddedRunOwner } from "../../src/logging/diagnostic-run-activity.js";
 import { createStageTimingTracker } from "../../src/shared/stage-timing.js";
+import { startCollectedHeapSampling } from "../lib/heap-sampling.ts";
 import { parseStrictIntegerOption } from "../lib/strict-integer-option.js";
 
 const { values } = parseArgs({
@@ -110,7 +111,7 @@ async function run(turnCount: number) {
           prepared: {
             sessionRuntime: {
               agentSession: { activeSession },
-              contextGuards: { checkMidTurnPrecheck: noop, recordCacheTouch: noop },
+              contextGuards: { observeRequestPressure: async () => 0, recordCacheTouch: noop },
               isOpenAIResponsesApi: true,
               state: { systemPromptText: "Synthetic prompt" },
               transcriptPolicy: {},
@@ -177,12 +178,7 @@ await run(Math.min(turns, 8));
 globalThis.gc?.();
 const inspector = values.mode === "allocation" ? new Session() : undefined;
 if (inspector) {
-  inspector.connect();
-  await inspector.post("HeapProfiler.startSampling", {
-    samplingInterval: 16_384,
-    includeObjectsCollectedByMajorGC: true,
-    includeObjectsCollectedByMinorGC: true,
-  });
+  await startCollectedHeapSampling(inspector, 16_384);
 }
 const hostLoadBefore = loadavg();
 const cpuStart = process.cpuUsage();
