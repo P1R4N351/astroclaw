@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listDirectoryTreeStrict } from "openclaw/plugin-sdk/file-access-runtime";
+import { listDirectoryTreeStrict } from "astroclaw/plugin-sdk/file-access-runtime";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
 import { contract } from "./contract.js";
@@ -90,6 +90,9 @@ it("bundled skill payload includes all skill entrypoints, references and upstrea
       expect(files.has(`skills/${name}/scripts/source-manifest.mjs`)).toBeTruthy();
       expect(files.has(`skills/${name}/scripts/discrawl-normalize.mjs`)).toBeTruthy();
       expect(files.has(`skills/${name}/scripts/slack-read-normalize.mjs`)).toBeTruthy();
+      expect(files.has(`skills/${name}/scripts/notion-read-normalize.mjs`)).toBeTruthy();
+      expect(files.has(`skills/${name}/scripts/gmail-read.mjs`)).toBeTruthy();
+      expect(files.has(`skills/${name}/scripts/gmail-normalize.mjs`)).toBeTruthy();
       expect(files.has(`skills/${name}/references/scribe-runs.md`)).toBeTruthy();
     }
   }
