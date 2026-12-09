@@ -1,6 +1,6 @@
+import { getPublishedRuntimeToolInputSchema } from "@openclaw/ai/internal/tool-schema";
 import { stableStringify } from "@astroclaw/normalization-core";
 import { sha256Hex } from "@astroclaw/normalization-core/node-crypto";
-import { getPublishedRuntimeToolInputSchema } from "@openclaw/ai/internal/tool-schema";
 import { freezeTrustedJsonSnapshot } from "../shared/immutable-data.js";
 import type { ToolSearchCatalogEntry } from "./tool-search-types.js";
 
@@ -65,6 +65,12 @@ export function prepareToolSearchCatalogDescriptors(entries: readonly ToolSearch
         descriptor.requiresExactId === true,
         descriptor.mcp ? stableStringify(descriptor.mcp) : undefined,
       ] as const,
+      // The same provider parameters may come from different wire contracts. Only the
+      // immutable owner publication is retained, and its bytes count toward the cache limit.
+      listedMcpInput:
+        descriptor.listedMcpInputSchema === null
+          ? "unavailable"
+          : schemaJson(descriptor.listedMcpInputSchema)?.fingerprint,
       parameters: schemaJson(parameters),
       outputSchema: schemaJson(outputSchema),
     };
@@ -73,8 +79,9 @@ export function prepareToolSearchCatalogDescriptors(entries: readonly ToolSearch
   // descriptors. Schema property order is preserved because declaration bytes use it.
   const key = shareable
     ? JSON.stringify(
-        encoded.map(({ descriptor, parameters, outputSchema }) => [
+        encoded.map(({ descriptor, parameters, outputSchema, listedMcpInput }) => [
           descriptor,
+          listedMcpInput,
           parameters?.fingerprint,
           outputSchema?.fingerprint,
         ]),
