@@ -15,11 +15,10 @@ const SURFACE_PATTERNS = [
   ["source", /^src\//u],
   ["package", /^packages\//u],
   ["ui", /^(?:ui\/|tsconfig\.ui\.json$)/u],
-  ["app", /^(?:apps\/|Swabble\/|appcast\.xml$)/u],
+  ["app", /^(?:apps\/|Swabble\/|appcast(?:-(?:arm64|x86_64))?\.xml$)/u],
   ["rootTest", /^test\//u],
   ["testFixture", /^test-fixtures\//u],
-  // These hidden helpers own maintainer reports and release artifact validation.
-  // Match the reviewed leaf exactly so unreviewed skill executables still fail safe.
+  // Match reviewed skill owners so other hidden executables still fail safe.
   [
     "rootTooling",
     /^\.agents\/skills\/(?:openclaw-pr-maintainer\/scripts\/github-activity\.sh|openclaw-changelog-update\/scripts\/verify-release-notes\.mjs)$/u,
@@ -35,8 +34,9 @@ const CHANGED_LANE_TEST_PATH_RE =
 const TEST_ONLY_PATH_RE =
   /(^test\/|\/test\/|\/tests\/|(?:^|\/)[^/]+\.(?:test|spec|suite|test-utils|test-(?:helpers|support|harness)|e2e-harness)\.[cm]?[jt]sx?$)/u;
 const NATIVE_ONLY_PATH_RE =
-  /^(?:apps\/android\/|apps\/ios\/|apps\/macos\/|apps\/macos-mlx-tts\/|apps\/shared\/|apps\/swabble\/|Swabble\/|appcast\.xml$)/u;
+  /^(?:apps\/android\/|apps\/ios\/|apps\/macos\/|apps\/macos-mlx-tts\/|apps\/shared\/|apps\/swabble\/|Swabble\/|appcast(?:-(?:arm64|x86_64))?\.xml$)/u;
 const ROOT_TEST_SOURCE_PATH_RE = /^test\/(?!fixtures\/).*\.[cm]?tsx?$/u;
+const ROOT_TEST_LINT_SOURCE_PATH_RE = /^test\/(?!fixtures\/).*\.[cm]?[jt]sx?$/u;
 
 /**
  * Normalizes a changed file path into repo-relative POSIX form.
@@ -52,7 +52,7 @@ export function normalizeChangedPath(inputPath, platform = process.platform) {
 /**
  * Returns shared path facts without imposing a caller's lane-selection policy.
  * @param {unknown} inputPath
- * @returns {{ path: string; surface: ChangedPathSurface; isChangedLaneTest: boolean; isRootTestSource: boolean; isTestOnly: boolean; isNativeOnly: boolean }}
+ * @returns {{ path: string; surface: ChangedPathSurface; isChangedLaneTest: boolean; isRootTestSource: boolean; isRootTestLintSource: boolean; isTestOnly: boolean; isNativeOnly: boolean }}
  */
 export function getChangedPathFacts(inputPath) {
   const path = typeof inputPath === "string" ? inputPath : "";
@@ -63,6 +63,7 @@ export function getChangedPathFacts(inputPath) {
     surface,
     isChangedLaneTest: CHANGED_LANE_TEST_PATH_RE.test(path),
     isRootTestSource: ROOT_TEST_SOURCE_PATH_RE.test(path),
+    isRootTestLintSource: ROOT_TEST_LINT_SOURCE_PATH_RE.test(path),
     isTestOnly: TEST_ONLY_PATH_RE.test(path),
     isNativeOnly: NATIVE_ONLY_PATH_RE.test(path),
   };
