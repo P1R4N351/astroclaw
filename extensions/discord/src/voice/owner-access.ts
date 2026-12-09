@@ -1,4 +1,4 @@
-import type { DiscordAccountConfig, OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { DiscordAccountConfig, OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { resolveDiscordAccountAllowFrom } from "../accounts.js";
 import { resolveDiscordCommandOwnerAllowFrom } from "../command-owners.js";
 import type { Client } from "../internal/discord.js";
@@ -37,7 +37,7 @@ export function resolveDiscordVoiceAccess(params: {
   discordConfig: DiscordAccountConfig;
   accountId: string;
 }) {
-  const commandOwnerAllowFrom = resolveDiscordCommandOwnerAllowFrom(params.cfg);
+  const commandOwnerAllowFrom = resolveDiscordCommandOwnerAllowFrom(params.cfg, params.accountId);
   const admissionAllowFrom =
     commandOwnerAllowFrom ??
     resolveDiscordAccountAllowFrom({ cfg: params.cfg, accountId: params.accountId }) ??
