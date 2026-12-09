@@ -2,7 +2,7 @@ import { asOptionalObjectRecord } from "@astroclaw/normalization-core/record-coe
 import type { ContextEngine } from "./types.js";
 
 export const CONTEXT_ENGINE_HOST_PARAMS = new Set(
-  "sessionKey prompt runtimeSettings sessionTarget runtimeContext abortSignal onProgress".split(
+  "sessionKey prompt runtimeSettings sessionTarget runtimeContext budget abortSignal onProgress".split(
     " ",
   ),
 );
