@@ -4,7 +4,7 @@ import { prepareFilesystemRestrictedLaunch } from "@openclaw/proc-safe/filesyste
 import { resolveOpenClawPackageRootSync } from "../infra/openclaw-root.js";
 import { isPathInside } from "../infra/path-guards.js";
 import { removeTemporaryArtifacts } from "../infra/temp-artifact-cleanup.js";
-import { resolvePreferredOpenClawTmpDir } from "../infra/tmp-openclaw-dir.js";
+import { resolvePreferredAstroclawTmpDir } from "../infra/tmp-astroclaw-dir.js";
 import {
   nodeWorkerManagedWorkspacePath,
   type NodeWorkerWorkspaceLaunchReference,
@@ -60,6 +60,15 @@ export async function prepareNodeWorkerFilesystem(params: {
     "/lib64",
     "/etc/ssl",
     "/etc/ca-certificates",
+    // RHEL-family OpenSSL config, includes, and public trust bundles. Do not
+    // grant the whole PKI tree: it can also contain host private keys.
+    "/etc/pki/tls/openssl.cnf",
+    "/etc/pki/tls/openssl.d",
+    "/etc/pki/tls/fips_local.cnf",
+    "/etc/crypto-policies/back-ends/opensslcnf.config",
+    "/etc/pki/tls/cert.pem",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/pki/tls/certs/ca-bundle.trust.crt",
     "/etc/resolv.conf",
     "/etc/hosts",
     "/etc/nsswitch.conf",
@@ -140,7 +149,7 @@ export async function prepareNodeWorkerFilesystem(params: {
   );
   // These roots allow writable children, but their lookup entries must stay trusted.
   protectRuntimePath(capturedHome);
-  const temporaryParent = protectRuntimePath(resolvePreferredOpenClawTmpDir({ purpose: "worker" }));
+  const temporaryParent = protectRuntimePath(resolvePreferredAstroclawTmpDir({ purpose: "worker" }));
   const assertWritableRoot = (
     kind: "workspace" | "model HOME" | "scratch" | "command output",
     directory: string,
