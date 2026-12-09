@@ -1,7 +1,6 @@
-// Migrate Hermes helper module supports auth config behavior.
-import { resolveMigrationConfigRuntime } from "openclaw/plugin-sdk/migration";
-import type { MigrationProviderContext } from "openclaw/plugin-sdk/plugin-entry";
-import { applyAuthProfileConfig, type OpenClawConfig } from "openclaw/plugin-sdk/provider-auth";
+import { resolveMigrationConfigRuntime } from "astroclaw/plugin-sdk/migration";
+import type { MigrationProviderContext } from "astroclaw/plugin-sdk/plugin-entry";
+import { applyAuthProfileConfig, type OpenClawConfig } from "astroclaw/plugin-sdk/provider-auth";
 
 export type HermesAuthProfileConfig = {
   profileId: string;
@@ -88,7 +87,6 @@ export async function applyAuthProfileConfigWithConflictCheck(params: {
           mode: params.profile.mode,
           ...(params.profile.email ? { email: params.profile.email } : {}),
           ...(params.profile.displayName ? { displayName: params.profile.displayName } : {}),
-          preferProfileFirst: false,
         });
         replaceConfigDraft(draft, next);
       },
