@@ -80,53 +80,49 @@ export function createNoopPushScenarios(): readonly EngineScenario[] {
   }
   let sessionsList: ((params: unknown) => unknown) | undefined;
   return [
-    ...([false, true] as const).map(
-      (changeOne): EngineScenario =>
-        Object.assign({}, sessions, {
-          id: `noop-sessions-${changeOne ? "one-row" : "equal"}-push`,
-          explicitOnly: true,
-          rowSelector: ".session-data-row",
-          expected: changeOne
-            ? "One session publication changes one visible label and retains unrelated row DOM."
-            : "An identical full session publication retains the visible rows and their text.",
-          prepare: async (page, gateway) => {
-            await sessions.prepare(page, gateway);
-            await retainRows(page, ".session-data-row");
-          },
-          run: async (page, gateway) => {
-            const row = await gateway.getSessionRow("agent:main:interaction-a");
-            const requestsBefore = (await gateway.getRequests("sessions.list")).length;
-            await emit(page, "sessions.changed", {
-              agentId: "main",
-              reason: "patch",
-              session: {
-                ...row,
-                ...(changeOne ? { label: "Synthetic changed session" } : {}),
-                snapshotAt: (row.updatedAt ?? presenceTime) + 1,
-              },
-              ancestorSessions: [],
-            });
-            if (changeOne) {
-              await page
-                .locator(".session-data-row")
-                .getByText("Synthetic changed session")
-                .waitFor();
-            }
-            await frames(page);
-            return {
-              ...(await rowEvidence(page)),
-              updatedRows: changeOne ? 1 : 0,
-              additionalListRequests:
-                (await gateway.getRequests("sessions.list")).length - requestsBefore,
-            };
-          },
-        } satisfies Partial<EngineScenario>),
+    ...([false, true] as const).map((changeOne): EngineScenario =>
+      Object.assign({}, sessions, {
+        id: `noop-sessions-${changeOne ? "one-row" : "equal"}-push`,
+        explicitOnly: true,
+        rowSelector: ".session-row",
+        expected: changeOne
+          ? "One session publication changes one visible label and retains unrelated row DOM."
+          : "An identical full session publication retains the visible rows and their text.",
+        prepare: async (page, gateway) => {
+          await sessions.prepare(page, gateway);
+          await retainRows(page, ".session-row");
+        },
+        run: async (page, gateway) => {
+          const row = await gateway.getSessionRow("agent:main:interaction-a");
+          const requestsBefore = (await gateway.getRequests("sessions.list")).length;
+          await emit(page, "sessions.changed", {
+            agentId: "main",
+            reason: "patch",
+            session: {
+              ...row,
+              ...(changeOne ? { label: "Synthetic changed session" } : {}),
+              snapshotAt: (row.updatedAt ?? presenceTime) + 1,
+            },
+            ancestorSessions: [],
+          });
+          if (changeOne) {
+            await page.locator(".session-row").getByText("Synthetic changed session").waitFor();
+          }
+          await frames(page);
+          return {
+            ...(await rowEvidence(page)),
+            updatedRows: changeOne ? 1 : 0,
+            additionalListRequests:
+              (await gateway.getRequests("sessions.list")).length - requestsBefore,
+          };
+        },
+      } satisfies Partial<EngineScenario>),
     ),
     {
       ...sessions,
       id: "noop-sessions-equal-refresh",
       explicitOnly: true,
-      rowSelector: ".session-data-row",
+      rowSelector: ".session-row",
       expected: "An explicit same-data session refresh retains row presentation.",
       createRequestHandlers: (defaults) => {
         const handlers = sessions.createRequestHandlers?.(defaults) ?? {};
@@ -135,13 +131,16 @@ export function createNoopPushScenarios(): readonly EngineScenario[] {
       },
       prepare: async (page, gateway) => {
         await sessions.prepare(page, gateway);
-        await retainRows(page, ".session-data-row");
+        await retainRows(page, ".session-row");
       },
       run: async (page, gateway) => {
         assert(sessionsList, "Missing Sessions list handler");
-        const rowsBefore = await page.locator(".session-data-row").count();
+        const rowsBefore = await page.locator(".session-row").count();
         const after = await gateway.deferNext("sessions.list", { source: "sessions-page" });
-        await page.locator(".sessions-toolbar__refresh").click();
+        await page.getByRole("button", { name: "Filters", exact: true }).click();
+        await page
+          .locator(".sessions-filter-popover:popover-open .sessions-toolbar__refresh")
+          .click();
         const request = await gateway.waitForRequest("sessions.list", {
           after,
           match: { source: "sessions-page" },
@@ -158,39 +157,37 @@ export function createNoopPushScenarios(): readonly EngineScenario[] {
           () => !document.querySelector<HTMLButtonElement>(".sessions-toolbar__refresh")?.disabled,
         );
         await frames(page);
-        assert.equal(await page.locator(".session-data-row").count(), rowsBefore);
+        assert.equal(await page.locator(".session-row").count(), rowsBefore);
         return { ...(await rowEvidence(page)), updatedRows: 0, explicitRefreshes: 1 };
       },
     },
-    ...([false, true] as const).map(
-      (changeOne): EngineScenario =>
-        Object.assign({}, activity, {
-          id: `noop-activity-presence-${changeOne ? "one-row" : "equal"}-push`,
-          explicitOnly: true,
-          expected: "A presence publication retains all 100 session rows and unchanged timestamps.",
-          fixtureOverrides: (sandbox, base) => ({
-            ...activity.fixtureOverrides?.(sandbox, base),
-            presenceUsers,
-          }),
-          prepare: async (page, gateway) => {
-            await activity.prepare(page, gateway);
-            await retainRows(page, ".activity-feed__session-row");
-          },
-          run: async (page, gateway) => {
-            const before = (await gateway.getRequests("sessions.list", { source: "activity" }))
-              .length;
-            await emit(page, "presence", { presence: presenceEntries(changeOne) });
-            await frames(page);
-            return {
-              ...(await rowEvidence(page)),
-              presenceRows: presenceUsers.length,
-              changedPresenceRows: changeOne ? 1 : 0,
-              additionalListRequests:
-                (await gateway.getRequests("sessions.list", { source: "activity" })).length -
-                before,
-            };
-          },
-        } satisfies Partial<EngineScenario>),
+    ...([false, true] as const).map((changeOne): EngineScenario =>
+      Object.assign({}, activity, {
+        id: `noop-activity-presence-${changeOne ? "one-row" : "equal"}-push`,
+        explicitOnly: true,
+        expected: "A presence publication retains all 100 session rows and unchanged timestamps.",
+        fixtureOverrides: (sandbox, base) => ({
+          ...activity.fixtureOverrides?.(sandbox, base),
+          presenceUsers,
+        }),
+        prepare: async (page, gateway) => {
+          await activity.prepare(page, gateway);
+          await retainRows(page, ".activity-feed__session-row");
+        },
+        run: async (page, gateway) => {
+          const before = (await gateway.getRequests("sessions.list", { source: "activity" }))
+            .length;
+          await emit(page, "presence", { presence: presenceEntries(changeOne) });
+          await frames(page);
+          return {
+            ...(await rowEvidence(page)),
+            presenceRows: presenceUsers.length,
+            changedPresenceRows: changeOne ? 1 : 0,
+            additionalListRequests:
+              (await gateway.getRequests("sessions.list", { source: "activity" })).length - before,
+          };
+        },
+      } satisfies Partial<EngineScenario>),
     ),
     {
       ...picker,
