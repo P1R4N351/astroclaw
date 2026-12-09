@@ -3,7 +3,7 @@ import type {
   PluginDoctorChannelIngressQueueAccess,
   PluginDoctorStateMigration,
   PluginDoctorStateMigrationContext,
-} from "openclaw/plugin-sdk/runtime-doctor-migrations";
+} from "astroclaw/plugin-sdk/runtime-doctor-migrations";
 import type { LineWebhookSpoolPayload } from "./src/webhook-spool-contract.js";
 import { countLegacySpoolRows, migrateLineLegacySpoolRows } from "./src/webhook-spool-migration.js";
 
@@ -24,7 +24,7 @@ function lineSpoolQueueAccess(
   return access;
 }
 
-/** Doctor-owned upgrade migration for pre-drain (#109655) webhook spool rows. */
+/** Doctor-owned upgrade migration for pre-drain webhook spool rows. */
 export const stateMigrations: PluginDoctorStateMigration[] = [
   {
     id: "line-pre-drain-spool-rows",
