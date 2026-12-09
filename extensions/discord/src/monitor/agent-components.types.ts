@@ -1,5 +1,5 @@
-import type { PluginRuntime } from "openclaw/plugin-sdk/channel-core";
-import type { DiscordAccountConfig, OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/channel-core";
+import type { DiscordAccountConfig, OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import type { BaseComponentInteraction, ModalInteraction } from "../internal/discord.js";
 import type { DiscordGuildEntryResolved } from "./allow-list.js";
 import type { formatDiscordUserTag } from "./format.js";
@@ -28,8 +28,9 @@ export type AgentComponentContext = {
   cfg: OpenClawConfig;
   accountId: string;
   discordConfig?: DiscordAccountConfig;
-  runtime?: import("openclaw/plugin-sdk/runtime-env").RuntimeEnv;
-  channelRuntime?: PluginRuntime["channel"];
+  runtime?: import("astroclaw/plugin-sdk/runtime-env").RuntimeEnv;
+  channelRuntime: Pick<PluginRuntime["channel"], "inbound"> &
+    Partial<Pick<PluginRuntime["channel"], "reply">>;
   token?: string;
   guildEntries?: Record<string, DiscordGuildEntryResolved>;
   allowFrom?: string[];
