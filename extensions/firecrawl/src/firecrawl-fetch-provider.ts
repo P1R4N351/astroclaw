@@ -1,9 +1,9 @@
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import { readPositiveIntegerParam } from "openclaw/plugin-sdk/param-readers";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import { readPositiveIntegerParam } from "astroclaw/plugin-sdk/param-readers";
 import {
   enablePluginInConfig,
   type WebFetchProviderPlugin,
-} from "openclaw/plugin-sdk/provider-web-fetch-contract";
+} from "astroclaw/plugin-sdk/provider-web-fetch-contract";
 import { FIRECRAWL_WEB_FETCH_PROVIDER_SHARED } from "./firecrawl-fetch-provider-shared.js";
 
 const loadFirecrawlClientModule = createLazyRuntimeModule(() => import("./firecrawl-client.js"));
@@ -32,6 +32,7 @@ export function createFirecrawlWebFetchProvider(): WebFetchProviderPlugin {
           extractMode,
           access: "keyless",
           maxChars,
+          sourceMaxChars: executionContext?.sourceMaxChars,
           ...(executionContext?.signal ? { signal: executionContext.signal } : {}),
           ...(proxy ? { proxy } : {}),
           ...(storeInCache !== undefined ? { storeInCache } : {}),
