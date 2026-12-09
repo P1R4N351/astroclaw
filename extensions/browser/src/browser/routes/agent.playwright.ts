@@ -1,5 +1,5 @@
-import { formatErrorMessage } from "openclaw/plugin-sdk/security-runtime";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/security-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { getBrowserProfileCapabilities } from "../profile-capabilities.js";
 import type { PwAiModule } from "../pw-ai-module.js";
 import type { NavigationTargetOptions } from "../pw-tools-core.interactions.navigation.js";
@@ -71,9 +71,11 @@ export function createPlaywrightRouteRegistrar(
           pw,
           profileCtx: operationProfile,
           cdpUrl,
+          cdpPolicy,
           tab,
           signal,
           assertCurrent,
+          assertCurrentUrlAllowed,
           resolveTabUrl,
         }) => {
           const result = await run(
@@ -81,7 +83,11 @@ export function createPlaywrightRouteRegistrar(
             {
               ...(mode === "state" && assertCurrent ? { assertCurrent } : {}),
               cdpUrl,
+              cdpPolicy,
               targetId: tab.targetId,
+              ...(mode === "inspection" || method === "get"
+                ? { signal, ...(assertCurrentUrlAllowed ? { assertCurrentUrlAllowed } : {}) }
+                : {}),
               ...(mode === "inspection"
                 ? browserNavigationPolicyForProfile(ctx, operationProfile)
                 : {}),
