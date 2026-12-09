@@ -5,7 +5,7 @@ import {
   type WorkboardMetadata,
   type WorkboardVerification,
 } from "@openclaw/workboard-contract";
-import { isRecord, readStringValue } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { isRecord, readStringValue } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { definedFields } from "../record-fields.js";
 import { cardHasRunAttempt } from "./store-card-helpers.js";
 import { MAX_CARD_METADATA_BYTES } from "./store-constants.js";
@@ -22,8 +22,8 @@ const MAX_VERIFICATION_URL = 500;
 
 /**
  * Splits a card's stored verifications from the rest of its metadata, so nothing
- * before withStoredVerifications counts them. Cards written on main between #197471
- * and this cutover keep checker verdicts beside worker claims and lifecycle
+ * before withStoredVerifications counts them. Older cards
+ * keep checker verdicts beside worker claims and lifecycle
  * observations under automation.evidence: the verdicts carry over and the rest is
  * dropped here, before any trimming sees them.
  */
