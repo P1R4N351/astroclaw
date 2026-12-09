@@ -1,4 +1,4 @@
-// Wire compatibility through a local dev iroh-relay 1.4.1 (own port, own tmp dir):
+// Wire compatibility through a local dev iroh-relay 1.4.2 (own port, own tmp dir):
 //   - this binding <-> @number0/iroh, both directions, relay and direct paths, close codes;
 //   - this binding -> the tailcat spike's Rust tunnel-testserver (openclaw/tunnel/0, relay-only).
 // Each group skips when its dependency is missing: IROH_RELAY_BIN (or ~/.cargo/bin/iroh-relay),
@@ -284,7 +284,7 @@ async function tunnelFetch(conn, head, body) {
   const fr = new Frames(recv);
   const h = JSON.parse((await fr.next()).toString());
   const parts = [];
-  for (let f; (f = await fr.next()); ) {
+  for (let f; (f = await fr.next());) {
     parts.push(f);
   }
   return { head: h, body: Buffer.concat(parts) };
