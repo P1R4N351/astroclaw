@@ -1,4 +1,5 @@
 import path from "node:path";
+import { readFileWindowFully } from "@openclaw/fs-safe/advanced";
 import { classifyAttachmentBytes } from "@astroclaw/media-core/attachment-classify";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
 import { openLocalFileSafely } from "../infra/fs-safe.js";
@@ -8,7 +9,6 @@ import { resolveLocalMediaRoots } from "../media/local-media-access.js";
 import type { MediaFact } from "../media/media-facts.js";
 import { resolveMediaReferenceLocalPath } from "../media/media-reference.js";
 import { getMediaDir } from "../media/store.js";
-import { wrapExternalContent } from "../security/external-content.js";
 import { captureChannelReadScope } from "../shared/channel-read-authority.js";
 import { resolveMediaFactLocalRef } from "./embedded-agent-runner/run/images.media-refs.js";
 
@@ -59,7 +59,8 @@ export async function prepareLocalWorkspaceAttachments(params: {
       }
       const opened = await openLocalFileSafely({ filePath });
       let classification: Awaited<ReturnType<typeof classifyAttachmentBytes>>;
-      try {
+      {
+        await using handle = opened.handle;
         assertCurrent();
         if (
           opened.stat.nlink > 1 ||
@@ -69,7 +70,7 @@ export async function prepareLocalWorkspaceAttachments(params: {
           continue;
         }
         const header = Buffer.alloc(Math.min(opened.stat.size, ATTACHMENT_HEADER_BYTES));
-        const { bytesRead } = await opened.handle.read(header, 0, header.length, 0);
+        const bytesRead = await readFileWindowFully(handle, header, 0);
         assertCurrent();
         classification = await classifyAttachmentBytes({
           buffer: header.subarray(0, bytesRead),
@@ -77,8 +78,6 @@ export async function prepareLocalWorkspaceAttachments(params: {
           name: path.basename(opened.realPath),
         });
         assertCurrent();
-      } finally {
-        await opened.handle.close();
       }
       assertCurrent();
       if (
@@ -108,13 +107,7 @@ export async function prepareLocalWorkspaceAttachments(params: {
     ? [
         "For file tools, use the verified attachment paths below. Media references identify attachments; they are not filesystem paths.",
         // Keep metadata from requesting skills/plugins while preserving decoded file identities.
-        wrapExternalContent(
-          JSON.stringify(files).replaceAll("$", "\\u0024").replaceAll("@", "\\u0040"),
-          {
-            source: "unknown",
-            includeWarning: false,
-          },
-        ),
+        JSON.stringify(files).replaceAll("$", "\\u0024").replaceAll("@", "\\u0040"),
       ].join("\n")
     : undefined;
   if (metadataChars > maxChars || (note && note.length > maxChars)) {
