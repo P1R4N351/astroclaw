@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { embeddedAgentLog } from "openclaw/plugin-sdk/agent-harness-registration";
-import type { sanitizeTerminalText } from "openclaw/plugin-sdk/text-chunking";
+import { embeddedAgentLog } from "astroclaw/plugin-sdk/agent-harness-registration";
+import type { sanitizeTerminalText } from "astroclaw/plugin-sdk/text-chunking";
 import { resolveCodexAppServerLocalHomeDir } from "./app-server/auth-start-options.js";
 import type { CodexAppServerClient, CodexAppServerRuntimeIdentity } from "./app-server/client.js";
 import type { CodexAppServerStartOptions } from "./app-server/config-contracts.js";
 import { inferCodexAppServerConnectionClass } from "./app-server/config-security.js";
+import { isCodexAppServerProxyLaunch } from "./app-server/launch-args.js";
 import { buildCodexAppServerConnectionFingerprint } from "./app-server/plugin-app-cache-key.js";
 import type { CodexServerNotification, CodexThread } from "./app-server/protocol.js";
 import { defineCodexBuildState } from "./build-state.js";
@@ -83,21 +84,35 @@ export async function codexCatalogResidentHomeKey(params: {
   sourceHomeId?: string;
   runtimeIdentity?: CodexAppServerRuntimeIdentity;
 }): Promise<string> {
-  if (inferCodexAppServerConnectionClass(params.startOptions) === "remote") {
+  let endpoint: string | undefined;
+  if (
+    params.startOptions.transport !== "stdio" ||
+    isCodexAppServerProxyLaunch(params.startOptions.args)
+  ) {
+    // Even a loopback socket can select a different server or credential partition.
+    const connectionClass = inferCodexAppServerConnectionClass(params.startOptions);
     const fingerprint = buildCodexAppServerConnectionFingerprint(
-      { start: params.startOptions, connectionClass: "remote" },
+      { start: params.startOptions, connectionClass },
       params.agentDir,
     );
-    return `remote:${createHash("sha256").update(fingerprint).digest("hex")}`;
+    const hash = createHash("sha256").update(fingerprint);
+    if (params.startOptions.tlsPeerCertificate) {
+      hash.update("\0").update(params.startOptions.tlsPeerCertificate);
+    }
+    endpoint = `${connectionClass}:${hash.digest("hex")}`;
+    if (connectionClass === "remote") {
+      return endpoint;
+    }
   }
-  if (params.sourceHomeId) {
-    return params.sourceHomeId;
+  let homeId = params.sourceHomeId;
+  if (!homeId) {
+    const home = path.resolve(
+      params.runtimeIdentity?.codexHome ??
+        resolveCodexAppServerLocalHomeDir(params.startOptions, params.agentDir),
+    );
+    homeId = codexCatalogHomeIdFromCanonicalPath(await fs.realpath(home).catch(() => home));
   }
-  const home = path.resolve(
-    params.runtimeIdentity?.codexHome ??
-      resolveCodexAppServerLocalHomeDir(params.startOptions, params.agentDir),
-  );
-  return codexCatalogHomeIdFromCanonicalPath(await fs.realpath(home).catch(() => home));
+  return endpoint ? `${endpoint}:${homeId}` : homeId;
 }
 
 export function subscribeCodexCatalogEvents(
