@@ -1,11 +1,11 @@
-import { formatAllowlistMatchMeta } from "openclaw/plugin-sdk/allow-from";
+import { formatAllowlistMatchMeta } from "astroclaw/plugin-sdk/allow-from";
 import type {
   ChannelIngressContextBinding,
   ResolvedChannelMessageIngress,
-} from "openclaw/plugin-sdk/channel-ingress-runtime";
-import { shouldHandleTextCommands } from "openclaw/plugin-sdk/command-surface";
-import { isDangerousNameMatchingEnabled } from "openclaw/plugin-sdk/dangerous-name-runtime";
-import { logVerbose } from "openclaw/plugin-sdk/runtime-env";
+} from "astroclaw/plugin-sdk/channel-ingress-runtime";
+import { shouldHandleTextCommands } from "astroclaw/plugin-sdk/command-surface";
+import { isDangerousNameMatchingEnabled } from "astroclaw/plugin-sdk/dangerous-name-runtime";
+import { logVerbose } from "astroclaw/plugin-sdk/runtime-env";
 import { resolveDiscordGuildEntry, resolveDiscordMemberAccessState } from "./allow-list.js";
 import {
   resolveDiscordDmCommandAccess,
@@ -66,6 +66,7 @@ export type PreparedDiscordMessageAccess = Pick<
   | "resolveChannelIngress"
 > & {
   allowed: boolean;
+  ignoreOtherMentions: boolean;
   ingress: ResolvedChannelMessageIngress;
   allowTextCommands: boolean;
   displayChannelName?: string;
@@ -143,6 +144,7 @@ async function resolveDiscordMessageAccess(
       })
     : await resolveDiscordTextCommandAccess({
         ...common,
+        isGroupDm: facts.isGroupDm,
         ownerAllowFrom: policy.allowFrom,
         memberAccessConfigured: member.hasAccessRestrictions,
         memberAllowed: member.memberAllowed,
