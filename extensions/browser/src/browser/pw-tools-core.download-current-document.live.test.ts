@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { withinTest } from "openclaw/plugin-sdk/test-fixtures";
+import { withinTest } from "astroclaw/plugin-sdk/test-fixtures";
 import { chromium, type BrowserContext, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listenOnLoopback } from "../../../test-support/hanging-loopback-server.js";
@@ -124,6 +124,7 @@ describe.skipIf(!isLiveTestEnabled())("current-document downloads (real Chromium
   function save(expectedUrl: string, signal?: AbortSignal) {
     return downloadCurrentDocumentViaPlaywright({
       cdpUrl,
+      cdpPolicy: {},
       targetId,
       expectedUrl,
       rootDir: path.join(rootDir, "downloads"),
