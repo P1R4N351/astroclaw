@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateToolCall, type Model } from "openclaw/plugin-sdk/llm";
+import { validateToolCall, type Model } from "astroclaw/plugin-sdk/llm";
 import { Type } from "typebox";
 import { expect, it } from "vitest";
 import { createAppleFmNative } from "./native.js";
@@ -120,9 +120,12 @@ it.runIf(live)(
           native.run(nativeRequest, { ...options, ...runOptions }),
       });
       const responseFormat = {
+        $id: "https://example.test/task-result",
+        examples: [{ status: "ready" }],
         type: "object",
         properties: {
           status: {
+            $id: "status",
             anyOf: [{ type: "string", minLength: 5, maxLength: 5 }, { type: "null" }],
           },
           note: { type: "string", default: "unused" },
