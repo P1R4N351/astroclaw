@@ -1,8 +1,32 @@
 import { createHash, createPublicKey, generateKeyPairSync, verify } from "node:crypto";
-import type { ProviderAuthContext } from "openclaw/plugin-sdk/plugin-entry";
-import type { OAuthCredential } from "openclaw/plugin-sdk/provider-auth";
+import { createServer } from "node:net";
+import type { OpenClawPluginApi, ProviderAuthContext } from "astroclaw/plugin-sdk/plugin-entry";
+import { ProviderAuthFailure, type OAuthCredential } from "astroclaw/plugin-sdk/provider-auth";
+import * as providerAuthRuntime from "astroclaw/plugin-sdk/provider-auth-runtime";
+import { WizardCancelledError } from "astroclaw/plugin-sdk/setup";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { registerGooglePlanChatPaste } from "./plan-chat-paste.js";
 import { googlePlanAuthMethod, refreshGooglePlanCredential } from "./plan-oauth.js";
+
+const pluginState = vi.hoisted(() => ({ entries: new Map<string, unknown>(), fails: false }));
+// mock-isolation: the real keyed store opens only on the host main thread, not in test workers.
+vi.mock("astroclaw/plugin-sdk/plugin-state-store-runtime", () => ({
+  createPluginStateKeyedStore: (pluginId: string, { namespace }: { namespace: string }) => {
+    const id = (key: string) => `${pluginId}/${namespace}/${key}`;
+    const use = async <T>(run: () => T) => {
+      if (pluginState.fails) {
+        throw new Error("plugin state unavailable");
+      }
+      return run();
+    };
+    return {
+      register: (key: string, value: unknown) =>
+        use(() => void pluginState.entries.set(id(key), value)),
+      lookup: (key: string) => use(() => pluginState.entries.get(id(key))),
+      delete: (key: string) => use(() => pluginState.entries.delete(id(key))),
+    };
+  },
+}));
 
 const CLIENT_ID = "astroclaw-fork-must-configure-own-oauth-client";
 
@@ -116,89 +140,433 @@ describe("Google AI Ultra plan refresh", () => {
   });
 });
 
+const SIGN_IN_NOTE =
+  'Sign in with the Google account that has your Google AI Ultra plan, and keep "Use your Google Account to access generative AI capabilities" checked.';
+const PASTE_PROMPT =
+  "Approve sign-in in your browser. If the browser then shows a page that can't load, paste that page's address here";
+
 describe("Sign in with Google (AI Ultra)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it("finishes a remote sign-in from a quoted paste and keys the profile by Google sub", async () => {
+  it.each([false, true])(
+    "finishes remote sign-in (chat: %s) and keys the profile by Google sub",
+    async (chat) => {
+      let authorizeUrl: URL | undefined;
+      const notes: string[] = [];
+      const prompts: string[] = [];
+      const ctx = {
+        config: {},
+        isRemote: true,
+        openUrl: async (url: string) => {
+          if (!chat) {
+            return;
+          }
+          authorizeUrl = new URL(url);
+          const state = authorizeUrl.searchParams.get("state");
+          const on = vi.fn();
+          const api = { on } as unknown as OpenClawPluginApi;
+          registerGooglePlanChatPaste(api);
+          const dispatch = on.mock.calls.find(
+            ([name]) => name === "before_dispatch",
+          )![1] as Parameters<typeof api.on<"before_dispatch">>[1];
+          await dispatch(
+            {
+              content: `http://127.0.0.1:8787/oauth2callback?code=auth-code&state=${state}`,
+              sessionKey: "agent:main:telegram:direct:123",
+              isGroup: false,
+            },
+            {},
+          );
+        },
+        runtime: { log: () => {} },
+        prompter: {
+          note: async (message: string) => {
+            notes.push(message);
+          },
+          progress: () => ({ update: () => {}, stop: () => {} }),
+          text: async ({ message }: { message: string }) => {
+            prompts.push(message);
+            return `"${authorizeUrl?.searchParams.get("redirect_uri")}?code=auth-code&state=${authorizeUrl?.searchParams.get("state")}"`;
+          },
+        },
+        existingProfiles: [],
+        oauth: {
+          ...(chat
+            ? {
+                authorize: async () => {
+                  throw new Error("Chat sign-in cannot use the Gateway browser callback");
+                },
+              }
+            : {}),
+          createVpsAwareHandlers: (params: { openUrl: (url: string) => Promise<unknown> }) => ({
+            onAuth: async ({ url }: { url: string }) => {
+              authorizeUrl = new URL(url);
+              await params.openUrl(url);
+            },
+            onPrompt: async () =>
+              `"${authorizeUrl?.searchParams.get("redirect_uri")}?code=auth-code&state=${authorizeUrl?.searchParams.get("state")}"`,
+          }),
+        },
+      } as unknown as ProviderAuthContext;
+      const idToken = (claims: Record<string, unknown>) =>
+        `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
+      const sent: Sent[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+          sent.push({
+            body: formBody(init),
+            dpop: new Headers(init.headers).get("dpop") ?? "",
+          });
+          return Response.json({
+            access_token: "access",
+            expires_in: 3599,
+            refresh_token: "refresh",
+            refresh_token_expires_in: 604_800,
+            scope: "openid https://www.googleapis.com/auth/generative-language.peruserquota",
+            id_token: idToken({
+              iss: "https://accounts.google.com",
+              aud: CLIENT_ID,
+              sub: "1076915035",
+              email: "user@example.com",
+              nonce: authorizeUrl?.searchParams.get("nonce"),
+              exp: Math.floor(Date.now() / 1000) + 3600,
+            }),
+          });
+        }),
+      );
+
+      const result = await googlePlanAuthMethod.run(ctx);
+
+      // Before sign-in: one line. The paste step explains the page that can't load, and only a
+      // terminal on another host offers the SSH tunnel.
+      const note = notes.join("\n");
+      expect(note).not.toContain("Access blocked");
+      expect(note).not.toContain("ssh -L");
+      if (chat) {
+        expect(note).toContain(
+          "Send that page's full address (it starts with http://127.0.0.1:8787) here.",
+        );
+        expect(prompts).toEqual([]);
+      } else {
+        expect(note).toBe(SIGN_IN_NOTE);
+        expect(prompts).toEqual([
+          expect.stringMatching(
+            /page that can't load, paste that page's address here\nOr, before you approve, run ssh -L (\d+):127\.0\.0\.1:\1 <this host> on the browser's computer\.$/,
+          ),
+        ]);
+      }
+      expect(authorizeUrl?.searchParams.get("scope")).toContain("generative-language.peruserquota");
+      expect(authorizeUrl?.searchParams.get("code_challenge_method")).toBe("S256");
+      const exchange = decodeProof(sent[0]?.dpop ?? "");
+      expect(exchange.claims.jti).toBe(
+        createHash("sha256").update("auth-code").digest("base64url"),
+      );
+      expect(exchange.claims.nonce).toBeUndefined();
+      expect(result.profiles).toEqual([
+        {
+          profileId: "google:1076915035",
+          credential: expect.objectContaining({
+            type: "oauth",
+            provider: "google",
+            email: "user@example.com",
+            accountId: "1076915035",
+            subscriptionType: "google-ai-ultra",
+            refresh: "refresh",
+            dpop: {
+              jwk: expect.objectContaining({ kty: "EC", crv: "P-256", d: expect.any(String) }),
+            },
+            refreshExpiresAt: expect.any(Number),
+          }),
+        },
+      ]);
+    },
+  );
+
+  function signInContext(
+    onPrompt: (authorizeUrl: URL, signal?: AbortSignal) => Promise<string>,
+    isRemote = true,
+  ) {
     let authorizeUrl: URL | undefined;
-    const notes: string[] = [];
-    const ctx = {
+    return {
       config: {},
-      isRemote: true,
+      isRemote,
       openUrl: async () => {},
       runtime: { log: () => {} },
       prompter: {
-        note: async (message: string) => {
-          notes.push(message);
-        },
+        note: async () => {},
         progress: () => ({ update: () => {}, stop: () => {} }),
+        // Like the real prompt: an address its validator refuses never returns.
+        text: async (params: {
+          validate?: (value: string) => string | undefined;
+          signal?: AbortSignal;
+        }) => {
+          const value = await onPrompt(authorizeUrl!, params.signal);
+          const problem = params.validate?.(value);
+          if (problem) {
+            throw new Error(`The prompt stays open: ${problem}`);
+          }
+          return value;
+        },
       },
       existingProfiles: [],
       oauth: {
-        createVpsAwareHandlers: (params: { openUrl: (url: string) => Promise<unknown> }) => ({
+        createVpsAwareHandlers: () => ({
           onAuth: async ({ url }: { url: string }) => {
             authorizeUrl = new URL(url);
-            await params.openUrl(url);
           },
-          onPrompt: async () =>
-            `"${authorizeUrl?.searchParams.get("redirect_uri")}?code=auth-code&state=${authorizeUrl?.searchParams.get("state")}"`,
+          onPrompt: (_prompt: unknown, signal?: AbortSignal) => onPrompt(authorizeUrl!, signal),
         }),
       },
     } as unknown as ProviderAuthContext;
-    const idToken = (claims: Record<string, unknown>) =>
-      `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
-    const sent: Sent[] = [];
+  }
+
+  function stubPlanToken(nonce: () => string | null) {
+    const codes: Array<string | null> = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init: RequestInit) => {
-        sent.push({
-          body: formBody(init),
-          dpop: new Headers(init.headers).get("dpop") ?? "",
-        });
+        codes.push(formBody(init).get("code"));
         return Response.json({
           access_token: "access",
           expires_in: 3599,
           refresh_token: "refresh",
-          refresh_token_expires_in: 604_800,
           scope: "openid https://www.googleapis.com/auth/generative-language.peruserquota",
-          id_token: idToken({
-            iss: "https://accounts.google.com",
-            aud: CLIENT_ID,
-            sub: "1076915035",
-            email: "user@example.com",
-            nonce: authorizeUrl?.searchParams.get("nonce"),
-            exp: Math.floor(Date.now() / 1000) + 3600,
-          }),
+          id_token: `e30.${Buffer.from(
+            JSON.stringify({
+              iss: "https://accounts.google.com",
+              aud: CLIENT_ID,
+              sub: "1076915035",
+              email: "user@example.com",
+              nonce: nonce(),
+              exp: Math.floor(Date.now() / 1000) + 3600,
+            }),
+          ).toString("base64url")}.sig`,
         });
       }),
     );
+    return codes;
+  }
 
-    const result = await googlePlanAuthMethod.run(ctx);
+  it.each(["paste", "listener"] as const)(
+    "finishes local sign-in via %s with the paste prompt open",
+    async (winner) => {
+      const callback = Promise.withResolvers<{
+        type: "authorization_code";
+        code: string;
+        state: string;
+        parameters: URLSearchParams;
+      }>();
+      const close = vi.fn(async () => {});
+      const waitForCallback = vi.fn(() => callback.promise);
+      vi.spyOn(providerAuthRuntime, "startProviderOAuthLoopbackCallbackServer").mockResolvedValue({
+        redirectUrl: "http://127.0.0.1:8787/oauth2callback",
+        waitForCallback,
+        close,
+        complete: async () => {},
+      });
+      let nonce: string | null = null;
+      let pasteSignal: AbortSignal | undefined;
+      const codes = stubPlanToken(() => nonce);
+      const prompt = vi.fn(async (url: URL, signal?: AbortSignal) => {
+        nonce = url.searchParams.get("nonce");
+        pasteSignal = signal;
+        const state = url.searchParams.get("state")!;
+        if (winner === "listener") {
+          callback.resolve({
+            type: "authorization_code",
+            code: "auth-code",
+            state,
+            parameters: new URLSearchParams({ code: "auth-code", state }),
+          });
+          return await new Promise<string>(() => {});
+        }
+        return `${url.searchParams.get("redirect_uri")}?code=auth-code&state=${state}`;
+      });
+      const ctx = signInContext(prompt, false);
+      const note = vi.spyOn(ctx.prompter, "note");
+      const text = vi.spyOn(ctx.prompter, "text");
 
-    expect(notes.join("\n")).toContain("can't load");
-    expect(notes.join("\n")).toMatch(/ssh -L (\d+):127\.0\.0\.1:\1 <this host>/);
-    expect(authorizeUrl?.searchParams.get("scope")).toContain("generative-language.peruserquota");
-    expect(authorizeUrl?.searchParams.get("code_challenge_method")).toBe("S256");
-    const exchange = decodeProof(sent[0]?.dpop ?? "");
-    expect(exchange.claims.jti).toBe(createHash("sha256").update("auth-code").digest("base64url"));
-    expect(exchange.claims.nonce).toBeUndefined();
-    expect(result.profiles).toEqual([
-      {
-        profileId: "google:1076915035",
-        credential: expect.objectContaining({
-          type: "oauth",
-          provider: "google",
-          email: "user@example.com",
-          accountId: "1076915035",
-          refresh: "refresh",
-          dpop: {
-            jwk: expect.objectContaining({ kty: "EC", crv: "P-256", d: expect.any(String) }),
-          },
-          refreshExpiresAt: expect.any(Number),
+      const result = await googlePlanAuthMethod.run(ctx);
+
+      expect(prompt).toHaveBeenCalledOnce();
+      expect(waitForCallback).toHaveBeenCalledOnce();
+      expect(pasteSignal?.aborted).toBe(true);
+      expect(close).toHaveBeenCalled();
+      expect(codes).toEqual(["auth-code"]);
+      expect(result.profiles[0]?.profileId).toBe("google:1076915035");
+      expect(note.mock.calls.map(([message]) => message)).toEqual([SIGN_IN_NOTE]);
+      expect(text.mock.calls[0]?.[0].message).toBe(PASTE_PROMPT);
+    },
+  );
+
+  it("ends a remote sign-in and frees its port when the paste prompt is cancelled", async () => {
+    const cancelled = new WizardCancelledError();
+    const ctx = signInContext(async () => {
+      throw cancelled;
+    });
+
+    // Before the fix the sign-in waited for the loopback listener's 10-minute timeout.
+    await expect(googlePlanAuthMethod.run(ctx)).rejects.toBe(cancelled);
+    const server = createServer();
+    const listening = Promise.withResolvers<void>();
+    server.once("error", listening.reject).listen(8787, "127.0.0.1", listening.resolve);
+    await listening.promise;
+    const closed = Promise.withResolvers<void>();
+    server.close(() => closed.resolve());
+    await closed.promise;
+  });
+
+  it("keeps the SSH tunnel out of a Gateway-hosted sign-in step", async () => {
+    let nonce: string | null = null;
+    stubPlanToken(() => nonce);
+    const ctx = signInContext(async (url) => {
+      nonce = url.searchParams.get("nonce");
+      return `${url.searchParams.get("redirect_uri")}?code=auth-code&state=${url.searchParams.get("state")}`;
+    });
+    // Control UI and the phone apps run the sign-in as Gateway steps, which can open links.
+    ctx.prompter.openUrl = async () => {};
+    const note = vi.spyOn(ctx.prompter, "note");
+    const text = vi.spyOn(ctx.prompter, "text");
+
+    await googlePlanAuthMethod.run(ctx);
+
+    expect(note.mock.calls.map(([message]) => message)).toEqual([SIGN_IN_NOTE]);
+    expect(text.mock.calls[0]?.[0].message).toBe(PASTE_PROMPT);
+  });
+
+  it("names Google's Access blocked page when the browser sign-in times out", async () => {
+    const ctx = signInContext(async () => await new Promise<string>(() => {}));
+    // Control UI on a loopback address: Google returns to the Gateway, or never does.
+    ctx.prompter.openUrl = async () => {};
+    ctx.oauth.authorize = async ({ buildAuthorizationUrl }) => {
+      buildAuthorizationUrl("http://127.0.0.1:18789/auth/callback");
+      throw new ProviderAuthFailure("timed_out");
+    };
+
+    await expect(googlePlanAuthMethod.run(ctx)).rejects.toMatchObject({
+      reason: "timed_out",
+      recovery: "restart",
+      message:
+        'Sign-in timed out. If Google showed an "Access blocked" page, this Google account is not enabled for the Google AI Ultra plan sign-in yet: choose "Gemini API key" instead.',
+    });
+  });
+
+  // Sign-ins in a row against one token endpoint; the first returns `shortGrant`, later ones a full grant.
+  function planSignIns(shortGrant: Record<string, unknown>) {
+    pluginState.entries.clear();
+    const urls: URL[] = [];
+    let sent = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          access_token: "access",
+          expires_in: 3599,
+          refresh_token: "refresh",
+          scope: "openid email https://www.googleapis.com/auth/generative-language.peruserquota",
+          id_token: `e30.${Buffer.from(
+            JSON.stringify({
+              iss: "https://accounts.google.com",
+              aud: CLIENT_ID,
+              sub: "1076915035",
+              email: "user@example.com",
+              nonce: urls.at(-1)?.searchParams.get("nonce"),
+              exp: Math.floor(Date.now() / 1000) + 3600,
+            }),
+          ).toString("base64url")}.sig`,
+          ...(sent++ === 0 ? shortGrant : {}),
         }),
-      },
-    ]);
+      ),
+    );
+    const signIn = () =>
+      googlePlanAuthMethod.run(
+        signInContext(async (url) => {
+          urls.push(url);
+          return `${url.searchParams.get("redirect_uri")}?code=auth-code&state=${url.searchParams.get("state")}`;
+        }),
+      );
+    return { urls, signIn };
+  }
+
+  it.each([
+    ["without the Gemini permission", { scope: "openid email" }],
+    ["without a refresh token", { refresh_token: undefined }],
+  ])(
+    "asks for consent on the next sign-in only after one comes back %s",
+    async (_case, shortGrant) => {
+      const { urls, signIn } = planSignIns(shortGrant);
+
+      await expect(signIn()).rejects.toThrow();
+      expect(JSON.stringify([...pluginState.entries])).not.toContain("user@example.com");
+      await signIn();
+      await signIn();
+
+      expect(urls.map((url) => url.searchParams.get("prompt"))).toEqual([null, "consent", null]);
+      expect(urls.some((url) => url.searchParams.has("login_hint"))).toBe(false);
+    },
+  );
+
+  it("signs in as before when the plugin state cannot be read or written", async () => {
+    const { urls, signIn } = planSignIns({ scope: "openid email" });
+    pluginState.fails = true;
+    try {
+      await expect(signIn()).rejects.toMatchObject({ reason: "scope_missing" });
+      await expect(signIn()).resolves.toMatchObject({
+        profiles: [{ profileId: "google:1076915035" }],
+      });
+    } finally {
+      pluginState.fails = false;
+    }
+
+    expect(urls.map((url) => url.searchParams.get("prompt"))).toEqual([null, null]);
+  });
+
+  const accessBlocked =
+    'If Google shows an "Access blocked" page for this app, this Google account is not enabled for the Google AI Ultra plan sign-in yet: close that page and choose "Gemini API key" instead.';
+
+  it("ends the sign-in with the Access blocked sentence when Google's error page is pasted", async () => {
+    const prompt = vi.fn(
+      async () =>
+        "https://accounts.google.com/signin/oauth/error/v2?authError=ChVhY2Nlc3NfZGVuaWVk&client_id=x",
+    );
+
+    await expect(googlePlanAuthMethod.run(signInContext(prompt))).rejects.toMatchObject({
+      reason: "grant_rejected",
+      recovery: "restart",
+      message: accessBlocked,
+    });
+    expect(prompt).toHaveBeenCalledOnce();
+  });
+});
+
+describe("signing in again to a Google AI Ultra plan account", () => {
+  const planCredential = (
+    accountId: string,
+    displayName?: string,
+  ): OAuthCredential & {
+    type: "oauth";
+    provider: string;
+  } => ({
+    type: "oauth",
+    provider: "google",
+    access: "access",
+    refresh: "refresh",
+    expires: 2_100_000_000_000,
+    accountId,
+    ...(displayName ? { displayName } : {}),
+  });
+
+  it("recognizes the same Google account so its saved name is kept", () => {
+    const matches = googlePlanAuthMethod.matchesSharedAccount;
+    expect(matches?.(planCredential("1076915035"), planCredential("1076915035", "Work"))).toBe(
+      true,
+    );
+    expect(matches?.(planCredential("1076915035"), planCredential("2000000000", "Work"))).toBe(
+      false,
+    );
   });
 });
