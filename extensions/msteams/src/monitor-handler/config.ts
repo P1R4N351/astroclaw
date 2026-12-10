@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { createRuntimeConfigReader } from "openclaw/plugin-sdk/runtime-config-snapshot";
+import { createRuntimeConfigReader } from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import type { MSTeamsConfig } from "../../runtime-api.js";
 import {
   listMSTeamsAccountIds,
@@ -30,8 +30,7 @@ export function createMSTeamsHandlerConfigReader(deps: MSTeamsMessageHandlerDeps
   };
   let lastSource: MSTeamsMessageHandlerDeps["cfg"] | undefined;
   let lastProjection = deps.cfg;
-  return () => {
-    const current = read();
+  return (current = read()) => {
     if (current === lastSource) {
       return lastProjection;
     }
