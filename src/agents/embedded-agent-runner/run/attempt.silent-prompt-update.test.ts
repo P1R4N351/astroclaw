@@ -1,5 +1,5 @@
-import { expectDefined } from "@astroclaw/normalization-core";
 import { streamOpenAICompletions, streamOpenAIResponses } from "@openclaw/ai/internal/openai";
+import { expectDefined } from "@astroclaw/normalization-core";
 import { describe, expect, it } from "vitest";
 import type { Context, Model } from "../../../llm/types.js";
 import { OPENCLAW_RUNTIME_CONTEXT_CUSTOM_TYPE } from "../../internal-runtime-context.js";
@@ -94,8 +94,6 @@ async function send(
       : streamOpenAIResponses(streamModel as Model<"openai-responses">, context, streamOptions);
   const messages = normalizeMessagesForLlmBoundary(history, {
     timezone: "UTC",
-    inHistorySystemUpdates: policy.inHistorySystemUpdates,
-    appendOnlyRuntimeContext: policy.appendOnlyRuntimeContext,
   });
   const stream = await wrapStreamFnSanitizeMalformedToolCalls(
     transport,
