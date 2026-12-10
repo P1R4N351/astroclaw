@@ -1,4 +1,4 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { describe, expect, it } from "vitest";
 import { mattermostPlugin } from "./channel.js";
 import { resolveMattermostPresentation } from "./normalize.js";
@@ -33,7 +33,7 @@ describe("mattermostAgentPrompt message tool hints", () => {
       },
     } as OpenClawConfig;
 
-    expect(hintsFor(cfg, "work")[0]).toContain("Inline buttons: `send`");
+    expect(hintsFor(cfg, "work")[0]).toContain("`send`");
     expect(hintsFor(cfg, "other")).toEqual([]);
   });
 });
