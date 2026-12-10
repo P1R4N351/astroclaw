@@ -2,14 +2,14 @@ import type { Worker } from "node:worker_threads";
 import {
   resolveWorkspaceWorkerExecArgv,
   resolveWorkspaceWorkerUrl,
-} from "openclaw/plugin-sdk/agent-workspace-runtime";
-import { materializeErrorStack, toErrorObject } from "openclaw/plugin-sdk/error-runtime";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+} from "astroclaw/plugin-sdk/agent-workspace-runtime";
+import { materializeErrorStack, toErrorObject } from "astroclaw/plugin-sdk/error-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import {
   createSubsystemLogger,
   resolveGlobalSingleton,
-} from "openclaw/plugin-sdk/memory-core-host-engine-foundation";
-import { createCpuTrackedWorker } from "openclaw/plugin-sdk/process-runtime";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-foundation";
+import { createCpuTrackedWorker } from "astroclaw/plugin-sdk/process-runtime";
 import type { MemoryFileWatcherOptions } from "./file-watcher.js";
 import type {
   LocalWatchCommand,
@@ -242,6 +242,7 @@ export class LocalMemoryFileWatcher {
         agentId: this.options.agentId,
         settings: {
           extraPaths: this.options.settings.extraPaths,
+          excludePaths: this.options.settings.excludePaths,
           multimodal: this.options.settings.multimodal,
           sync: { watchDebounceMs: this.options.settings.sync.watchDebounceMs },
         },
