@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   createPluginRuntimeMock,
   createStartAccountContext,
-} from "openclaw/plugin-sdk/channel-test-helpers";
+} from "astroclaw/plugin-sdk/channel-test-helpers";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   injectQaBusInboundMessage,
@@ -249,7 +249,7 @@ it.for([
     } finally {
       // Cleanup must not be what settles the source used by the assertions above.
       releasePoll.resolve();
-      clearFollowupQueue(key);
+      clearFollowupQueue(key, "reset");
       controller.abort();
       await outcome;
       await bus.stop();
