@@ -1,9 +1,9 @@
-import "openclaw/plugin-sdk/compiled-subprocess-testing";
+import "astroclaw/plugin-sdk/compiled-subprocess-testing";
 import fs from "node:fs/promises";
 import { createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
-import { createDeferred } from "openclaw/plugin-sdk/concurrency-runtime";
-import { transcribeAudioFile } from "openclaw/plugin-sdk/media-understanding-runtime";
-import { upsertAuthProfileAsync } from "openclaw/plugin-sdk/provider-auth";
+import { createDeferred } from "astroclaw/plugin-sdk/concurrency-runtime";
+import { transcribeAudioFile } from "astroclaw/plugin-sdk/media-understanding-runtime";
+import { upsertAuthProfileAsync } from "astroclaw/plugin-sdk/provider-auth";
 import { describe, expect, it } from "vitest";
 import {
   respondPricingRequired,
@@ -55,10 +55,9 @@ describe("ClawRouter registered file transcription", () => {
       expect(requests).toHaveLength(0);
       cfg.models!.providers!.clawrouter!.apiKey = "fixture-router";
       cfg.tools!.media!.models![0]!.model = "whisper-1";
-      await expect(transcribeAudioFile({ cfg, filePath })).rejects.toThrow(
-        /only gpt-4o-transcribe/,
-      );
-      expect(requests).toHaveLength(0);
+      await transcribeAudioFile({ cfg, filePath });
+      expect(requests).toHaveLength(1);
+      expect(requests[0]!.form.get("model")).toBe("whisper-1");
     });
   });
   it("rejects unsupported options and preserves private-network policy before upload", async () => {
