@@ -1,18 +1,21 @@
-// Audits gateway config for bind, auth, and exposure risks.
 import { isIP } from "node:net";
 import { parseStrictNonNegativeInteger } from "@astroclaw/normalization-core/number-coercion";
+import { normalizeLowercaseStringOrEmpty } from "@astroclaw/normalization-core/string-coerce";
 import {
-  normalizeLowercaseStringOrEmpty,
-  normalizeOptionalLowercaseString,
-} from "@astroclaw/normalization-core/string-coerce";
-import { normalizeStringEntries } from "@astroclaw/normalization-core/string-normalization";
+  normalizeStringEntries,
+  uniqueStrings,
+} from "@astroclaw/normalization-core/string-normalization";
+import { normalizeToolPolicyName } from "../agents/tool-policy-shared.js";
+import { resolveControlUiAllowedOrigins } from "../config/gateway-control-ui-origins.js";
 import { hasUnresolvedConfigPath, resolveConfigSecretRef } from "../config/resolution-facts.js";
 import type { GatewayAuthConfig } from "../config/types.gateway.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { resolveAuthRateLimitPolicy } from "../gateway/auth-rate-limit.js";
 import { resolveGatewayAuthForConfig } from "../gateway/auth-resolve.js";
 import { resolveGatewayAuthTokenSourceConflict } from "../gateway/auth-token-source-conflict.js";
 import { createGatewayCredentialPlan } from "../gateway/credential-planner.js";
 import { isInvalidGatewaySecret } from "../gateway/known-weak-gateway-secrets.js";
+import { resolveDefaultGatewayHttpDeny } from "../gateway/tool-resolution-authority.js";
 import type { SecurityAuditFinding } from "./audit.types.js";
 import { collectCoreInsecureOrDangerousFlags } from "./core-dangerous-config-flags.js";
 import { DEFAULT_GATEWAY_HTTP_TOOL_DENY } from "./dangerous-tools.js";
@@ -41,9 +44,7 @@ export function collectGatewayConfigFindings(
     env,
   });
   const controlUiEnabled = cfg.gateway?.controlUi?.enabled !== false;
-  const controlUiAllowedOrigins = normalizeStringEntries(
-    cfg.gateway?.controlUi?.allowedOrigins ?? [],
-  );
+  const controlUiAllowedOrigins = normalizeStringEntries(resolveControlUiAllowedOrigins(cfg));
   const dangerouslyAllowHostHeaderOriginFallback =
     cfg.gateway?.controlUi?.dangerouslyAllowHostHeaderOriginFallback === true;
   const trustedProxies = Array.isArray(cfg.gateway?.trustedProxies)
@@ -91,16 +92,22 @@ export function collectGatewayConfigFindings(
   const allowRealIpFallback = cfg.gateway?.allowRealIpFallback === true;
   const mdnsMode = cfg.discovery?.mdns?.mode ?? "minimal";
 
-  // HTTP /tools/invoke is intended for narrow automation, not session orchestration/admin operations.
-  // If operators opt-in to re-enabling these tools over HTTP, warn loudly so the choice is explicit.
   const gatewayToolsAllowRaw = Array.isArray(cfg.gateway?.tools?.allow)
     ? cfg.gateway?.tools?.allow
     : [];
-  const gatewayToolsAllow = new Set(
-    gatewayToolsAllowRaw.map((v) => normalizeOptionalLowercaseString(v) ?? "").filter(Boolean),
-  );
-  const reenabledOverHttp = DEFAULT_GATEWAY_HTTP_TOOL_DENY.filter((name) =>
-    gatewayToolsAllow.has(name),
+  const gatewayHttpDeny = new Set(resolveDefaultGatewayHttpDeny("http", gatewayToolsAllowRaw));
+  const reenabledOverHttp = DEFAULT_GATEWAY_HTTP_TOOL_DENY.filter(
+    (name) => !gatewayHttpDeny.has(name),
+  ).flatMap((name) =>
+    uniqueStrings(
+      gatewayToolsAllowRaw
+        .filter((allowed) => normalizeToolPolicyName(allowed) === normalizeToolPolicyName(name))
+        .map((allowed) =>
+          normalizeLowercaseStringOrEmpty(allowed) === name
+            ? name
+            : `${allowed.trim()} (→ ${name})`,
+        ),
+    ),
   );
   if (reenabledOverHttp.length > 0) {
     const extraRisk = bind !== "loopback" || tailscaleMode === "funnel";
@@ -110,7 +117,7 @@ export function collectGatewayConfigFindings(
       title: "Gateway HTTP /tools/invoke re-enables dangerous tools",
       detail:
         `gateway.tools.allow includes ${reenabledOverHttp.join(", ")} which removes them from the default HTTP deny list. ` +
-        "This can allow remote session spawning / control-plane actions via HTTP and increases RCE blast radius if the gateway is reachable.",
+        "This can allow remote session spawning / control-plane actions via HTTP and increases the damage from remote code execution if the gateway is reachable.",
       remediation:
         "Remove these entries from gateway.tools.allow (recommended). " +
         "If you keep them enabled, keep gateway.bind loopback-only (or tailnet-only), restrict network exposure, and treat the gateway token/password as full-admin.",
@@ -171,12 +178,12 @@ export function collectGatewayConfigFindings(
     findings.push({
       checkId: "gateway.control_ui.allowed_origins_required",
       severity: "critical",
-      title: "Non-loopback Control UI missing explicit allowed origins",
+      title: "Non-loopback Control UI missing allowed origins",
       detail:
-        "Control UI is enabled on a non-loopback bind but gateway.controlUi.allowedOrigins is empty. " +
-        "Strict origin policy requires explicit allowed origins for non-loopback deployments.",
+        "Control UI is enabled on a non-loopback bind without an effective browser-origin allowlist. " +
+        "Set explicit allowed origins, or omit the list to use gateway.publicOrigin.",
       remediation:
-        "Set gateway.controlUi.allowedOrigins to full trusted origins (for example https://control.example.com). " +
+        "Set gateway.publicOrigin with gateway.controlUi.allowedOrigins omitted, or configure a list of full trusted origins (for example https://control.example.com). " +
         "If your deployment intentionally relies on Host-header origin fallback, set gateway.controlUi.dangerouslyAllowHostHeaderOriginFallback=true.",
     });
   }
@@ -333,7 +340,7 @@ export function collectGatewayConfigFindings(
       title: "Trusted-proxy auth mode enabled",
       detail:
         'gateway.auth.mode="trusted-proxy" delegates authentication to a reverse proxy. ' +
-        "Ensure your proxy (Pomerium, Caddy, nginx) handles auth correctly and that gateway.trustedProxies " +
+        "Check that your proxy (Pomerium, Caddy, nginx) handles auth correctly and that gateway.trustedProxies " +
         "only contains IPs of your actual proxy servers.",
       remediation:
         "Verify: (1) Your proxy terminates TLS and authenticates users. " +
@@ -410,6 +417,18 @@ export function collectGatewayConfigFindings(
       }
     }
 
+    if (trustedProxyConfig?.narrowToDeviceGrant === true) {
+      findings.push({
+        checkId: "gateway.trusted_proxy_narrow_to_device_grant",
+        severity: "warn",
+        title: "Trusted-proxy TUI devices hold durable device tokens",
+        detail:
+          "gateway.auth.trustedProxy.narrowToDeviceGrant=true issues the TUI a device token, as the CLI already receives. Until the device or token is revoked, that token authenticates a direct Gateway connection without the proxy identity.",
+        remediation:
+          "Enable this only when the proxy is the exclusive Gateway ingress, and remove a device with `openclaw devices remove <deviceId>` when its user's access ends.",
+      });
+    }
+
     const allowUsers = trustedProxyConfig?.allowUsers ?? [];
     if (allowUsers.length === 0) {
       findings.push({
@@ -425,17 +444,27 @@ export function collectGatewayConfigFindings(
     }
   }
 
-  if (bind !== "loopback" && auth.mode !== "trusted-proxy" && !cfg.gateway?.auth?.rateLimit) {
-    findings.push({
-      checkId: "gateway.auth_no_rate_limit",
-      severity: "warn",
-      title: "No auth rate limiting configured",
-      detail:
-        "gateway.bind is not loopback but no gateway.auth.rateLimit is configured. " +
-        "Without rate limiting, brute-force auth attacks are not mitigated.",
-      remediation:
-        "Set gateway.auth.rateLimit (e.g. { maxAttempts: 10, windowMs: 60000, lockoutMs: 300000 }).",
-    });
+  if (bind !== "loopback" && auth.mode !== "trusted-proxy") {
+    const policy = resolveAuthRateLimitPolicy(cfg.gateway?.auth?.rateLimit);
+    const defaults = resolveAuthRateLimitPolicy();
+    const weakenedFields = (["maxAttempts", "windowMs", "lockoutMs"] as const).filter((field) =>
+      field === "maxAttempts" ? policy[field] > defaults[field] : policy[field] < defaults[field],
+    );
+    if (weakenedFields.length > 0) {
+      findings.push({
+        checkId: "gateway.auth_no_rate_limit",
+        severity: "warn",
+        title: "Auth rate limits are weaker than the defaults",
+        detail:
+          "gateway.bind is not loopback and gateway.auth.rateLimit weakens the default brute-force protection: " +
+          weakenedFields
+            .map((field) => `${field}=${policy[field]} (default: ${defaults[field]})`)
+            .join(", ") +
+          ".",
+        remediation:
+          "Remove the weakened gateway.auth.rateLimit overrides, or configure limits at least as strict as the defaults.",
+      });
+    }
   }
 
   return findings;
