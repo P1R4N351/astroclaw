@@ -1,3 +1,4 @@
+import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/channel-test-helpers";
 import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { redactIdentifier } from "astroclaw/plugin-sdk/logging-core";
 import { createTestPluginServiceScheduler } from "astroclaw/plugin-sdk/plugin-test-api";
@@ -49,6 +50,7 @@ function createRpcClient(overrides?: {
 
 function runMonitor(options: Partial<MonitorIMessageOpts> = {}) {
   return monitorIMessageProvider({
+    channelRuntime: createPluginRuntimeMock().channel,
     scheduler: createTestPluginServiceScheduler(),
     config: { channels: { imessage: {} } },
     runtime: createRuntimeSpies(),
