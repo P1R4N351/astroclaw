@@ -1,20 +1,24 @@
 import path from "node:path";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import { closeOpenClawStateDatabaseForTest } from "openclaw/plugin-sdk/plugin-state-test-runtime";
+import { createChannelInboundDebouncer } from "astroclaw/plugin-sdk/channel-inbound";
+import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/channel-test-helpers";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import { closeOpenClawStateDatabaseForTest } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { createTestPluginServiceScheduler } from "astroclaw/plugin-sdk/plugin-test-api";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
   type OpenClawConfig,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
-import type { waitForTransportReady } from "openclaw/plugin-sdk/transport-ready-runtime";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import type { waitForTransportReady } from "astroclaw/plugin-sdk/transport-ready-runtime";
 import { expect, it, vi } from "vitest";
 import { IMessageRpcClient, createIMessageRpcClient } from "./client.js";
-import { monitorIMessageProvider } from "./monitor.js";
 import { resolveIMessageInboundDecision } from "./monitor/inbound-processing.js";
+import { createIMessageDurableIngress } from "./monitor/ingress.js";
+import { monitorIMessageProvider } from "./monitor/monitor-provider.js";
 import { getIMessageRuntime } from "./runtime.js";
 import { installIMessageStateRuntimeForTest } from "./test-support/runtime.js";
 
-vi.mock("openclaw/plugin-sdk/transport-ready-runtime", () => ({
+vi.mock("astroclaw/plugin-sdk/transport-ready-runtime", () => ({
   waitForTransportReady: vi.fn<typeof waitForTransportReady>(async () => {}),
 }));
 vi.mock("./client.js", async (importOriginal) => ({
@@ -28,6 +32,11 @@ vi.mock("./monitor/inbound-processing.js", async (importOriginal) => ({
     reason: "dmPolicy disabled",
   })),
 }));
+vi.mock("./monitor/ingress.js", { spy: true });
+vi.mock("astroclaw/plugin-sdk/channel-inbound", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/channel-inbound")>();
+  return { ...actual, createChannelInboundDebouncer: vi.fn(actual.createChannelInboundDebouncer) };
+});
 
 it("changes iMessage batching delay without replacing the attached RPC client", async () => {
   installIMessageStateRuntimeForTest();
@@ -53,7 +62,12 @@ it("changes iMessage batching delay without replacing the attached RPC client", 
     return client;
   });
   const abort = new AbortController();
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"],
+  });
   const monitor = monitorIMessageProvider({
+    channelRuntime: createPluginRuntimeMock().channel,
+    scheduler: createTestPluginServiceScheduler(),
     config: cfg,
     abortSignal: abort.signal,
     runtime: { log: vi.fn(), error: vi.fn(), exit: vi.fn() },
@@ -90,41 +104,41 @@ it("changes iMessage batching delay without replacing the attached RPC client", 
   };
   try {
     await Promise.race([ready.promise, monitor]);
+    const [ingressResult] = vi.mocked(createIMessageDurableIngress).mock.results;
+    const [debouncerResult] = vi.mocked(createChannelInboundDebouncer).mock.results;
+    if (ingressResult?.type !== "return" || debouncerResult?.type !== "return") {
+      throw new Error("Expected the iMessage ingress and debounce owners");
+    }
+    const ingress = ingressResult.value;
+    const { debouncer } = debouncerResult.value;
     enqueue("immediate");
-    await vi.waitFor(() => expect(bodies()).toEqual(["immediate"]));
+    await ingress.waitForIdle();
+    await debouncer.drain();
+    expect(bodies()).toEqual(["immediate"]);
     publish(500);
-    const started = performance.now();
     enqueue("first");
     enqueue("second");
-    await new Promise((resolve) => {
-      setTimeout(resolve, 50);
-    });
+    await ingress.waitForIdle();
+    await vi.advanceTimersByTimeAsync(499);
     expect(bodies()).toEqual(["immediate"]);
-    await vi.waitFor(() => expect(bodies()).toEqual(["immediate", "first second"]));
-    const delayedElapsedMs = performance.now() - started;
+    await vi.advanceTimersByTimeAsync(1);
+    await debouncer.drain();
+    expect(bodies()).toEqual(["immediate", "first second"]);
     publish(0);
     enqueue("after disable");
-    await vi.waitFor(() =>
-      expect(bodies()).toEqual(["immediate", "first second", "after disable"]),
-    );
-    console.log(
-      "MONITOR_DEBOUNCE_PROOF " +
-        JSON.stringify({
-          channel: "imessage",
-          pid: process.pid,
-          clock: "real",
-          delaysMs: [0, 500, 0],
-          delayedElapsedMs,
-          bodies: bodies(),
-          clientsCreated: vi.mocked(createIMessageRpcClient).mock.calls.length,
-        }),
-    );
+    await ingress.waitForIdle();
+    await debouncer.drain();
+    expect(bodies()).toEqual(["immediate", "first second", "after disable"]);
     expect(createIMessageRpcClient).toHaveBeenCalledTimes(1);
   } finally {
     abort.abort();
-    await monitor;
-    clearRuntimeConfigSnapshot();
-    closeOpenClawStateDatabaseForTest();
-    vi.restoreAllMocks();
+    try {
+      await monitor;
+    } finally {
+      vi.useRealTimers();
+      clearRuntimeConfigSnapshot();
+      closeOpenClawStateDatabaseForTest();
+      vi.restoreAllMocks();
+    }
   }
 });
