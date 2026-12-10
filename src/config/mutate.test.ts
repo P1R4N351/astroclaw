@@ -79,13 +79,11 @@ const ioMocks = vi.hoisted(() => {
   };
 });
 const validationMocks = vi.hoisted(() => ({
-  validateConfigObjectWithPlugins: vi.fn(
-    (config: OpenClawConfig): MockValidationResult => ({
-      ok: true,
-      config,
-      warnings: [],
-    }),
-  ),
+  validateConfigObjectWithPlugins: vi.fn((config: OpenClawConfig): MockValidationResult => ({
+    ok: true,
+    config,
+    warnings: [],
+  })),
 }));
 const backupMocks = vi.hoisted(() => ({
   prepareConfigFileWrite: vi.fn<typeof import("./backup-rotation.js").prepareConfigFileWrite>(),
@@ -1524,5 +1522,3 @@ describe("config mutate helpers", () => {
     await expect(fs.readFile(configPath, "utf-8")).resolves.toBe(initialRaw);
   });
 });
-
-/* oxlint-disable max-lines -- TODO: split this grandfathered oversized file. */
