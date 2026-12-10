@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectServiceRuntimeIntent } from "../cli/daemon-cli/status.runtime-intent.js";
 import { createConfigMachineStateStep } from "../infra/state-migrations.config-machine-state-step.js";
-import * as temporaryState from "../infra/tmp-openclaw-dir.js";
+import * as temporaryState from "../infra/tmp-astroclaw-dir.js";
 import {
   openOpenClawStateDatabase,
   runOpenClawStateWriteTransaction,
@@ -34,7 +34,7 @@ describe("runtime pin migration before service resume", () => {
         withDaemonRuntimePinStore(state.env, true, () => undefined);
         openOpenClawStateDatabase({ env: state.env });
         vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
-        vi.spyOn(temporaryState, "resolvePreferredOpenClawTmpDir").mockReturnValue(state.stateDir);
+        vi.spyOn(temporaryState, "resolvePreferredAstroclawTmpDir").mockReturnValue(state.stateDir);
         const env = { ...state.env, OPENCLAW_LAUNCHD_LABEL: "dev.openclaw.migration-fixture" };
         const command = { programArguments: ["/fixture/node", "/fixture/openclaw.mjs", "gateway"] };
         const pin = { runtime: "node", path: "/fixture/node" };
@@ -110,6 +110,8 @@ describe("runtime pin migration before service resume", () => {
         }
         expect(admitted).toBe(true);
         expect((await status()).runtimeIntent.status).toBe(malformed ? "unknown" : "known");
+        // Resume copies without shared-state custody; Doctor retires the source rows.
+        const copied = entry === "resume";
         expect(
           runOpenClawStateWriteTransaction(
             ({ db }) =>
@@ -118,12 +120,15 @@ describe("runtime pin migration before service resume", () => {
                 .get(stateKey),
             { env },
           ),
-        ).toBeUndefined();
+        ).toEqual(copied ? { state_key: stateKey } : undefined);
         expect(
           withDaemonRuntimePinStore(env, false, (db) =>
             db.prepare("SELECT source_state, phase FROM daemon_runtime_pin_migration").get(),
           ),
-        ).toEqual({ source_state: resolveOpenClawStateSqlitePath(env), phase: "complete" });
+        ).toEqual({
+          source_state: resolveOpenClawStateSqlitePath(env),
+          phase: copied ? "copied" : "complete",
+        });
       });
     },
   );
@@ -141,7 +146,7 @@ describe("runtime pin migration before service resume", () => {
 
   it("does not admit the service callback when migration conflicts", async () => {
     await withOpenClawTestState({ label: "runtime-pin-conflict" }, async (state) => {
-      vi.spyOn(temporaryState, "resolvePreferredOpenClawTmpDir").mockReturnValue(state.stateDir);
+      vi.spyOn(temporaryState, "resolvePreferredAstroclawTmpDir").mockReturnValue(state.stateDir);
       runOpenClawStateWriteTransaction(
         ({ db }) => {
           db.prepare("INSERT INTO config_machine_state VALUES (?, ?, ?)").run(
