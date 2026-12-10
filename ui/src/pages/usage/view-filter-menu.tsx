@@ -1,6 +1,7 @@
 import { normalizeLowercaseStringOrEmpty } from "@astroclaw/normalization-core/string-coerce";
 import { For, Show, createMemo } from "solid-js";
 import type { extractQueryTerms } from "../../../../src/shared/usage-query.js";
+import { iconButtonClass } from "../../components/solid/icon-button.tsx";
 import { Icon } from "../../components/solid/icon.tsx";
 import {
   Menu,
@@ -97,6 +98,7 @@ export function createUsageFilterFields(ctx: UsageFilterContext) {
       key,
       label: () => t(`usage.filters.${key}`),
       multiple: true,
+      optionsReady: () => ctx.props.data.filterOptions !== undefined,
       options: createMemo(() =>
         usageQueryFieldOptions(ctx.filterOptions()[key], ctx.counts(key), selected()),
       ),
@@ -179,7 +181,9 @@ export function UsageFilterMenu(props: { model: UsageFilterFields; loading: bool
     id: "query",
     content: (
       <div class="usage-filter-menu__query">
-        <Icon name="search" />
+        <Show when={props.model.ctx.props.data.querySubmitting} fallback={<Icon name="search" />}>
+          <span class="btn__spinner" aria-hidden="true" />
+        </Show>
         <input
           ref={[controls.ref(), queryKeydown]}
           type="text"
@@ -188,6 +192,7 @@ export function UsageFilterMenu(props: { model: UsageFilterFields; loading: bool
           autocomplete="off"
           spellcheck="false"
           aria-label={t("usage.query.placeholder")}
+          aria-busy={props.model.ctx.props.data.querySubmitting ? "true" : undefined}
           title={t("usage.query.placeholder")}
           placeholder={t("usage.query.short")}
           value={props.model.ctx.props.filters.queryDraft}
@@ -222,26 +227,22 @@ export function UsageFilterMenu(props: { model: UsageFilterFields; loading: bool
     ...(/\S$/u.test(props.model.ctx.props.filters.queryDraft)
       ? props.model.ctx.suggestions()
       : []
-    ).map(
-      (suggestion): MenuItem => ({
-        id: `suggest:${suggestion.value}`,
-        label: suggestion.label,
-        class: "usage-filter-menu__suggestion",
-        closeOnSelect: false,
-      }),
-    ),
+    ).map((suggestion): MenuItem => ({
+      id: `suggest:${suggestion.value}`,
+      label: suggestion.label,
+      class: "usage-filter-menu__suggestion",
+      closeOnSelect: false,
+    })),
     { kind: "content", id: "query-end", content: <div role="separator" /> },
-    ...FIELDS.map(
-      (key): MenuItem => ({
-        id: `field:${key}`,
-        label: props.model.fields[key].label(),
-        icon: <Icon name={FIELD_ICONS[key]} />,
-        details: selectedDetail(key),
-        class: "usage-filter-menu__field",
-        onBeforeShow: () => pickers[key].reset(),
-        children: () => pickers[key].entries(),
-      }),
-    ),
+    ...FIELDS.map((key): MenuItem => ({
+      id: `field:${key}`,
+      label: props.model.fields[key].label(),
+      icon: <Icon name={FIELD_ICONS[key]} />,
+      details: selectedDetail(key),
+      class: "usage-filter-menu__field",
+      onBeforeShow: () => pickers[key].reset(),
+      children: () => pickers[key].entries(),
+    })),
     { kind: "content", id: "fields-end", content: <div role="separator" /> },
     {
       id: "has-errors",
@@ -263,7 +264,7 @@ export function UsageFilterMenu(props: { model: UsageFilterFields; loading: bool
       label={t("usage.filters.title")}
       class="usage-filter-menu"
       panelClass="usage-filter-menu__panel"
-      triggerClass="btn btn--sm btn--icon usage-filter-menu__trigger"
+      triggerClass={[iconButtonClass(), "usage-filter-menu__trigger"]}
       triggerAttributes={{ title: t("usage.filters.title") }}
       placement="bottom-end"
       controls={controls}
@@ -301,7 +302,6 @@ export function UsageAppliedFilters(props: {
       type="button"
       class="usage-filter-chip__remove"
       aria-label={`${t("usage.filters.remove")}: ${label}`}
-      title={t("usage.filters.remove")}
       onClick={remove}
     >
       <Icon name="x" />
