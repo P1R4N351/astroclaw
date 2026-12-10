@@ -1,8 +1,9 @@
+import { buildChannelInboundEventContext } from "astroclaw/plugin-sdk/channel-inbound";
 import {
   clearPluginInteractiveHandlers,
   registerPluginInteractiveHandler,
-} from "openclaw/plugin-sdk/plugin-runtime";
-import { createOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/plugin-runtime";
+import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makeTelegramConfig, type TelegramChannelConfig } from "./bot.config.test-support.js";
 import { telegramBotInfoForTest } from "./bot.create-telegram-bot.test-support.js";
@@ -36,7 +37,11 @@ afterEach(() => {
 });
 
 async function tap(data: string, message: Record<string, unknown> = {}, from?: { id: number }) {
-  await createTelegramBotCore({ token: "tok", botInfo: telegramBotInfoForTest });
+  await createTelegramBotCore({
+    buildContext: buildChannelInboundEventContext,
+    token: "tok",
+    botInfo: telegramBotInfoForTest,
+  });
   await getOnHandler("callback_query")(
     createTelegramCallbackContext({
       id: "cbq-agent-choice",
