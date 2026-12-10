@@ -1,12 +1,11 @@
-import { createAgentHarnessHostCapabilitiesForTest } from "openclaw/plugin-sdk/plugin-test-runtime";
-import { withTempDir } from "openclaw/plugin-sdk/test-env";
+import { createAgentHarnessHostCapabilitiesForTest } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { withTempDir } from "astroclaw/plugin-sdk/test-env";
 import { describe, expect, it } from "vitest";
 import { createCopilotToolBridge } from "./tool-bridge.test-support.js";
 
 describe("Copilot GitHub publication tools", () => {
   it.each([
-    // Unsandboxed publication stays direct, before the cataloged identity tool.
-    { profile: "coding", expected: ["github_publish", "github_identity_status"] },
+    { profile: "coding", expected: ["github_identity_status", "github_publish"] },
     { profile: "messaging", expected: [] },
   ] as const)(
     "filters host-prepared GitHub tools for the $profile profile",
