@@ -1,19 +1,19 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { resolveSessionTranscriptsDirForAgent } from "openclaw/plugin-sdk/memory-core-host-engine-foundation";
+import { resolveSessionTranscriptsDirForAgent } from "astroclaw/plugin-sdk/memory-core-host-engine-foundation";
 import {
   buildSessionEntry,
   listSessionTranscriptCorpusEntriesForAgent,
-} from "openclaw/plugin-sdk/memory-core-host-engine-sessions";
-import { upsertSessionEntry } from "openclaw/plugin-sdk/session-store-runtime";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-sessions";
+import { upsertSessionEntry } from "astroclaw/plugin-sdk/session-store-runtime";
 import {
   appendSessionTranscriptMessageByIdentity,
   readSessionTranscriptEvents,
-} from "openclaw/plugin-sdk/session-transcript-runtime";
-import { resolveOpenClawAgentSqlitePath } from "openclaw/plugin-sdk/sqlite-runtime";
-import { appendSqliteSessionTranscriptEventForTest } from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/session-transcript-runtime";
+import { resolveOpenClawAgentSqlitePath } from "astroclaw/plugin-sdk/sqlite-runtime";
+import { appendSqliteSessionTranscriptEventForTest } from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { assert, expect, it } from "vitest";
 import {
   scanSessionIngestionSource,
@@ -151,7 +151,13 @@ it("indexes, hashes and ingests a mixed session export identically to the full e
         lineCount: scan.fileState.lineCount,
         lastContentLine: scan.fileState.lastContentLine,
       },
-      candidates: scan.candidates.map(({ sessionOrigin: _origin, ...candidate }) => candidate),
+      // The full-export oracle predates logical entry IDs. Its hash and scope describe
+      // the physical source, which the released backfill checkpoint still uses.
+      candidates: scan.candidates.map(({ sessionOrigin: _origin, released, ...candidate }) => ({
+        ...candidate,
+        hash: released.hashes[0],
+        scope: candidate.stateKey,
+      })),
       previousFileState: scan.fileState,
     };
   };
