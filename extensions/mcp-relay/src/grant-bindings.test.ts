@@ -1,7 +1,7 @@
 import type {
   GatewayControlUiIngressFactoryV2,
   GatewayIngressPrincipalRecovery,
-} from "openclaw/plugin-sdk/gateway-ingress";
+} from "astroclaw/plugin-sdk/gateway-ingress";
 import { assert, expect, it } from "vitest";
 import { registerRelayPrincipalRecovery } from "./grant-bindings.js";
 import { createStateFixture, grantFixture } from "./relay.test-helpers.js";
@@ -89,7 +89,7 @@ it.each(["code", "approval", "legacy", "delegated-code", "delegated-approval"] a
     await reloaded.approveGrant(grantFixture({ grantId: "unrelated" }), () => {});
     const unrelated = await owner.resume("unrelated");
     assert(unrelated);
-    await reloaded.authorize("continuation", 101);
+    reloaded.authorize("continuation", 101);
     expect(recovered.signal.aborted).toBe(false);
     await reloaded.revoke("continuation");
     expect(recovered.signal.aborted).toBe(true);
