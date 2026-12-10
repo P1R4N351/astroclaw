@@ -68,6 +68,8 @@ it("filters usage, cron and approval responses after invited membership is remov
           {
             agentId: "main",
             range: "all",
+            // A query keeps per-session rows, whose report re-reads visibility before the reply.
+            query: "has:usage",
             projection: "overview",
             offset,
           },
@@ -228,15 +230,16 @@ it("filters usage, cron and approval responses after invited membership is remov
       // oxlint-disable-next-line typescript/unbound-method -- call preserves the intercepted expiry owner.
       const awaitDecision = ExecApprovalExpiry.prototype.awaitDecision;
       cleanup.use(
-        vi
-          .spyOn(ExecApprovalExpiry.prototype, "awaitDecision")
-          .mockImplementation(function (this: ExecApprovalExpiry<unknown>, id) {
-            const result = awaitDecision.call(this, id);
-            if (id === "invited-revoked") {
-              approvalEntered.resolve();
-            }
-            return result;
-          }),
+        vi.spyOn(ExecApprovalExpiry.prototype, "awaitDecision").mockImplementation(function (
+          this: ExecApprovalExpiry<unknown>,
+          id,
+        ) {
+          const result = awaitDecision.call(this, id);
+          if (id === "invited-revoked") {
+            approvalEntered.resolve();
+          }
+          return result;
+        }),
       );
       const pendingDecision = invited.request(
         "exec.approval.waitDecision",
