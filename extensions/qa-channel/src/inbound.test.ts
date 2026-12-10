@@ -1,4 +1,5 @@
 import path from "node:path";
+import { buildChannelInboundEventContext } from "astroclaw/plugin-sdk/channel-inbound";
 import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/channel-test-helpers";
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
@@ -59,7 +60,10 @@ describe("handleQaInbound", () => {
   let runtime: ReturnType<typeof createPluginRuntimeMock>;
   beforeEach(() => {
     vi.clearAllMocks();
-    runtime = createPluginRuntimeMock();
+    // The real builder, as the handler used before it read the builder from its runtime.
+    runtime = createPluginRuntimeMock({
+      channel: { inbound: { buildContext: buildChannelInboundEventContext } },
+    });
     setQaChannelRuntime(runtime);
   });
   afterEach(() => vi.restoreAllMocks());
