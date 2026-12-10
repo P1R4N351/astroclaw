@@ -5,10 +5,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { expectDefined } from "@astroclaw/normalization-core";
-import type {
-  CreateSandboxBackendParams,
-  SandboxBackendHandle,
-} from "astroclaw/plugin-sdk/sandbox";
+import type { CreateSandboxBackendParams, SandboxBackendHandle } from "astroclaw/plugin-sdk/sandbox";
 import { createSandboxTestContext } from "astroclaw/plugin-sdk/test-fixtures";
 import { expect, it, vi } from "vitest";
 import {
@@ -386,6 +383,7 @@ it
       for (const key of ["HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) {
         vi.stubEnv(key, env[key]);
       }
+      vi.stubEnv("OPENCLAW_INTERNAL_WORKER_TMPDIR", path.join(rootDir, "mirror-tmp"));
       hostPolicyServer = await startHostPolicyServer(gatewayName);
       for (const directory of [
         workspaceDir,
@@ -571,10 +569,13 @@ it
         }
       };
       await expectHostLinks();
-      await exec(
+      const conflict = await exec(
         mirrorBackend,
         "test ! -e host-link && test ! -L host-link && test ! -e links/nested/link && test ! -L links/nested/link && rm -rf links/removed links/conflict && printf remote-file > links/conflict && printf remote-write > links/hardlinked.txt && ln -s /etc/passwd links/remote-link",
-      );
+      ).catch((error: unknown) => error);
+      expect.assert(conflict instanceof Error);
+      expect(conflict.message).toContain('OpenShell mirror conflict at "links/conflict"');
+      const saved = /sandbox version was saved at (.+)\.$/u.exec(conflict.message)?.[1];
       await expectHostLinks();
       await expect(fs.readFile(hostLinkTarget, "utf8")).resolves.toBe("host-only-link-target\n");
       await expectFile(mirrorWorkspaceDir, "links/hardlinked.txt", "remote-write");
@@ -586,6 +587,15 @@ it
       for (const protectedDirectory of [".git", "hooks", "git-hooks"]) {
         await expectFile(mirrorWorkspaceDir, `${protectedDirectory}/host-only.txt`, "private\n");
       }
+
+      await writeFile(mirrorWorkspaceDir, "config.json", "host config");
+      await expect(
+        exec(mirrorBackend, "ln -sf mirror-seed.txt config.json && test -L config.json"),
+      ).rejects.toThrow('OpenShell mirror conflict at "config.json"');
+      await expectFile(mirrorWorkspaceDir, "config.json", "host config");
+      await expect(
+        fs.readFile(expectDefined(saved, "sandbox recovery path"), "utf8"),
+      ).resolves.toBe("remote-file");
 
       const mirrorBridge = createBridge(mirrorBackend, mirrorWorkspaceDir);
       await mirrorBridge.writeFile({
