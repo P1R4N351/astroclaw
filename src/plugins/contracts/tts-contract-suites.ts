@@ -1,18 +1,18 @@
 // TTS contract suites provide reusable text-to-speech plugin contract assertions.
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { ResolvedTtsConfig, SpeechProviderPlugin } from "openclaw/plugin-sdk/speech-core";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { ResolvedTtsConfig, SpeechProviderPlugin } from "astroclaw/plugin-sdk/speech-core";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantMessage, Model } from "../../llm/types.js";
 import {
   createEmptyPluginRegistry,
-  pluginRegistrationContractRegistry,
+  getPluginRegistrationContracts,
   setActivePluginRegistry,
 } from "../../plugin-sdk/plugin-test-runtime.js";
 import { withEnv, withEnvAsync } from "../../plugin-sdk/test-env.js";
 import { createLazyRuntimeModule } from "../../shared/lazy-runtime.js";
 
-type TtsRuntimeModule = typeof import("openclaw/plugin-sdk/tts-runtime");
-type TtsCoreModule = typeof import("openclaw/plugin-sdk/speech-core");
+type TtsRuntimeModule = typeof import("astroclaw/plugin-sdk/tts-runtime");
+type TtsCoreModule = typeof import("astroclaw/plugin-sdk/speech-core");
 type SummarizeTextDeps = NonNullable<Parameters<TtsCoreModule["summarizeText"]>[1]>;
 
 let ttsRuntime: TtsRuntimeModule;
@@ -32,7 +32,7 @@ let sanitizeTtsErrorForLog: TtsRuntimeModule["testApi"]["sanitizeTtsErrorForLog"
 
 const SPEECH_PROVIDER_ENV_KEYS = [
   ...new Set(
-    pluginRegistrationContractRegistry.flatMap((entry) =>
+    getPluginRegistrationContracts().flatMap((entry) =>
       entry.speechProviderIds.flatMap((providerId) => entry.providerEnvVars[providerId] ?? []),
     ),
   ),
@@ -61,7 +61,7 @@ async function withIsolatedSpeechProviderEnvAsync<T>(
   return await withEnvAsync(isolatedSpeechProviderEnv(overrides), fn);
 }
 
-vi.mock("openclaw/plugin-sdk/llm", () => {
+vi.mock("astroclaw/plugin-sdk/llm", () => {
   const getApiProvider = vi.fn(() => undefined);
   return {
     completeSimple: vi.fn(),
@@ -86,8 +86,6 @@ function createResolvedModel(provider: string, modelId: string) {
       contextWindow: 128000,
       maxTokens: 8192,
     } satisfies Model<"openai-completions">,
-    authStorage: { profiles: {} },
-    modelRegistry: { find: vi.fn() },
   };
 }
 
@@ -155,10 +153,6 @@ function resolveTestProviderConfig(
       ? (rawConfig.providers as Record<string, unknown>)
       : {};
   for (const key of [providerId, ...aliases]) {
-    const direct = rawConfig[key];
-    if (typeof direct === "object" && direct !== null && !Array.isArray(direct)) {
-      return direct as Record<string, unknown>;
-    }
     const nested = providers[key];
     if (typeof nested === "object" && nested !== null && !Array.isArray(nested)) {
       return nested as Record<string, unknown>;
@@ -405,7 +399,9 @@ export function describeTtsConfigContract() {
           cfg: asLegacyTtsConfig({
             ...baseCfg,
             tts: {
-              edge: { outputFormat: "audio-24khz-96kbitrate-mono-mp3" },
+              providers: {
+                edge: { outputFormat: "audio-24khz-96kbitrate-mono-mp3" },
+              },
             },
           }),
           expected: "audio-24khz-96kbitrate-mono-mp3",
@@ -990,4 +986,3 @@ export function describeTtsAutoApplyContract() {
     });
   });
 }
-/* oxlint-disable max-lines -- TODO: split this grandfathered oversized file. */
