@@ -1,5 +1,5 @@
 import type { AnyChunk, TaskUpdateChunk } from "@slack/types";
-import type { AgentPlanStep, ChannelProgressDraftLine } from "openclaw/plugin-sdk/channel-outbound";
+import type { AgentPlanStep, ChannelProgressDraftLine } from "astroclaw/plugin-sdk/channel-outbound";
 import {
   buildSlackProgressStreamChunks,
   EMPTY_SLACK_NATIVE_STREAM_SNAPSHOT,
@@ -185,10 +185,13 @@ export function resolveSlackRollReason(
     : roll.reason;
 }
 
-/** Rendered state of a task row: what a later result would change. */
+/**
+ * Rendered state of a task row: what a later result would change. The title
+ * is left out: a running row's title moves with its elapsed time.
+ */
 function resolveSlackFrozenRowState(chunk: AnyChunk): string | undefined {
   return chunk.type === "task_update"
-    ? JSON.stringify([chunk.title, chunk.status, chunk.details ?? "", chunk.output ?? ""])
+    ? JSON.stringify([chunk.status, chunk.details ?? "", chunk.output ?? ""])
     : undefined;
 }
 
