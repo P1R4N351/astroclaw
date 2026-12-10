@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import OpenAI from "openai";
-import type { AgentHarnessAttemptParamsV2 } from "openclaw/plugin-sdk/agent-harness-runtime";
-import { SessionManager } from "openclaw/plugin-sdk/agent-sessions";
-import { saveMediaBuffer } from "openclaw/plugin-sdk/media-store";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
+import type { AgentHarnessAttemptParamsV2 } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { SessionManager } from "astroclaw/plugin-sdk/agent-sessions";
+import { saveMediaBuffer } from "astroclaw/plugin-sdk/media-store";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   createPluginStateKeyedStoreForTests,
   resetPluginStateStoreForTests,
-} from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { createAgentHarnessHostCapabilitiesForTest } from "openclaw/plugin-sdk/plugin-test-runtime";
-import { clearRuntimeConfigSnapshot } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { withOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { createAgentHarnessHostCapabilitiesForTest } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { clearRuntimeConfigSnapshot } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { withOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { AgentsApiBinding } from "./agentsapi-bindings.js";
 import {
@@ -52,7 +52,6 @@ describeLive("Agents API isolated hosted execution", () => {
           defaults: {
             models: {
               ["openai/" + modelId]: {
-                params: { responsesServerCompaction: true, responsesCompactThreshold: 700000 },
                 agentRuntime: { id: "openclaw" },
                 pickerRuntimes: ["agentsapi"],
               },
