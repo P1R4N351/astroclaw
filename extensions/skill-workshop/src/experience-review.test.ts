@@ -1,6 +1,6 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { PluginRuntime } from "openclaw/plugin-sdk/runtime-store";
-import type { WorkshopChange } from "openclaw/plugin-sdk/skill-workshop-host-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/runtime-store";
+import type { WorkshopChange } from "astroclaw/plugin-sdk/skill-workshop-host-runtime";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ExperienceReviewCandidate } from "./experience-review-scheduler.js";
 import { runSkillExperienceReview } from "./experience-review.js";
@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
   listWorkshopChanges: vi.fn(),
   postWorkshopChangeNotice: vi.fn(async () => {}),
 }));
-vi.mock("openclaw/plugin-sdk/skill-workshop-host-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/skill-workshop-host-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/skill-workshop-host-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/skill-workshop-host-runtime")>()),
   listWorkshopChanges: mocks.listWorkshopChanges,
 }));
 vi.mock("./review-outcome.js", async (importOriginal) => ({
@@ -118,12 +118,19 @@ it("keeps a cleanup failure visible, apart from an expected cancellation", async
     runId: "",
     ok: false,
     cancelled: true,
-    error: new Error("aborted"),
+    error: new Error("Completed-turn transcript anchor changed"),
     source: { sessionId: "session-1", lifecycleRevision: null },
   };
   await expect(runSkillExperienceReview(candidate)).rejects.toBeInstanceOf(AggregateError);
   mocks.postWorkshopChangeNotice.mockResolvedValue(undefined);
-  await expect(runSkillExperienceReview(candidate)).rejects.toMatchObject({ name: "AbortError" });
+  await expect(runSkillExperienceReview(candidate)).rejects.toMatchObject({
+    name: "AbortError",
+    message: expect.stringContaining("Completed-turn transcript anchor changed"),
+  });
+  const stop = new DOMException("Skill experience review stopped by the user", "AbortError");
+  await expect(
+    runSkillExperienceReview(candidate, { abortSignal: AbortSignal.abort(stop) }),
+  ).rejects.toMatchObject({ name: "AbortError", message: stop.message });
 });
 
 it.each(["off", "replaced", "refused"] as const)("runs nothing visible when %s", async (cause) => {
