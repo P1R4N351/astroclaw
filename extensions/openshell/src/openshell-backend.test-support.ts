@@ -22,8 +22,8 @@ export let createOpenShellSandboxBackendManager: typeof import("./backend.js").c
 export let createOpenShellSandboxBackendFactory: typeof import("./backend.js").createOpenShellSandboxBackendFactory;
 
 export async function installOpenShellBackendMocks() {
-  vi.doMock("openclaw/plugin-sdk/sandbox", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("openclaw/plugin-sdk/sandbox")>()),
+  vi.doMock("astroclaw/plugin-sdk/sandbox", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("astroclaw/plugin-sdk/sandbox")>()),
     disposeSshSandboxSession: sandboxMocks.disposeSshSandboxSession,
     prepareSshSandboxExec: sandboxMocks.prepareSshSandboxExec,
     runSshSandboxCommand: sandboxMocks.runSshSandboxCommand,
@@ -37,7 +37,7 @@ export async function installOpenShellBackendMocks() {
 }
 
 export function uninstallOpenShellBackendMocks() {
-  vi.doUnmock("openclaw/plugin-sdk/sandbox");
+  vi.doUnmock("astroclaw/plugin-sdk/sandbox");
   vi.doUnmock("./cli.js");
   vi.resetModules();
 }
@@ -88,6 +88,7 @@ export async function createOpenShellBackendFixture(params: {
   remoteAgentWorkspaceDir?: string;
 }): Promise<OpenShellSandboxBackend> {
   const factory = createOpenShellSandboxBackendFactory({
+    config: {},
     pluginConfig: resolveOpenShellPluginConfig({
       mode: params.mode,
       remoteAgentWorkspaceDir: params.remoteAgentWorkspaceDir || undefined,
