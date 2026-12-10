@@ -1,26 +1,27 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { withPluginRuntimeRegistryScope } from "openclaw/plugin-sdk/channel-test-helpers";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import { withPluginRuntimeRegistryScope } from "astroclaw/plugin-sdk/channel-test-helpers";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   createPluginRegistryOwner,
   createPluginRuntimeMock,
   createTestRegistry,
   resetPluginRuntimeStateForTest,
   setActivePluginRegistry,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
 import {
   clearRuntimeConfigSnapshot,
   getRuntimeConfig,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { withTempHome } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { withTempHome } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it, vi } from "vitest";
 import { whatsappPlugin } from "../channel.js";
 import { createAcceptedWhatsAppSendResult } from "../inbound/send-result.test-helper.js";
 import { createTestWebInboundMessage } from "../inbound/test-message.test-helper.js";
 import type { ActiveWebListener } from "../inbound/types.js";
 import { setWhatsAppRuntime } from "../runtime.js";
+import { createWhatsAppTestChannelRuntime } from "./channel-runtime.test-support.js";
 import { monitorWebChannel } from "./monitor.js";
 
 vi.mock("../session.js", async (importOriginal) => ({
@@ -117,6 +118,7 @@ async function checkReload(root: string, accountId: string, changeChannel: boole
   });
   const run = withPluginRuntimeRegistryScope(old, () =>
     monitorWebChannel(false, listenerFactory, true, resolver, undefined, abort.signal, {
+      channelRuntime: createWhatsAppTestChannelRuntime(),
       accountId,
       statusSink: (status) => {
         if (status.connected) {
