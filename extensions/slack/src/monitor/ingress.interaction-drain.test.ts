@@ -1,6 +1,6 @@
 import { App, SocketModeReceiver } from "@slack/bolt";
-import { loadGatewaySuspendCoordinatorForTest } from "openclaw/plugin-sdk/channel-ingress-test-runtime";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { loadGatewaySuspendCoordinatorForTest } from "astroclaw/plugin-sdk/channel-ingress-test-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { expect, it, vi } from "vitest";
 import { installSlackTestRuntime } from "../test-runtime.test-support.js";
 import { registerSlackInteractionEvents } from "./events/interactions.js";
@@ -67,7 +67,7 @@ it.each(["button", "message shortcut"] as const)(
       }
       return ctx;
     };
-    registerSlackInteractionEvents({ ctx });
+    registerSlackInteractionEvents({ ctx, handleSlackMessage: vi.fn() });
     const thread = "1700000000.000001";
     const message = { ts: "1700000000.000002", thread_ts: thread };
     const body = {
