@@ -1,4 +1,4 @@
-import { validateJsonSchemaValue } from "openclaw/plugin-sdk/json-schema-runtime";
+import { validateJsonSchemaValue } from "astroclaw/plugin-sdk/json-schema-runtime";
 import { describe, expect, it } from "vitest";
 import manifest from "../../astroclaw.plugin.json" with { type: "json" };
 import { readCodexPluginConfig } from "./config-parsing.js";
@@ -18,4 +18,15 @@ it("admits the documented worker-hosted opt-in through the manifest and runtime 
   const config = { appServer: { workerHostedCloud: true } };
   expect(validateJsonSchemaValue({ schema: manifest.configSchema, value: config }).ok).toBe(true);
   expect(readCodexPluginConfig(config)).toEqual(config);
+});
+
+it.each([
+  "ftp://strict.example.test/v1",
+  "https://user@strict.example.test/v1",
+  "https://strict.example.test/v1?route=x",
+  "https://strict.example.test/v1#section",
+])("rejects an invalid direct-tool endpoint in both config owners", (endpoint) => {
+  const config = { appServer: { directToolEndpoints: [endpoint] } };
+  expect(validateJsonSchemaValue({ schema: manifest.configSchema, value: config }).ok).toBe(false);
+  expect(() => readCodexPluginConfig(config)).toThrow("appServer.directToolEndpoints");
 });
