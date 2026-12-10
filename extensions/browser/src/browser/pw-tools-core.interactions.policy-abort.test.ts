@@ -1,4 +1,4 @@
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserObservedDialogBlockedError } from "./pw-session-contracts.js";
 import { withFakeTimers } from "./pw-tools-core.guard-test-support.js";
@@ -74,6 +74,7 @@ function interactionFixture({ hover = async () => {}, actionFirst = false, dialo
     run: () =>
       interactions.hoverViaPlaywright({
         cdpUrl: "http://127.0.0.1:18792",
+        cdpPolicy: {},
         targetId: "tab-1",
         ref: "1",
         ssrfPolicy: { allowPrivateNetwork: false },
