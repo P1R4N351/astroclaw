@@ -3,12 +3,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expectDefined } from "@astroclaw/normalization-core";
-import { createOpenClawCodingTools } from "openclaw/plugin-sdk/agent-harness";
-import { readMemoryArtifactProvenance } from "openclaw/plugin-sdk/memory-core-host-runtime-core";
+import { createOpenClawCodingTools } from "astroclaw/plugin-sdk/agent-harness";
+import { readMemoryArtifactProvenance } from "astroclaw/plugin-sdk/memory-core-host-runtime-core";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { writeDailyDreamingPhaseBlock } from "./dreaming-markdown.js";
 import { resolveMemoryPathClassification } from "./memory/memory-path-provenance.js";
@@ -87,16 +87,21 @@ it.each<[target: string, via: string]>([
   ...(process.platform === "win32"
     ? []
     : [["USER.md", "MEMORY.md -> USER.md"] as [string, string]]),
-])("keeps an untrusted %s untrusted across a promotion through %s", async (target) => {
+])("keeps an untrusted %s untrusted when promotion targets %s", async (target) => {
   const workspaceDir = await createWorkspace(`curated-${target}`);
   await fs.writeFile(path.join(workspaceDir, dailyPath), `${snippet}\n`);
   await writeFromTaintedTurn(workspaceDir, target, "# Memory\n- Injected note\n");
   if (target !== "MEMORY.md") {
     await fs.symlink(target, path.join(workspaceDir, "MEMORY.md"));
+    await expect(promoteDailySnippet(workspaceDir)).rejects.toThrow("symlinked MEMORY.md");
+    expect(await fs.readlink(path.join(workspaceDir, "MEMORY.md"))).toBe(target);
+    expect(await fs.readFile(path.join(workspaceDir, target), "utf-8")).toBe(
+      "# Memory\n- Injected note\n",
+    );
+  } else {
+    expect((await promoteDailySnippet(workspaceDir)).applied).toBe(1);
+    expect(await fs.readFile(path.join(workspaceDir, target), "utf-8")).toContain(snippet);
   }
-
-  expect((await promoteDailySnippet(workspaceDir)).applied).toBe(1);
-  expect(await fs.readFile(path.join(workspaceDir, target), "utf-8")).toContain(snippet);
   await expect(
     readMemoryArtifactProvenance({ workspaceDir, relativePath: target }),
   ).resolves.toMatchObject({ originClass: "untrusted" });
