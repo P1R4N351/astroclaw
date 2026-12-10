@@ -1,13 +1,20 @@
 /**
- * Session runtime compatibility helpers.
  *
  * Resolves persisted runtime overrides without leaking provider-specific CLI runtime bindings across model routes.
  */
 import type { CliSessionBinding, SessionEntry } from "../config/sessions.js";
 import { getCliSessionBinding } from "../config/sessions/cli-session-binding.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
+import { getCurrentPluginMetadataSnapshot } from "../plugins/current-plugin-metadata-snapshot.js";
+import {
+  isManifestPluginAvailableForControlPlane,
+  loadManifestMetadataSnapshot,
+} from "../plugins/manifest-contract-eligibility.js";
+import { resolveProviderRefOwnership } from "../plugins/providers.js";
 import { resolveSessionPinnedHarnessId } from "../sessions/agent-harness-session-key.js";
 import { isDefaultAgentRuntimeId, normalizeOptionalAgentRuntimeId } from "./agent-runtime-id.js";
+import { getRegisteredAgentHarness } from "./harness/registry.js";
+import { buildAgentHarnessSupportContext } from "./harness/support.js";
 import { isCliRuntimeAliasForProvider } from "./model-runtime-aliases.js";
 
 /** Persisted runtime fields used to recover session runtime compatibility. */
@@ -52,16 +59,46 @@ export function resolveCompatibleAgentRuntimeForProvider(params: {
   cfg?: OpenClawConfig;
 }): string | undefined {
   const runtime = normalizeOptionalAgentRuntimeId(params.runtime);
-  if (!runtime || isDefaultAgentRuntimeId(runtime)) {
-    return undefined;
-  }
   if (runtime === "openclaw") {
     return runtime;
   }
-  const provider = params.provider?.trim().toLowerCase() ?? "";
-  // The Codex harness owns both OpenClaw's virtual Codex namespace and canonical OpenAI routes.
-  if (runtime === "codex" && (provider === "codex" || provider === "openai")) {
-    return runtime;
+  const provider = params.provider?.trim().toLowerCase();
+  if (!provider || !runtime || isDefaultAgentRuntimeId(runtime)) {
+    return undefined;
+  }
+  if (runtime === "codex") {
+    return provider === "codex" || provider === "openai" ? runtime : undefined;
+  }
+  const registered = getRegisteredAgentHarness(runtime);
+  if (registered) {
+    const support = registered.harness.supports(
+      buildAgentHarnessSupportContext({
+        provider,
+        requestedRuntime: runtime,
+        config: params.cfg,
+        providerOwnership: resolveProviderRefOwnership({ provider, config: params.cfg }),
+      }),
+    );
+    return support.supported ? runtime : undefined;
+  }
+  const snapshot =
+    getCurrentPluginMetadataSnapshot({ config: params.cfg, allowWorkspaceScopedSnapshot: true }) ??
+    loadManifestMetadataSnapshot({ config: params.cfg });
+  const owner = snapshot.plugins.find(
+    (plugin) =>
+      plugin.activation?.onAgentHarnesses?.includes(runtime) &&
+      isManifestPluginAvailableForControlPlane({ snapshot, plugin, config: params.cfg }),
+  );
+  if (owner) {
+    if (!owner.activation?.agentHarnessesUseProviderId || provider === runtime) {
+      return runtime;
+    }
+    const { modelProvider } = buildAgentHarnessSupportContext({
+      provider,
+      requestedRuntime: runtime,
+      config: params.cfg,
+    });
+    return modelProvider?.runtimePolicy?.compatibleIds?.includes(runtime) ? runtime : undefined;
   }
   return isCliRuntimeAliasForProvider({ provider, runtime, cfg: params.cfg }) ? runtime : undefined;
 }
