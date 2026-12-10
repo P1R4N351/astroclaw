@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { setImmediate } from "node:timers/promises";
-import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/plugin-entry";
-import { runCommandWithTimeout } from "openclaw/plugin-sdk/process-runtime";
+import type { OpenClawPluginToolContext } from "astroclaw/plugin-sdk/plugin-entry";
+import { runCommandWithTimeout } from "astroclaw/plugin-sdk/process-runtime";
 import { assert, beforeEach, expect, it, vi } from "vitest";
 import { commandResult } from "../../test-support/command-result.test-support.js";
 import { createAutoReviewTool } from "./tool.js";
 
 // mock-isolation: Exercise tool admission without starting host child processes.
-vi.mock("openclaw/plugin-sdk/process-runtime", () => ({ runCommandWithTimeout: vi.fn() }));
+vi.mock("astroclaw/plugin-sdk/process-runtime", () => ({ runCommandWithTimeout: vi.fn() }));
 type CommandOptions = Exclude<Parameters<typeof runCommandWithTimeout>[1], number>;
 type Tool = NonNullable<ReturnType<typeof createAutoReviewTool>>;
 const command = vi.mocked(runCommandWithTimeout);
@@ -190,6 +190,8 @@ it.each([
   [{ passes: 2 }, { passes: 3 }, {}, substituted, 1],
   [{ admitted_model: undefined }, {}, {}, "update the Auto Review skill", 0],
   [{ model: "other" }, {}, { model: "preferred" }, substituted, 0],
+  [{ thinking: "--container=sandbox" }, {}, {}, substituted, 0],
+  [{ thinking: "--profile" }, {}, { thinking: "--profile" }, substituted, 0],
   [{}, {}, { passes: 0 }, invalidArguments, 0],
   [{}, {}, { timeoutSeconds: 0 }, invalidArguments, 0],
   [{}, {}, { openclawBin: "/untrusted" }, invalidArguments, 0],
@@ -258,7 +260,7 @@ it.each([
   const model = "fixture/new-default";
   Object.assign(request, {
     model,
-    thinking: "high",
+    thinking: "extra high",
     passes: 2,
     engine_timeout_seconds: seconds,
     timeout_owner: owner,
@@ -270,7 +272,7 @@ it.each([
   expect(helperArgv).toEqual(expect.arrayContaining(["--engine-timeout-seconds", "900"]));
   expect(command).toHaveBeenCalledTimes(2);
   for (const [argv, options] of command.mock.calls) {
-    expect(argv).toEqual(expect.arrayContaining(["--thinking", "high"]));
+    expect(argv).toContain("--thinking=extra high");
     const timeoutArgs = argv.filter((arg, i) => arg === "--timeout" || argv[i - 1] === "--timeout");
     expect(timeoutArgs).toEqual(
       seconds === null ? [] : ["--timeout", owner === "host" ? "0" : "901"],
@@ -278,6 +280,11 @@ it.each([
     expect(options).toMatchObject({ timeoutMs: seconds === null ? undefined : 900_250 });
   }
   expect(response).toMatchObject({ pass: 2, status: "done" });
+});
+it("binds an explicit reviewer model to its flag", async () => {
+  request.model = "fixture/explicit";
+  await execute({ ...params, model: "fixture/explicit" });
+  expect(command.mock.calls[0]![0]).toContain("--model=fixture/explicit");
 });
 it.each(["caller", "model authority"])("cancels after %s revocation", async (owner) => {
   const authority = new AbortController();
