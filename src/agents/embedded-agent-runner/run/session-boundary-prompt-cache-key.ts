@@ -1,25 +1,28 @@
-import { truncateCodePoints } from "@astroclaw/normalization-core/code-points";
-import { OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH } from "@openclaw/ai/providers";
+import { sha256HexPrefixCore } from "@astroclaw/normalization-core/node-crypto";
 
 export function resolveSessionBoundaryPromptCacheKey(params: {
   api: string;
-  boundaryCount: number;
+  agentId: string;
+  provider: string;
+  modelId: string;
+  baseUrl?: string;
+  authProfileId?: string;
   promptCacheKey?: string;
-  sessionId: string;
 }): string | undefined {
   const explicit = params.promptCacheKey?.trim();
   if (explicit) {
     return explicit;
   }
-  const usesOpenAIPromptCacheKey =
-    params.api === "openai-completions" ||
-    params.api === "openai-responses" ||
-    params.api.includes("openai");
-  if (!usesOpenAIPromptCacheKey) {
+  if (!params.api.includes("openai")) {
     return undefined;
   }
-  // Reserve the lifecycle suffix inside OpenAI's 64-code-point limit for proxy runtimes.
-  const suffix = `:${params.boundaryCount}`;
-  const maxSessionIdLength = OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH - suffix.length;
-  return `${truncateCodePoints(params.sessionId, maxSessionIdLength)}${suffix}`;
+  const scope = JSON.stringify([
+    params.agentId,
+    params.provider,
+    params.api,
+    params.baseUrl ?? null,
+    params.modelId,
+    params.authProfileId ?? null,
+  ]);
+  return `openclaw-${sha256HexPrefixCore(scope, 32)}`;
 }
