@@ -3,26 +3,26 @@
 // rest is tightened, and a separate reviewer must confirm that no rule was lost or weakened
 // before one versioned write publishes the result.
 import path from "node:path";
-import { isStringArray } from "openclaw/plugin-sdk/collection-input-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
+import { isStringArray } from "astroclaw/plugin-sdk/collection-input-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/error-runtime";
 import {
   listSkillFiles,
   readSkillFile,
   SKILL_FILE,
   SkillAuthoringError,
-} from "openclaw/plugin-sdk/skill-authoring-runtime";
+} from "astroclaw/plugin-sdk/skill-authoring-runtime";
 import {
   loadUtilityCompletion,
   type WorkshopChange,
-} from "openclaw/plugin-sdk/skill-workshop-host-runtime";
+} from "astroclaw/plugin-sdk/skill-workshop-host-runtime";
 import {
   asNonArrayRecord,
   asOptionalRecord,
   readNonBlankString,
   readStringValue,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
-import { safeParseJson } from "openclaw/plugin-sdk/text-utility-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
+import { safeParseJson } from "astroclaw/plugin-sdk/text-utility-runtime";
 import { resolveSkillWorkshopConfig } from "./config.js";
 import {
   listWorkshopSkills,
@@ -32,7 +32,7 @@ import {
   viewWorkshopSkill,
   WorkshopWriteError,
 } from "./library.js";
-import { readWorkshopRuntimeConfig, workshopLog } from "./runtime.js";
+import { getWorkshopRuntime, workshopLog } from "./runtime.js";
 import { MAX_BODY_BYTES } from "./skill-lint.js";
 import { resolveWorkshopSkillsDir } from "./skills-root.js";
 
@@ -592,9 +592,10 @@ export async function runWorkshopSkillDiet(params: {
   if (!name) {
     return undefined;
   }
-  // The pass was admitted under the turn's config; the operator may have left auto mode since.
+  // The completion harness rechecks auto mode in its own plugin scope.
+  const readCurrentConfig = getWorkshopRuntime().config.current;
   const assertLive = () => {
-    if (resolveSkillWorkshopConfig(readWorkshopRuntimeConfig()).autonomous.mode !== "auto") {
+    if (resolveSkillWorkshopConfig(readCurrentConfig()).autonomous.mode !== "auto") {
       throw new WorkshopWriteError("Learning is no longer in auto mode.");
     }
   };
