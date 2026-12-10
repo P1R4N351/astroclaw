@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import type { PluginDoctorStateMigration } from "openclaw/plugin-sdk/runtime-doctor-migrations";
+import type { PluginDoctorStateMigration } from "astroclaw/plugin-sdk/runtime-doctor-migrations";
 import { beforeEach, expect, it, vi } from "vitest";
 import { stateMigrations } from "../../doctor-contract-api.js";
 import { codexNativeSubagentHistoryConnectionFingerprint } from "../app-server/native-subagent-history-owner.js";
 import type { CodexNativeSubagentPendingAssignment } from "../app-server/native-subagent-pending-assignments.js";
 
 const getSessionEntryByIdAsync = vi.hoisted(() => vi.fn());
-vi.mock("openclaw/plugin-sdk/session-store-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/session-store-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/session-store-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/session-store-runtime")>()),
   getSessionEntryByIdAsync,
   resolveStorePath: () => "/synthetic/sessions.json",
 }));
@@ -148,7 +148,7 @@ it.each(["current", "stale session", "stale connection"])(
 it.each(["assignment", "session"])(
   "retires assignments whose %s lacks the lifecycle revision",
   async (side) => {
-    // #197515: a reset mints a revision for the kept session ID; native recovery
+    // A reset mints a revision for the kept session ID; native recovery
     // can never deliver the pre-reset assignment again.
     if (side === "session") {
       getSessionEntryByIdAsync.mockResolvedValue(sessionEntry());
@@ -257,16 +257,13 @@ it("removes absent requesters but preserves task imports", async () => {
 
 it("admits event-loop work between full detection pages", async () => {
   const state = fixture();
-  const rows = Array.from(
-    { length: 512 },
-    (_, index): Row => ({
-      key: `binding:${index}`,
-      value: {},
-      valueJson: "{}",
-      createdAt: 1,
-      expiresAt: null,
-    }),
-  );
+  const rows = Array.from({ length: 512 }, (_, index): Row => ({
+    key: `binding:${index}`,
+    value: {},
+    valueJson: "{}",
+    createdAt: 1,
+    expiresAt: null,
+  }));
   let advanced = false;
   let pageReads = 0;
   let progress: Promise<void> | undefined;
