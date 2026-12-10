@@ -1,106 +1,100 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { describe, expect, it } from "vitest";
-import { legacyConfigRules, normalizeCompatibilityConfig } from "./doctor-contract-api.js";
-import { inspectEmbeddingProviderSetup } from "./provider-policy-api.js";
-import { buildLlamaCppProviderConfig } from "./src/defaults.js";
+import path from "node:path";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { expect, it, vi } from "vitest";
+import { normalizeCompatibilityConfig } from "./doctor-contract-api.js";
+import { LLAMA_SERVER_RELEASE, selectLlamaServerAsset } from "./src/llama-server-assets.js";
 
-describe("llama.cpp doctor migration", () => {
-  it("moves the shipped local URL to an absolute managed service", () => {
-    const cfg: OpenClawConfig = {
-      models: {
-        providers: {
-          "llama-cpp": {
-            baseUrl: "local://llama-cpp",
-            api: "openai-completions",
-            models: [],
-          },
+// mock-isolation: Resource ownership comes from the host; no real state is inspected or written.
+vi.mock("astroclaw/plugin-sdk/state-paths", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/state-paths")>()),
+  resolveManagedResourceStateDir: () => path.resolve("/fixture/operator"),
+}));
+
+const root = path.resolve("/fixture/operator/tools/llama.cpp");
+const asset = selectLlamaServerAsset();
+const installation = `${process.platform}-${process.arch}`;
+const oldCommand = path.join(root, "b10809", installation, asset.executable);
+const currentCommand = path.join(root, LLAMA_SERVER_RELEASE, installation, asset.executable);
+const legacyModel =
+  "hf:ggml-org/embeddinggemma-300m-qat-q8_0-GGUF/embeddinggemma-300m-qat-Q8_0.gguf";
+const config = (command: string): OpenClawConfig => ({
+  memory: { search: { provider: "local", local: { modelPath: "/models/explicit.gguf" } } },
+  models: {
+    providers: {
+      "llama-cpp": {
+        baseUrl: "http://127.0.0.1:19432/v1",
+        models: [],
+        localService: {
+          command,
+          args: ["--models-preset", "/fixture/models.ini"],
+          env: { FLAG: "1" },
         },
       },
-    };
+    },
+  },
+});
 
+it("keeps the installed 300M runtime when the legacy model is explicitly selected", () => {
+  const cfg = config(oldCommand);
+  cfg.memory = { search: { provider: "local", local: { modelPath: legacyModel } } };
+  expect(normalizeCompatibilityConfig({ cfg })).toEqual({ config: cfg, changes: [] });
+});
+
+it.each([oldCommand, currentCommand, "/custom/llama-server"])(
+  "preserves implicit embedding spaces independently of runtime ownership: %s",
+  (command) => {
+    const cfg = config(command);
+    cfg.memory = { search: { provider: "local", query: { maxResults: 3 } } };
+    cfg.agents = {
+      entries: {
+        custom: { memory: { search: { local: { modelPath: "/custom.gguf" } } } },
+        blank: { memory: { search: { enabled: false, local: { modelPath: " " } } } },
+      },
+    };
     const result = normalizeCompatibilityConfig({ cfg });
-    const provider = result.config.models?.providers?.["llama-cpp"];
-    expect(provider).toMatchObject({
-      baseUrl: "http://127.0.0.1:19432/v1",
-      localService: {
-        command: expect.stringMatching(/llama-server(?:\.exe)?$/u),
-        args: expect.arrayContaining(["--models-preset", "--metrics"]),
-        healthUrl: "http://127.0.0.1:19432/health",
-      },
-    });
-    expect(
-      provider?.localService?.command.startsWith("/") ||
-        /^[A-Z]:\\/iu.test(provider?.localService?.command ?? ""),
-    ).toBe(true);
-    expect(result.changes).toHaveLength(1);
-    expect(normalizeCompatibilityConfig({ cfg: result.config }).changes).toEqual([]);
-  });
-
-  it("does not rewrite explicit HTTP llama.cpp servers", () => {
-    const cfg: OpenClawConfig = {
-      models: {
-        providers: {
-          "llama-cpp": {
-            baseUrl: "http://gpu-box.local:8080/v1",
-            api: "openai-completions",
-            models: [],
-          },
-        },
-      },
-    };
-    expect(normalizeCompatibilityConfig({ cfg })).toEqual({ config: cfg, changes: [] });
-    expect(legacyConfigRules[0]?.match?.("http://gpu-box.local:8080/v1")).toBe(false);
-  });
-
-  it("reports the direct-start managed setup blocker with the supported CLI remediation", async () => {
-    expect(
-      inspectEmbeddingProviderSetup({
-        config: {},
-        env: {},
-        agentId: "main",
-        provider: "local",
-      }),
-    ).toEqual({
+    expect(result.config.models).toEqual(cfg.models);
+    expect(result.config.memory?.search).toEqual({
       provider: "local",
-      reason: expect.stringContaining("Local embeddings need the managed llama.cpp server config"),
-      requirement: "managed-llama-cpp-setup",
-      fixHint:
-        "Run `openclaw models --agent main auth login --provider llama-cpp --method local` in an interactive terminal, then rerun this check.",
+      query: { maxResults: 3 },
+      local: { modelPath: legacyModel },
     });
-  });
-
-  it("accepts managed config produced by the models auth CLI without mutating it", async () => {
-    const provider = buildLlamaCppProviderConfig(undefined, {
-      command: "/managed/llama-server",
-      baseUrl: "http://127.0.0.1:19432/v1",
-      healthUrl: "http://127.0.0.1:19432/health",
-      args: ["--models-preset", "/managed/models.ini"],
+    expect(result.config.agents?.entries?.custom).toEqual(cfg.agents.entries?.custom);
+    expect(result.config.agents?.entries?.blank?.memory?.search).toEqual({
+      enabled: false,
+      local: { modelPath: legacyModel },
     });
-    const config: OpenClawConfig = {
-      models: { providers: { "llama-cpp": provider } },
-    };
-    const configBefore = JSON.stringify(config);
+    expect(cfg.memory.search?.local?.modelPath).toBeUndefined();
+    expect(normalizeCompatibilityConfig({ cfg: result.config })).toEqual({
+      config: result.config,
+      changes: [],
+    });
+  },
+);
 
-    expect(
-      inspectEmbeddingProviderSetup({
-        config,
-        env: {},
-        agentId: "main",
-        provider: "local",
-      }),
-    ).toBeNull();
+it("pins per-agent local fallback and blank overrides without replacing an explicit root", () => {
+  const cfg = config(currentCommand);
+  cfg.memory = { search: { provider: "openai", local: { modelPath: "/root.gguf" } } };
+  cfg.agents = {
+    entries: {
+      inherited: { memory: { search: { provider: "local" } } },
+      fallback: { memory: { search: { fallback: "local", local: { modelPath: "" } } } },
+    },
+  };
+  const result = normalizeCompatibilityConfig({ cfg }).config;
+  expect(result.memory).toEqual(cfg.memory);
+  expect(result.agents?.entries?.inherited).toEqual(cfg.agents.entries?.inherited);
+  expect(result.agents?.entries?.fallback?.memory?.search?.local?.modelPath).toBe(legacyModel);
+});
 
-    expect(JSON.stringify(config)).toBe(configBefore);
-  });
-
-  it("does not apply managed llama.cpp setup to a non-local memory provider", async () => {
-    expect(
-      inspectEmbeddingProviderSetup({
-        config: {},
-        env: {},
-        agentId: "main",
-        provider: "openai",
-      }),
-    ).toBeNull();
-  });
+it("does not infer a model for fresh, external or direct-model services", () => {
+  const cfg = config(currentCommand);
+  cfg.memory = { search: { provider: "local" } };
+  for (const localService of [
+    undefined,
+    { command: "/custom/server", args: ["--model", "/custom.gguf"] },
+  ]) {
+    cfg.models!.providers!["llama-cpp"]!.localService = localService;
+    expect(normalizeCompatibilityConfig({ cfg })).toEqual({ config: cfg, changes: [] });
+  }
+  expect(normalizeCompatibilityConfig({ cfg: { memory: cfg.memory } }).changes).toEqual([]);
 });
