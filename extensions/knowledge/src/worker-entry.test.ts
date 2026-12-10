@@ -4,11 +4,11 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build } from "esbuild";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it, vi } from "vitest";
 
 // mock-isolation: loading the real lifecycle module is the regression this boundary rejects.
-vi.mock("openclaw/plugin-sdk/database-engine-worker-runtime", () => {
+vi.mock("astroclaw/plugin-sdk/database-engine-worker-runtime", () => {
   throw new Error("Knowledge's SQLite worker must not load host database engine lifecycle");
 });
 
@@ -20,9 +20,13 @@ it("loads storage operations without host database engine lifecycle", async () =
   expect(operations.history).toBeTypeOf("function");
 });
 
-it.each(["registry", "storage"])(
-  "starts the %s worker with its host-selected SDK",
-  async (name) => {
+it.each([
+  ["registry", false],
+  ["storage", false],
+  ["storage", true],
+] as const)(
+  "starts the %s worker with its host-selected SDK (deferred store: %s)",
+  async (name, deferred) => {
     const root = tempDirs.make("knowledge-worker-entry-");
     const entry = path.join(root, `${name}-worker.mjs`);
     await build({
@@ -39,7 +43,7 @@ it.each(["registry", "storage"])(
     // The lazy host boundary consumes an alias absent from node_modules and an ordinary builtin.
     await writeFile(
       path.join(root, `${name}-host.js`),
-      `import { marker } from "openclaw/plugin-sdk/worker-fixture";
+      `import { marker } from "astroclaw/plugin-sdk/worker-fixture";
 import { basename } from "node:path";
 export function ${name === "registry" ? "serveRegistry" : "serve"}(port, data) {
   port.postMessage({ marker, basename: basename(${name === "registry" ? "data" : "data.config.root"}) });
@@ -54,14 +58,15 @@ export function ${name === "registry" ? "serveRegistry" : "serve"}(port, data) {
 import { Worker } from "node:worker_threads";
 const worker = new Worker(new URL(${JSON.stringify(pathToFileURL(entry).href)}), {
   workerData: {
-    sdk: { "openclaw/plugin-sdk/worker-fixture": ${JSON.stringify(pathToFileURL(sdk).href)} },
+    sdk: { "astroclaw/plugin-sdk/worker-fixture": ${JSON.stringify(pathToFileURL(sdk).href)} },
     files: { root: ${JSON.stringify(root)}, extension: ".js" },
     stateRoot: "/synthetic-state",
-    config: { root: "/synthetic-state" },
+    ...(${deferred} ? {} : { config: { root: "/synthetic-state" } }),
     signal: new SharedArrayBuffer(8),
   },
 });
 try {
+  if (${deferred}) worker.postMessage({ config: { root: "/synthetic-state" }, signal: new SharedArrayBuffer(8), watch: false });
   const [message] = await once(worker, "message");
   console.log(JSON.stringify(message));
 } finally {
