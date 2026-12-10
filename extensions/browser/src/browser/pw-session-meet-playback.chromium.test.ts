@@ -1,4 +1,4 @@
-import { createMeetingBrowserAudioCaptureSource } from "openclaw/plugin-sdk/meeting-page-script-runtime";
+import { createMeetingBrowserAudioCaptureSource } from "astroclaw/plugin-sdk/meeting-page-script-runtime";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { getPlaywrightCore } from "./playwright-core.runtime.js";
@@ -94,7 +94,7 @@ describe.runIf(process.env.OPENCLAW_BROWSER_SNAPSHOT_E2E === "1")(
       const session = await context.newCDPSession(page);
       const { targetInfo } = await session.send("Target.getTargetInfo");
       await session.detach();
-      await getPageForTargetId({ cdpUrl, targetId: targetInfo.targetId });
+      await getPageForTargetId({ cdpPolicy: {}, cdpUrl, targetId: targetInfo.targetId });
       await page.reload();
       await page.evaluate(`(${fixtureSource})()`);
       return page;
