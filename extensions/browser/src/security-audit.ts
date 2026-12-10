@@ -1,14 +1,11 @@
-/**
- * Browser plugin security audit checks for auth and remote CDP exposure.
- */
-import type { OpenClawPluginSecurityAuditContext } from "openclaw/plugin-sdk/plugin-entry";
-import { hasConfiguredSecretInput } from "openclaw/plugin-sdk/secret-input";
-import { formatCliCommand } from "openclaw/plugin-sdk/setup-tools";
-import { isPrivateNetworkOptInEnabled, isPrivateIpAddress } from "openclaw/plugin-sdk/ssrf-policy";
+import type { OpenClawPluginSecurityAuditContext } from "astroclaw/plugin-sdk/plugin-entry";
+import { hasConfiguredSecretInput } from "astroclaw/plugin-sdk/secret-input";
+import { formatCliCommand } from "astroclaw/plugin-sdk/setup-tools";
+import { isPrivateNetworkOptInEnabled, isPrivateIpAddress } from "astroclaw/plugin-sdk/ssrf-policy";
 import {
   hasNonEmptyString,
   normalizeLowercaseStringOrEmpty,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { redactCdpUrl, resolveBrowserConfig, resolveProfile } from "./browser/config.js";
 import { resolveBrowserControlAuth } from "./browser/control-auth.js";
 
@@ -23,7 +20,6 @@ function isTrustedPrivateHostname(hostname: string): boolean {
   return normalized.length > 0 && BLOCKED_HOSTNAMES.has(normalized);
 }
 
-/** Collects Browser plugin security audit findings for the current config/env. */
 export function collectBrowserSecurityAuditFindings(ctx: OpenClawPluginSecurityAuditContext) {
   const findings: Array<{
     checkId: string;
@@ -83,7 +79,7 @@ export function collectBrowserSecurityAuditFindings(ctx: OpenClawPluginSecurityA
           ctx.config.gateway?.auth?.password,
           ctx.config.secrets?.defaults,
         )));
-  if (!tokenConfigured && !passwordConfigured) {
+  if (explicitAuthMode !== "trusted-proxy" && !tokenConfigured && !passwordConfigured) {
     findings.push({
       checkId: "browser.control_no_auth",
       severity: "critical" as const,
@@ -101,10 +97,8 @@ export function collectBrowserSecurityAuditFindings(ctx: OpenClawPluginSecurityA
     if (!profile || profile.cdpIsLoopback) {
       continue;
     }
-    let url: URL;
-    try {
-      url = new URL(profile.cdpUrl);
-    } catch {
+    const url = URL.parse(profile.cdpUrl);
+    if (!url) {
       continue;
     }
     const redactedCdpUrl = redactCdpUrl(profile.cdpUrl) ?? profile.cdpUrl;
