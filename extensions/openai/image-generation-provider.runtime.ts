@@ -1,25 +1,28 @@
 import path from "node:path";
-import { bufferToBlobPart } from "openclaw/plugin-sdk/blob-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import { bufferToBlobPart } from "astroclaw/plugin-sdk/blob-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import type {
   ImageGenerationRequest,
   ImageGenerationProvider,
   ImageGenerationResult,
-} from "openclaw/plugin-sdk/image-generation";
-import { extensionForMime } from "openclaw/plugin-sdk/media-mime";
-import { resolveIntegerOption } from "openclaw/plugin-sdk/number-runtime";
-import type { AuthProfileStore } from "openclaw/plugin-sdk/provider-auth";
-import type { resolveApiKeyForProvider } from "openclaw/plugin-sdk/provider-auth-runtime";
+} from "astroclaw/plugin-sdk/image-generation";
+import { extensionForMime } from "astroclaw/plugin-sdk/media-mime";
+import { splitTrailingAuthProfile } from "astroclaw/plugin-sdk/model-ref-parse";
+import { resolveIntegerOption } from "astroclaw/plugin-sdk/number-runtime";
+import type { AuthProfileStore } from "astroclaw/plugin-sdk/provider-auth";
+import type { resolveApiKeyForProvider } from "astroclaw/plugin-sdk/provider-auth-runtime";
 import {
   resolveAgentModelFallbackValues,
   resolveAgentModelPrimaryValue,
-} from "openclaw/plugin-sdk/provider-onboard";
-import { isPrivateNetworkOptInEnabled } from "openclaw/plugin-sdk/ssrf-policy";
-import { filterStringRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/provider-onboard";
+import { isPrivateNetworkOptInEnabled } from "astroclaw/plugin-sdk/ssrf-policy";
+import { filterStringRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   canonicalizeCodexResponsesBaseUrl,
   isOpenAICodexBaseUrl,
   OPENAI_CODEX_RESPONSES_BASE_URL,
+  resolveConfiguredOpenAIImageBaseUrl,
+  resolveConfiguredOpenAIImageModel,
 } from "./base-url.js";
 import { OPENAI_CODEX_DEFAULT_MODEL } from "./default-models.js";
 import {
@@ -35,8 +38,8 @@ import {
   resolveOpenAIImageRequestSize,
   resolveOutputMime,
 } from "./image-generation-request-options.js";
+import { OPENAI_CHATGPT_MODERN_MODEL_IDS } from "./model-route-contract.js";
 import { resolveModelAuthPolicy } from "./provider-policy-api.js";
-import { resolveConfiguredOpenAIBaseUrl } from "./shared.js";
 
 const DEFAULT_OPENAI_IMAGE_BASE_URL = "https://api.openai.com/v1";
 const DEFAULT_OPENAI_CODEX_IMAGE_BASE_URL = OPENAI_CODEX_RESPONSES_BASE_URL;
@@ -107,14 +110,6 @@ function buildAzureImageUrl(
     .replace(/\/openai\/v1$/, "")
     .replace(/\/v1$/, "");
   return `${cleanBase}/openai/deployments/${model}/images/${action}?api-version=${resolveAzureApiVersion()}`;
-}
-
-function resolveConfiguredOpenAIImageBaseUrl(cfg: OpenClawConfig | undefined, model: string) {
-  const modelId = model.trim().replace(/^openai\//u, "");
-  const modelBaseUrl = cfg?.models?.providers?.openai?.models
-    ?.find((candidate) => candidate.id.trim().replace(/^openai\//u, "") === modelId)
-    ?.baseUrl?.trim();
-  return modelBaseUrl || resolveConfiguredOpenAIBaseUrl(cfg);
 }
 
 function shouldAllowPrivateImageEndpoint(req: ImageGenerationRequest) {
@@ -189,7 +184,7 @@ function hasExplicitOpenAIImageApiKeyConfig(cfg: OpenClawConfig | undefined): bo
 
 function hasDirectOpenAIImageRoute(cfg: OpenClawConfig | undefined): boolean {
   return (
-    isPublicOpenAIImageBaseUrl(resolveConfiguredOpenAIBaseUrl(cfg)) ||
+    isPublicOpenAIImageBaseUrl(resolveConfiguredOpenAIImageBaseUrl(cfg)) ||
     hasExplicitOpenAIImageApiKeyConfig(cfg) ||
     Boolean(process.env.OPENAI_API_KEY?.trim())
   );
@@ -224,7 +219,7 @@ function hasExplicitDirectOpenAIImageConfig(cfg: OpenClawConfig | undefined): bo
 function hasChatGPTImageRouteConfig(cfg: OpenClawConfig | undefined): boolean {
   const providerConfig = cfg?.models?.providers?.openai;
   return (
-    isOpenAICodexBaseUrl(resolveConfiguredOpenAIBaseUrl(cfg)) ||
+    isOpenAICodexBaseUrl(resolveConfiguredOpenAIImageBaseUrl(cfg)) ||
     providerConfig?.api === "openai-chatgpt-responses"
   );
 }
@@ -271,7 +266,7 @@ function inferImageUploadFileName(params: {
 }
 
 async function resolveOptionalImageAuth(req: ImageGenerationRequest, apiKeyOnly = false) {
-  const { resolveApiKeyForProvider } = await import("openclaw/plugin-sdk/provider-auth-runtime");
+  const { resolveApiKeyForProvider } = await import("astroclaw/plugin-sdk/provider-auth-runtime");
   try {
     return await resolveApiKeyForProvider({
       provider: "openai",
@@ -293,22 +288,38 @@ async function resolveOptionalImageAuth(req: ImageGenerationRequest, apiKeyOnly 
 // ChatGPT plans do not all offer the Codex default model. The default stays first so
 // working installs keep their route; configured OpenAI models are the recovery order
 // when the account rejects the model that hosts the image_generation tool.
-function resolveCodexImageResponsesModels(cfg: OpenClawConfig | undefined): [string, ...string[]] {
-  const agentModel = cfg?.agents?.defaults?.model;
+async function resolveCodexImageRetryModels({
+  cfg,
+  agent,
+}: ImageGenerationRequest): Promise<string[]> {
+  const { buildModelAliasIndex, resolveModelRefFromString } =
+    await import("astroclaw/plugin-sdk/agent-runtime");
+  const selection = { cfg, agentId: agent?.id, defaultProvider: "openai" };
+  const aliasIndex = buildModelAliasIndex(selection);
+  const agentModel = agent ?? cfg.agents?.defaults?.model;
   const retryModels = new Set<string>();
   for (const ref of [
     resolveAgentModelPrimaryValue(agentModel),
     ...resolveAgentModelFallbackValues(agentModel),
   ]) {
-    const modelRef = ref?.trim();
-    const modelId = modelRef?.startsWith(OPENAI_MODEL_REF_PREFIX)
-      ? modelRef.slice(OPENAI_MODEL_REF_PREFIX.length)
-      : undefined;
+    if (!ref) {
+      continue;
+    }
+    const { model: modelRef } = splitTrailingAuthProfile(ref);
+    const resolved = resolveModelRefFromString({ ...selection, aliasIndex, raw: ref });
+    const qualified =
+      resolved && (resolved.alias || OPENAI_CHATGPT_MODERN_MODEL_IDS.includes(modelRef))
+        ? `${resolved.ref.provider}/${resolved.ref.model}`
+        : modelRef;
+    if (!qualified.startsWith(OPENAI_MODEL_REF_PREFIX)) {
+      continue;
+    }
+    const modelId = qualified.slice(OPENAI_MODEL_REF_PREFIX.length);
     if (modelId && modelId !== DEFAULT_OPENAI_CODEX_IMAGE_RESPONSES_MODEL) {
       retryModels.add(modelId);
     }
   }
-  return [DEFAULT_OPENAI_CODEX_IMAGE_RESPONSES_MODEL, ...retryModels];
+  return [...retryModels];
 }
 
 function isCodexModelUnavailableBody(body: string | undefined, model: string): boolean {
@@ -336,11 +347,12 @@ async function generateOpenAICodexImage(params: {
 }): Promise<ImageGenerationResult> {
   const { req, apiKey } = params;
   const timeoutMs = resolveOpenAIImageTimeoutMs(req.timeoutMs);
-  const { createSubsystemLogger: createLogger } = await import("openclaw/plugin-sdk/logging-core");
+  const { createSubsystemLogger: createLogger } = await import("astroclaw/plugin-sdk/logging-core");
   const model = resolveOpenAIImageRequestModel(req, {
     allowTransparentDefaultReroute: true,
   });
-  createLogger("image-generation/openai").info(
+  const log = createLogger("image-generation/openai");
+  log.info(
     `image auth selected: provider=openai mode=${sanitizeLogValue(
       params.authMode,
     )} transport=codex-responses requestedModel=${sanitizeLogValue(
@@ -359,9 +371,9 @@ async function generateOpenAICodexImage(params: {
     { resolveClosestSize },
     { readCodexImageGenerationResponse },
   ] = await Promise.all([
-    import("openclaw/plugin-sdk/provider-http"),
-    import("openclaw/plugin-sdk/image-generation"),
-    import("openclaw/plugin-sdk/media-generation-runtime"),
+    import("astroclaw/plugin-sdk/provider-http"),
+    import("astroclaw/plugin-sdk/image-generation"),
+    import("astroclaw/plugin-sdk/media-generation-runtime"),
     import("./image-generation-codex-response.js"),
   ]);
   const inputImages = req.inputImages ?? [];
@@ -428,6 +440,7 @@ async function generateOpenAICodexImage(params: {
         store: false,
       },
       timeoutMs,
+      signal: req.signal,
       fetchFn: fetch,
       allowPrivateNetwork,
       ssrfPolicy: req.ssrfPolicy,
@@ -444,10 +457,8 @@ async function generateOpenAICodexImage(params: {
       await release();
     }
   };
-  const [defaultResponsesModel, ...retryResponsesModels] = resolveCodexImageResponsesModels(
-    req.cfg,
-  );
-  let responsesModel = defaultResponsesModel;
+  let retryResponsesModels: string[] | undefined;
+  let responsesModel = DEFAULT_OPENAI_CODEX_IMAGE_RESPONSES_MODEL;
   const results: ImageGenerationResult[] = [];
   for (let index = 0; index < count; index += 1) {
     for (;;) {
@@ -455,17 +466,19 @@ async function generateOpenAICodexImage(params: {
         results.push(await requestImage(responsesModel));
         break;
       } catch (error) {
-        const nextResponsesModel = retryResponsesModels.shift();
         if (
-          !nextResponsesModel ||
           !(error instanceof ProviderHttpError) ||
           error.status !== 400 ||
           !isCodexModelUnavailableBody(error.errorBody, responsesModel)
         ) {
           throw error;
         }
-        const { createSubsystemLogger } = await import("openclaw/plugin-sdk/logging-core");
-        createSubsystemLogger("image-generation/openai").info(
+        retryResponsesModels ??= await resolveCodexImageRetryModels(req);
+        const nextResponsesModel = retryResponsesModels.shift();
+        if (!nextResponsesModel) {
+          throw error;
+        }
+        log.info(
           `codex image responses model unavailable: responsesModel=${sanitizeLogValue(
             responsesModel,
           )} retryResponsesModel=${sanitizeLogValue(nextResponsesModel)}`,
@@ -586,19 +599,28 @@ export function buildOpenAIImageGenerationRuntime(
         { readOpenAIImageGenerationResponse },
         { resolveClosestSize, resolveGeneratedImageDownloadMaxBytes },
       ] = await Promise.all([
-        import("openclaw/plugin-sdk/provider-http"),
+        import("astroclaw/plugin-sdk/provider-http"),
         import("./image-generation-response.js"),
-        import("openclaw/plugin-sdk/media-generation-runtime"),
+        import("astroclaw/plugin-sdk/media-generation-runtime"),
       ]);
       const isAzure = isAzureOpenAIBaseUrl(rawBaseUrl);
       const openAIProviderConfig = req.cfg?.models?.providers?.openai;
+      const configuredHeaders = new Headers();
+      for (const source of [
+        filterStringRecord(openAIProviderConfig?.headers),
+        resolveConfiguredOpenAIImageModel(req.cfg, req.model)?.headers,
+      ]) {
+        for (const [name, value] of Object.entries(source ?? {})) {
+          configuredHeaders.set(name, value);
+        }
+      }
 
       const { baseUrl, allowPrivateNetwork, headers, dispatcherPolicy } =
         resolveProviderHttpRequestConfig({
           baseUrl: rawBaseUrl,
           defaultBaseUrl: DEFAULT_OPENAI_IMAGE_BASE_URL,
           allowPrivateNetwork: shouldAllowPrivateImageEndpoint(req),
-          headers: filterStringRecord(openAIProviderConfig?.headers),
+          headers: configuredHeaders,
           request: sanitizeConfiguredModelProviderRequest(openAIProviderConfig?.request),
           api: openAIProviderConfig?.api,
           defaultHeaders: isAzure
@@ -643,6 +665,7 @@ export function buildOpenAIImageGenerationRuntime(
         url,
         headers: new Headers(headers),
         timeoutMs,
+        signal: req.signal,
         fetchFn: fetch,
         allowPrivateNetwork,
         ssrfPolicy: req.ssrfPolicy,
@@ -675,6 +698,7 @@ export function buildOpenAIImageGenerationRuntime(
           providerUrl: url,
           deadline,
           timeoutMs,
+          signal: req.signal,
           maxImages: count,
           maxDownloads: OPENAI_MAX_IMAGE_RESULTS,
           maxBytes: resolveGeneratedImageDownloadMaxBytes(req.cfg),
