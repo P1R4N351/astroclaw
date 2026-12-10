@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process";
 import { lstatSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { readRegularFile, readRegularFileSync, sameFileIdentity } from "@openclaw/fs-safe/advanced";
 import { replaceFileAtomic } from "@openclaw/fs-safe/atomic";
+import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { isStandaloneRuntimeExecutable } from "../../cli-invocation.mjs";
 import { normalizeProfileName, resolveProfileStateDir } from "../cli/profile-utils.js";
 import { quoteCliArg, quotePowerShellArg } from "../cli/quote-cli-arg.js";
@@ -19,6 +19,7 @@ import { resolveEnvironmentValue } from "../infra/process-env.js";
 import { appendShellProfilePath, resolveShellConfigRoot } from "../infra/shell-profile.js";
 import { decodeUtf8Input } from "../infra/utf8-input.js";
 import { getWindowsPowerShellExePath } from "../infra/windows-install-roots.js";
+import { isDisposableInstallPath } from "./durable-service-entrypoint.js";
 import { isBunRuntime, isNodeRuntime } from "./runtime-binary.js";
 import { resolveServiceEntrypointIndex, summarizeGatewayServiceLayout } from "./service-layout.js";
 import type { GatewayServiceInstallArgs } from "./service-types.js";
@@ -50,9 +51,9 @@ async function publish(
   if (!isPathInside(physicalRoot, physical)) {
     throw new Error("terminal integration path is linked outside its configured directory");
   }
-  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.mkdir(path.dirname(physical), { recursive: true });
   await replaceFileAtomic({
-    filePath: file,
+    filePath: physical,
     content,
     mode,
     dirMode: "preserve",
@@ -147,8 +148,16 @@ export async function installGatewayTerminalCli(params: {
       warn("Keeping existing terminal CLI at " + launcher + "; this Gateway: " + contextual);
       return;
     }
+    // One-off runners put their evictable copy on PATH only while they run.
+    const searchPath: string[] = [];
+    for (const dir of (env.PATH ?? "").split(path.delimiter)) {
+      if (dir && isDisposableInstallPath(await fs.realpath(dir).catch(() => path.resolve(dir)))) {
+        continue;
+      }
+      searchPath.push(dir);
+    }
     const selected = await resolveExecutablePathAsync("openclaw", {
-      env: { ...env, PATH: env.PATH ?? "" },
+      env: { ...env, PATH: searchPath.join(path.delimiter) },
       useCache: false,
     });
     const selectedOther =
