@@ -2,8 +2,8 @@
 import "./missing-configured-plugin-install.suite.test-support.js";
 import fs from "node:fs";
 import path from "node:path";
-import { expectDefined } from "@astroclaw/normalization-core";
 import { root as fsSafeRoot, type Root } from "@openclaw/fs-safe/root";
+import { expectDefined } from "@astroclaw/normalization-core";
 import { describe, expect, it, vi } from "vitest";
 import { PLUGIN_CAPABILITY_CONSENT_REQUIRED } from "../../../../packages/gateway-protocol/src/capability-consent-error-details.js";
 import type { OpenClawConfigWithLegacyRoster } from "../../../config/legacy.roster.js";
@@ -16,7 +16,7 @@ import {
 import { normalizeComparablePath } from "../../../infra/install-package-dir.test-support.js";
 import { resolvePluginArtifactDeclaredSurface } from "../../../plugins/capability-artifact.js";
 import type { PluginCapabilityConsentHandler } from "../../../plugins/capability-consent.js";
-import { computeDeclaredSurfaceHash } from "../../../plugins/capability-summary.js";
+import { computeDeclaredSurfaceHash } from "../../../plugins/declared-surface-hash.js";
 import {
   attachPluginInstallTransaction,
   requestDeferredPluginInstall,
@@ -801,7 +801,7 @@ describe("repairMissingConfiguredPluginInstalls", () => {
     });
 
     const clawHubCall = expectRecordFields(mockCallArg(installClawHub), {
-      spec: expectedClawHubInstallSpec("clawhub:@openclaw/plugin-matrix@stable"),
+      spec: await expectedClawHubInstallSpec("clawhub:@openclaw/plugin-matrix@stable"),
       expectedPluginId: "matrix",
       config: cfg,
     });
@@ -2106,20 +2106,22 @@ describe("repairMissingConfiguredPluginInstalls", () => {
       const prototype = Object.getPrototypeOf(await fsSafeRoot(extensionsDir)) as Root;
       // oxlint-disable-next-line typescript/unbound-method -- Retain the intercepted Root receiver below.
       const remove = prototype.remove;
-      const removeSpy = vi
-        .spyOn(prototype, "remove")
-        .mockImplementation(async function (this: Root, target, options) {
-          if (
-            normalizeComparablePath(path.join(this.rootReal, target)) ===
-            normalizeComparablePath(linked ? installDir : oldPayload)
-          ) {
-            effects.push("retire");
-            if (phase === "cleanup-failure") {
-              throw failure;
-            }
+      const removeSpy = vi.spyOn(prototype, "remove").mockImplementation(async function (
+        this: Root,
+        target,
+        options,
+      ) {
+        if (
+          normalizeComparablePath(path.join(this.rootReal, target)) ===
+          normalizeComparablePath(linked ? installDir : oldPayload)
+        ) {
+          effects.push("retire");
+          if (phase === "cleanup-failure") {
+            throw failure;
           }
-          await remove.call(this, target, options);
-        });
+        }
+        await remove.call(this, target, options);
+      });
       const onWarning = vi.fn();
       try {
         const operation = repairMissingConfiguredPluginInstalls({
@@ -2380,4 +2382,3 @@ describe("repairMissingConfiguredPluginInstalls", () => {
     ]);
   });
 });
-/* oxlint-disable max-lines -- TODO: split this grandfathered oversized file. */
