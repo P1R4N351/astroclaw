@@ -11,22 +11,39 @@ import {
   resolveBedrockEmbeddingSpec,
   resolveGeminiOutputDimensionality,
   sanitizeGeminiEmbedding,
-} from "openclaw/plugin-sdk/embedding-native-runtime";
+} from "astroclaw/plugin-sdk/embedding-native-runtime";
 import type {
   EmbeddingInput,
   EmbeddingProviderCallOptions,
   EmbeddingProviderCreateOptions,
   EmbeddingUsage,
-} from "openclaw/plugin-sdk/embedding-providers";
+} from "astroclaw/plugin-sdk/embedding-providers";
 import {
   estimateUtf8Bytes,
   sanitizeAndNormalizeEmbedding,
-} from "openclaw/plugin-sdk/memory-core-host-engine-embeddings";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-embeddings";
 import {
   asOptionalRecord,
   normalizeOptionalString,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { ClawRouterCapabilityOffer } from "./capability-offers.js";
+
+// Exact text identities in the qualified embed_text declaration. Recognition is not a grant.
+const BEDROCK_TEXT_UPSTREAMS = new Set([
+  "amazon.titan-embed-text-v2:0",
+  "amazon.titan-embed-text-v1",
+  "amazon.titan-embed-g1-text-02",
+  "cohere.embed-english-v3",
+  "cohere.embed-multilingual-v3",
+  "cohere.embed-v4:0",
+  "amazon.nova-2-multimodal-embeddings-v1:0",
+  "us.twelvelabs.marengo-embed-2-7-v1:0",
+  "twelvelabs.marengo-embed-3-0-v1:0",
+]);
+
+export function isQualifiedClawRouterBedrockEmbeddingModel(model: string): boolean {
+  return model.startsWith("bedrock/") && BEDROCK_TEXT_UPSTREAMS.has(model.slice("bedrock/".length));
+}
 
 export type NativeEmbeddingRequest = {
   offer: ClawRouterCapabilityOffer;
@@ -124,8 +141,18 @@ export function planClawRouterEmbeddingCall(
         offer.model?.id === model &&
         offer.methods.includes("POST") &&
         offer.requestFormat === offer.responseFormat &&
+        (!model.startsWith("bedrock/") || offer.requestFormat === "aws_bedrock.invoke") &&
         Array.isArray(offer.model.capabilities) &&
-        offer.model.capabilities.includes("llm.embeddings"),
+        offer.model.capabilities.includes("llm.embeddings") &&
+        (offer.requestFormat !== "aws_bedrock.invoke" ||
+          (offer.providerId === "aws-bedrock" &&
+            offer.endpoint === "embed_text" &&
+            offer.path === "/model/${model}/invoke" &&
+            offer.methods.length === 1 &&
+            offer.methods[0] === "POST" &&
+            offer.model.capabilities.length === 1 &&
+            isQualifiedClawRouterBedrockEmbeddingModel(model) &&
+            model === `bedrock/${String(offer.model.upstream)}`)),
     )
     .toSorted((a, b) => offerPriority(a) - offerPriority(b));
   let rejected: unknown;
