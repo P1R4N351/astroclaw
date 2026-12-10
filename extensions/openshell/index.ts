@@ -1,6 +1,6 @@
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { registerSandboxBackend } from "openclaw/plugin-sdk/sandbox";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { registerSandboxBackend } from "astroclaw/plugin-sdk/sandbox";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   createOpenShellSandboxBackendFactory,
   createOpenShellSandboxBackendManager,
@@ -59,6 +59,7 @@ export default definePluginEntry({
     }
     const unregister = registerSandboxBackend("openshell", {
       factory: createOpenShellSandboxBackendFactory({
+        config: api.config,
         pluginConfig,
       }),
       manager: createOpenShellSandboxBackendManager({
