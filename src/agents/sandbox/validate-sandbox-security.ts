@@ -17,7 +17,7 @@ import {
   normalizeSandboxHostPath,
   resolveSandboxHostPathViaExistingAncestor,
 } from "./host-paths.js";
-import { getBlockedNetworkModeReason } from "./network-mode.js";
+import { formatPodmanNetworkBlockedMessage, getBlockedNetworkModeReason } from "./network-mode.js";
 
 // Targeted denylist: host paths that should never be exposed inside sandbox containers.
 const BLOCKED_HOST_PATHS = [
@@ -65,7 +65,9 @@ type ValidateBindMountsOptions = {
 };
 
 type ValidateNetworkModeOptions = {
+  backend?: string;
   allowContainerNamespaceJoin?: boolean;
+  allowDangerousNetworkMode?: boolean;
 };
 
 type BlockedBindReason =
@@ -75,41 +77,16 @@ type BlockedBindReason =
   | { kind: "outside_allowed_roots"; sourcePath: string; allowedRoots: string[] }
   | { kind: "reserved_target"; targetPath: string; reservedPath: string };
 
-type ParsedBindSpec = {
-  source: string;
-  target: string;
-};
-
-function parseBindSpec(bind: string): ParsedBindSpec {
-  const parsed = splitSandboxBindSpec(bind);
-  if (!parsed) {
-    return { source: bind, target: "" };
-  }
-  return { source: parsed.host, target: parsed.container };
-}
-
 /**
  * Parse the host/source path from a Docker bind mount string.
  * Format: `source:target[:mode]`
  */
 function parseBindSourcePath(bind: string): string {
-  return parseBindSpec(bind).source;
-}
-
-function parseBindTargetPath(bind: string): string {
-  return parseBindSpec(bind).target;
+  return splitSandboxBindSpec(bind)?.host ?? bind;
 }
 
 /**
- * Normalize a POSIX path: resolve `.`, `..`, collapse `//`, strip trailing `/`.
- * If it starts with the drive letter, convert it to the upper case.
- */
-function normalizeHostPath(raw: string): string {
-  return normalizeSandboxHostPath(raw);
-}
-
-/**
- * String-only blocked-path check (no filesystem I/O).
+ * Check lexical and canonical sources against blocked paths.
  * Blocks:
  * - binds that target blocked paths (equal or under)
  * - binds that cover the system root (mounting "/" is never safe)
@@ -120,7 +97,7 @@ export function getBlockedBindReason(bind: string): BlockedBindReason | null {
   if (!isSandboxHostPathAbsolute(sourceRaw)) {
     return { kind: "non_absolute", sourcePath: sourceRaw };
   }
-  const normalized = normalizeHostPath(sourceRaw);
+  const normalized = normalizeSandboxHostPath(sourceRaw);
   const blockedHostPaths = getBlockedHostPaths();
   const directReason = getBlockedReasonForSourcePath(normalized, blockedHostPaths);
   if (directReason) {
@@ -166,10 +143,10 @@ function getBlockedHostPaths(): string[] {
   if (blockedHostPathsCache?.key === cacheKey) {
     return blockedHostPathsCache.paths;
   }
-  const blocked = new Set(BLOCKED_HOST_PATHS.map(normalizeHostPath));
+  const blocked = new Set(BLOCKED_HOST_PATHS.map(normalizeSandboxHostPath));
   for (const home of getBlockedHomeRoots()) {
     for (const suffix of BLOCKED_HOME_SUBPATHS) {
-      blocked.add(normalizeHostPath(path.posix.join(home, suffix)));
+      blocked.add(normalizeSandboxHostPath(path.posix.join(home, suffix)));
     }
   }
   blockedHostPathsCache = { key: cacheKey, paths: [...blocked] };
@@ -188,7 +165,7 @@ function getBlockedHomeRoots(): string[] {
     if (!candidate) {
       continue;
     }
-    const normalized = normalizeHostPath(candidate);
+    const normalized = normalizeSandboxHostPath(candidate);
     if (normalized !== "/") {
       roots.add(normalized);
     }
@@ -204,7 +181,7 @@ function normalizeAllowedRoots(roots: string[] | undefined): string[] {
   if (!roots?.length) {
     return [];
   }
-  const normalized = roots.filter(isSandboxHostPathAbsolute).map(normalizeHostPath);
+  const normalized = roots.filter(isSandboxHostPathAbsolute).map(normalizeSandboxHostPath);
   const expanded = new Set<string>();
   for (const root of normalized) {
     expanded.add(root);
@@ -246,11 +223,11 @@ function getOutsideAllowedRootsReason(
 }
 
 function getReservedTargetReason(bind: string): BlockedBindReason | null {
-  const targetRaw = parseBindTargetPath(bind);
+  const targetRaw = splitSandboxBindSpec(bind)?.container;
   if (!targetRaw || !targetRaw.startsWith("/")) {
     return null;
   }
-  const target = normalizeHostPath(targetRaw);
+  const target = normalizeSandboxHostPath(targetRaw);
   for (const reserved of RESERVED_CONTAINER_TARGET_PATHS) {
     if (isPathInsidePolicyPath(reserved, target)) {
       return {
@@ -261,26 +238,6 @@ function getReservedTargetReason(bind: string): BlockedBindReason | null {
     }
   }
   return null;
-}
-
-function enforceSourcePathPolicy(params: {
-  bind: string;
-  sourcePath: string;
-  allowedRoots: string[];
-  blockedHostPaths: string[];
-  allowSourcesOutsideAllowedRoots: boolean;
-}): void {
-  const blockedReason = getBlockedReasonForSourcePath(params.sourcePath, params.blockedHostPaths);
-  if (blockedReason) {
-    throw formatBindBlockedError({ bind: params.bind, reason: blockedReason });
-  }
-  if (params.allowSourcesOutsideAllowedRoots) {
-    return;
-  }
-  const allowedReason = getOutsideAllowedRootsReason(params.sourcePath, params.allowedRoots);
-  if (allowedReason) {
-    throw formatBindBlockedError({ bind: params.bind, reason: allowedReason });
-  }
 }
 
 function formatBindBlockedError(params: { bind: string; reason: BlockedBindReason }): Error {
@@ -325,14 +282,12 @@ function validateBindMounts(
   }
 
   const allowedRoots = normalizeAllowedRoots(options?.allowedSourceRoots);
-  const blockedHostPaths = getBlockedHostPaths();
-
   for (const bind of binds) {
     if (!bind.trim()) {
       continue;
     }
 
-    // Fast string-only check (covers .., //, ancestor/descendant logic).
+    // Checks both lexical and canonical sources against blocked paths.
     const blocked = getBlockedBindReason(bind);
     if (blocked) {
       throw formatBindBlockedError({ bind, reason: blocked });
@@ -345,25 +300,15 @@ function validateBindMounts(
       }
     }
 
-    const sourceRaw = parseBindSourcePath(bind);
-    const sourceNormalized = normalizeHostPath(sourceRaw);
-    enforceSourcePathPolicy({
-      bind,
-      sourcePath: sourceNormalized,
-      allowedRoots,
-      blockedHostPaths,
-      allowSourcesOutsideAllowedRoots: options?.allowSourcesOutsideAllowedRoots === true,
-    });
-
-    // Symlink escape hardening: resolve through existing ancestors and re-check.
-    const sourceCanonical = resolveSandboxHostPathViaExistingAncestor(sourceNormalized);
-    enforceSourcePathPolicy({
-      bind,
-      sourcePath: sourceCanonical,
-      allowedRoots,
-      blockedHostPaths,
-      allowSourcesOutsideAllowedRoots: options?.allowSourcesOutsideAllowedRoots === true,
-    });
+    if (options?.allowSourcesOutsideAllowedRoots !== true) {
+      const source = normalizeSandboxHostPath(parseBindSourcePath(bind));
+      for (const sourcePath of [source, resolveSandboxHostPathViaExistingAncestor(source)]) {
+        const reason = getOutsideAllowedRootsReason(sourcePath, allowedRoots);
+        if (reason) {
+          throw formatBindBlockedError({ bind, reason });
+        }
+      }
+    }
   }
 }
 
@@ -373,7 +318,9 @@ export function validateNetworkMode(
 ): void {
   const blockedReason = getBlockedNetworkModeReason({
     network,
+    backend: options?.backend,
     allowContainerNamespaceJoin: options?.allowContainerNamespaceJoin,
+    allowDangerousNetworkMode: options?.allowDangerousNetworkMode,
   });
   if (blockedReason === "host") {
     throw new Error(
@@ -381,6 +328,10 @@ export function validateNetworkMode(
         'Network "host" mode bypasses container network isolation. ' +
         'Use "bridge" or "none" instead.',
     );
+  }
+
+  if (blockedReason === "podman_host_loopback") {
+    throw new Error(formatPodmanNetworkBlockedMessage(network));
   }
 
   if (blockedReason === "container_namespace_join") {
@@ -416,14 +367,18 @@ export function validateSandboxSecurity(
   cfg: {
     binds?: string[];
     network?: string;
+    backend?: string;
     seccompProfile?: string;
     apparmorProfile?: string;
     dangerouslyAllowContainerNamespaceJoin?: boolean;
+    dangerous_network_mode?: boolean;
   } & ValidateBindMountsOptions,
 ): void {
   validateBindMounts(cfg.binds, cfg);
   validateNetworkMode(cfg.network, {
+    backend: cfg.backend,
     allowContainerNamespaceJoin: cfg.dangerouslyAllowContainerNamespaceJoin === true,
+    allowDangerousNetworkMode: cfg.dangerous_network_mode === true,
   });
   validateSeccompProfile(cfg.seccompProfile);
   validateApparmorProfile(cfg.apparmorProfile);
