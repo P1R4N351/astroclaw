@@ -8,10 +8,9 @@ import {
   untrusted,
 } from "./service.test-helpers.js";
 
-vi.mock("astroclaw/plugin-sdk/plugin-runtime", () => ({
-  getPluginRuntimeGatewayRequestScope: () => ({
-    client: { connect: { scopes: ["operator.read"] } },
-  }),
+// mock-isolation: isolate request authority when scraping event loop metrics.
+vi.mock("astroclaw/plugin-sdk/gateway-request-authority", () => ({
+  getGatewayRequestAuthorityV1: () => ({ scopes: ["operator.read"] }),
 }));
 
 const memoryDefaults = {
