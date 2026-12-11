@@ -1,7 +1,7 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { getFileExtension } from "openclaw/plugin-sdk/media-mime";
-import { createChannelPreflightAudio } from "openclaw/plugin-sdk/media-understanding-runtime";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { getFileExtension } from "astroclaw/plugin-sdk/media-mime";
+import { createChannelPreflightAudio } from "astroclaw/plugin-sdk/media-understanding-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 type DiscordAudioAttachment = {
   content_type?: string;
@@ -28,10 +28,16 @@ function inferAudioAttachmentMime(attachment: DiscordAudioAttachment): string | 
   if (contentType?.startsWith("audio/")) {
     return contentType;
   }
-  if (
-    typeof attachment.duration_secs === "number" ||
-    typeof normalizeOptionalString(attachment.waveform) === "string"
-  ) {
+  // A waveform is the definitive native Discord voice-note marker and wins even
+  // against a conflicting MIME. Discord now sends duration_secs on ordinary
+  // video/image attachments, so a bare duration only implies audio when the
+  // declared type is not a definitive visual one.
+  if (typeof normalizeOptionalString(attachment.waveform) === "string") {
+    return "audio/ogg";
+  }
+  const definitiveVisual =
+    contentType?.startsWith("video/") === true || contentType?.startsWith("image/") === true;
+  if (!definitiveVisual && typeof attachment.duration_secs === "number") {
     return "audio/ogg";
   }
   const ext = getFileExtension(attachment.filename ?? attachment.url);
@@ -47,44 +53,34 @@ const discordPreflightAudio = createChannelPreflightAudio({
   deferTranscriptEcho: false,
 });
 
-function collectAudioAttachments(
-  attachments: DiscordAudioAttachment[] | undefined,
-): DiscordAudioAttachment[] {
-  if (!Array.isArray(attachments)) {
-    return [];
-  }
-  return attachments.filter(discordPreflightAudio.isAudio);
-}
-
 export async function resolveDiscordPreflightAudioMentionContext(params: {
   message: {
     attachments?: DiscordAudioAttachment[];
     content?: string;
   };
-  isDirectMessage: boolean;
+  chatType: "direct" | "group" | "channel";
+  sessionKey: string;
   shouldRequireMention: boolean;
   mentionRegexes: RegExp[];
   cfg: OpenClawConfig;
   abortSignal?: AbortSignal;
-}): Promise<{
-  hasAudioAttachment: boolean;
-  hasTypedText: boolean;
-  transcript?: string;
-}> {
-  const audioAttachments = collectAudioAttachments(params.message.attachments);
+}) {
+  const audioAttachments = Array.isArray(params.message.attachments)
+    ? params.message.attachments.filter(discordPreflightAudio.isAudio)
+    : [];
   const hasAudioAttachment = audioAttachments.length > 0;
   const hasTypedText = Boolean(params.message.content?.trim());
   const needsPreflightTranscription =
     hasAudioAttachment &&
     // Caption text suppresses preflight; media-only messages remain eligible.
     !hasTypedText &&
-    (params.isDirectMessage || (params.shouldRequireMention && params.mentionRegexes.length > 0));
+    (params.chatType === "direct" ||
+      (params.shouldRequireMention && params.mentionRegexes.length > 0));
 
   let transcript: string | undefined;
   if (needsPreflightTranscription) {
     if (params.abortSignal?.aborted) {
       return {
-        hasAudioAttachment,
         hasTypedText,
       };
     }
@@ -95,7 +91,13 @@ export async function resolveDiscordPreflightAudioMentionContext(params: {
     if (media.length > 0) {
       transcript = await discordPreflightAudio.resolve({
         request: {
-          ctx: { media },
+          ctx: {
+            media,
+            Provider: "discord",
+            Surface: "discord",
+            ChatType: params.chatType,
+            SessionKey: params.sessionKey,
+          },
           cfg: params.cfg,
           agentDir: undefined,
         },
@@ -105,7 +107,6 @@ export async function resolveDiscordPreflightAudioMentionContext(params: {
   }
 
   return {
-    hasAudioAttachment,
     hasTypedText,
     transcript,
   };
