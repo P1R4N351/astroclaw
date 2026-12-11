@@ -1,3 +1,4 @@
+import "../src/test-utils/prepare-compiled-subprocesses.js";
 import assert from "node:assert/strict";
 import type { DecisionBatch, DecisionProviderV1 } from "astroclaw/plugin-sdk/decisions";
 import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
