@@ -31,6 +31,7 @@ type Call = {
 // SDK modules reachable from storage and registry code in the workers.
 const SDK_MODULES = [
   "astroclaw/plugin-sdk/feature-contract",
+  "astroclaw/plugin-sdk/file-access-runtime",
   "astroclaw/plugin-sdk/routing",
   "astroclaw/plugin-sdk/sqlite-worker-runtime",
   "astroclaw/plugin-sdk/text-utility-runtime",
