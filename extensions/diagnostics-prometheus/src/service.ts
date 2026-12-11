@@ -4,8 +4,8 @@ import {
   normalizeDiagnosticValue,
   normalizeDiagnosticLane,
 } from "astroclaw/plugin-sdk/diagnostic-runtime";
+import { getGatewayRequestAuthorityV1 } from "astroclaw/plugin-sdk/gateway-request-authority";
 import { asNonNegativeFiniteNumber as numericValue } from "astroclaw/plugin-sdk/number-runtime";
-import { getPluginRuntimeGatewayRequestScope } from "astroclaw/plugin-sdk/plugin-runtime";
 import { truncateUtf16Safe } from "astroclaw/plugin-sdk/text-utility-runtime";
 import type {
   DiagnosticEventMetadata,
@@ -532,7 +532,7 @@ const METRICS_READ_IMPLYING_SCOPES = [
 ] as const;
 
 function hasMetricsReadScope(): boolean {
-  const runtimeScopes = getPluginRuntimeGatewayRequestScope()?.client?.connect?.scopes;
+  const runtimeScopes = getGatewayRequestAuthorityV1()?.scopes;
   const scopes = Array.isArray(runtimeScopes) ? runtimeScopes : [];
   return METRICS_READ_IMPLYING_SCOPES.some((scope) => scopes.includes(scope));
 }
