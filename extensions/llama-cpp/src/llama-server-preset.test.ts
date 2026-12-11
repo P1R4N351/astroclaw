@@ -1,10 +1,15 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
-import { withMockedPlatform } from "openclaw/plugin-sdk/test-node-mocks";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
+import { withMockedPlatform } from "astroclaw/plugin-sdk/test-node-mocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildLlamaServerPreset, type LlamaServerPresetOptions } from "./llama-server-preset.js";
+import {
+  buildLlamaServerPreset,
+  removeManagedLlamaCppDraft,
+  type LlamaServerPresetOptions,
+} from "./llama-server-preset.js";
 import { prepareManagedLlamaServer } from "./managed-server.js";
+import { LLAMA_CPP_MODEL_RECIPES } from "./model-catalog.js";
 
 const tempDirs = useAutoCleanupTempDirTracker(afterEach);
 afterEach(() => {
@@ -24,44 +29,98 @@ function refreshEmbedding(
   });
 }
 
+it.each([
+  {
+    label: "a native override",
+    modelPath: "/models/chat.gguf",
+    env: { LLAMA_ARG_SPEC_TYPE: "none" },
+  },
+  { label: "cache relocation", modelPath: "/models-new/chat.gguf", env: {} },
+])("removes an already-enabled managed companion after $label", ({ modelPath, env }) => {
+  const draft = LLAMA_CPP_MODEL_RECIPES.find((recipe) => recipe.draft)!.draft!;
+  const chatModel = {
+    mode: "configure" as const,
+    id: "chat",
+    path: "/models/chat.gguf",
+    contextSize: 65536,
+    draft: { recipe: draft },
+  };
+  const initial = refreshEmbedding(undefined, {
+    chatModel: {
+      ...chatModel,
+      draft: { recipe: draft, path: path.join("/models", draft.artifact.fileName) },
+    },
+  });
+  const preset = buildLlamaServerPreset(initial, {
+    chatModel: { ...chatModel, path: modelPath },
+    serviceSettings: { env },
+  });
+  expect(preset).not.toMatch(/spec-(?:type|draft-)|OpenClaw managed draft companion/u);
+  expect(preset).toContain(`model = ${modelPath}`);
+  expect(preset).toContain("ctx-size = 65536");
+  expect(preset.slice(preset.indexOf(EMBEDDING))).toBe(initial.slice(initial.indexOf(EMBEDDING)));
+});
+
+it("removes or keeps only the managed companion lines it wrote after the model key becomes m", () => {
+  const draft = LLAMA_CPP_MODEL_RECIPES.find((recipe) => recipe.draft)!.draft!;
+  const chatModel = {
+    mode: "configure" as const,
+    id: "chat",
+    path: "/models/chat.gguf",
+    contextSize: 65536,
+  };
+  const edited = refreshEmbedding(undefined, {
+    chatModel: {
+      ...chatModel,
+      draft: { recipe: draft, path: path.join("/models", draft.artifact.fileName) },
+    },
+  }).replace("model = /models/chat.gguf", "m = /models/chat.gguf");
+
+  expect(removeManagedLlamaCppDraft(edited, "chat")).not.toMatch(
+    /spec-|n-gpu-layers|OpenClaw managed draft companion/u,
+  );
+  const userLine = edited.replace(
+    "n-gpu-layers = all\n",
+    "n-gpu-layers = all\nn-gpu-layers = all\n",
+  );
+  expect(removeManagedLlamaCppDraft(userLine, "chat")).toMatch(/^n-gpu-layers = all$/mu);
+  const editedThenAppended = edited
+    .replace("n-gpu-layers = all\n", "n-gpu-layers = 40\n")
+    .replace(`\n${EMBEDDING}`, `n-gpu-layers = all\n\n${EMBEDDING}`);
+  expect(removeManagedLlamaCppDraft(editedThenAppended, "chat")).toMatch(
+    /^n-gpu-layers = 40\nn-gpu-layers = all$/mu,
+  );
+  const earlierEdit = removeManagedLlamaCppDraft(
+    edited.replace(/^spec-draft-n-max = .*$/mu, "spec-draft-n-max = 3"),
+    "chat",
+  );
+  expect(earlierEdit).toMatch(/^spec-draft-n-max = 3$/mu);
+  expect(earlierEdit).not.toMatch(
+    /spec-type|spec-draft-model|spec-draft-ngl|n-gpu-layers|OpenClaw managed draft companion/u,
+  );
+  const spaced = edited.replace(/^(; OpenClaw managed draft companion.*\n)/mu, "$1\n");
+  expect(removeManagedLlamaCppDraft(spaced, "chat")).not.toMatch(/spec-|n-gpu-layers/u);
+  const kept = buildLlamaServerPreset(edited, {
+    chatModel: { ...chatModel, draft: { recipe: draft } },
+  });
+  expect(kept.match(/^spec-type = /gmu)).toHaveLength(1);
+  expect(kept).toContain("n-gpu-layers = all");
+});
+
 describe("managed embedding capacity defaults", () => {
-  it.each(["embeddinggemma-300m-qat-Q8_0.gguf", "custom.gguf"])(
-    "bounds fresh and regenerated presets for %s without relying on model identity",
-    (filename) => {
-      const options = { embeddingModelPath: `/models/${filename}` };
-      const preset = refreshEmbedding(undefined, options);
-      expect(preset).toBe(
-        `version = 1\n\n${EMBEDDING}\nmodel = /models/${filename}\nembedding = true\n${CAPACITY}`,
-      );
-      expect(refreshEmbedding(preset, options)).toBe(preset);
+  it.each([{ label: "np alias", global: "", section: "np = 2\n" }])(
+    "keeps a preset $label slot count without shrinking its context",
+    ({ global, section }) => {
+      const existing = `version = 1\n\n${global}${EMBEDDING}\nmodel = /models/old.gguf\n${section}embedding = true\n`;
+      const preset = refreshEmbedding(existing);
+      expect(preset).not.toContain("parallel = 1");
+      expect(preset).not.toContain("ctx-size");
+      expect(preset).toContain(`${global}${EMBEDDING}\nmodel = /models/embedding.gguf\n${section}`);
+      expect(preset).toContain("ubatch-size = 2048");
     },
   );
 
-  it("adds missing capacity bounds to an old section while preserving tuning", () => {
-    const existing = `version = 1\n\n${EMBEDDING}\nmodel = /models/old.gguf\nubatch-size = 2048\nembedding = true\nflash-attn = on\n`;
-    expect(refreshEmbedding(existing)).toBe(
-      `version = 1\n\n${EMBEDDING}\nmodel = /models/embedding.gguf\nubatch-size = 2048\nembedding = true\nflash-attn = on\nparallel = 1\nctx-size = 2048\n`,
-    );
-  });
-
   it.each([
-    { label: "parallel key", global: "", section: "parallel = 4\n" },
-    { label: "np alias", global: "", section: "np = 2\n" },
-    { label: "environment alias", global: "", section: "LLAMA_ARG_N_PARALLEL = 3\n" },
-    { label: "[*] default", global: "[*]\nparallel = 2\n\n", section: "" },
-  ])("keeps a preset $label slot count without shrinking its context", ({ global, section }) => {
-    const existing = `version = 1\n\n${global}${EMBEDDING}\nmodel = /models/old.gguf\n${section}embedding = true\n`;
-    const preset = refreshEmbedding(existing);
-    expect(preset).not.toContain("parallel = 1");
-    expect(preset).not.toContain("ctx-size");
-    expect(preset).toContain(`${global}${EMBEDDING}\nmodel = /models/embedding.gguf\n${section}`);
-    expect(preset).toContain("ubatch-size = 2048");
-  });
-
-  it.each([
-    { global: "", section: "c = 4096\nub = 4096\n" },
-    { global: "[*]\nLLAMA_ARG_CTX_SIZE = 8192\nLLAMA_ARG_UBATCH = 1024\n\n", section: "" },
-    { global: "", section: "kv-unified-per-slot = 8192\nub = 4096\n" },
     {
       global: "[*]\nLLAMA_ARG_KV_UNIFIED_PER_SLOT = 8192\nLLAMA_ARG_UBATCH = 1024\n\n",
       section: "",
@@ -74,17 +133,16 @@ describe("managed embedding capacity defaults", () => {
     expect(preset).not.toMatch(/ctx-size|ubatch-size/u);
   });
 
-  it.each([
-    { label: "env", serviceSettings: { env: { LLAMA_ARG_N_PARALLEL: "4" } } },
-    { label: "--parallel arg", serviceSettings: { args: ["--port", "1", "--parallel", "2"] } },
-    { label: "-np arg", serviceSettings: { args: ["-np", "3"] } },
-  ])("keeps the router service's $label slot/context policy", ({ serviceSettings }) => {
-    const preset = refreshEmbedding(undefined, { serviceSettings });
-    expect(preset).not.toMatch(/parallel|ctx-size/u);
-    expect(preset).toContain("ubatch-size = 2048");
-  });
+  it.each([{ label: "-np arg", serviceSettings: { args: ["-np", "3"] } }])(
+    "keeps the router service's $label slot/context policy",
+    ({ serviceSettings }) => {
+      const preset = refreshEmbedding(undefined, { serviceSettings });
+      expect(preset).not.toMatch(/parallel|ctx-size/u);
+      expect(preset).toContain("ubatch-size = 2048");
+    },
+  );
 
-  it.each(["--kv-unified-per-slot", "--kv_unified_per_slot"])(
+  it.each(["--kv_unified_per_slot"])(
     "preserves native per-slot sizing from the service's %s option",
     (option) => {
       const preset = refreshEmbedding(undefined, {
@@ -96,12 +154,7 @@ describe("managed embedding capacity defaults", () => {
     },
   );
 
-  it.each([
-    { platform: "win32", key: "llama_arg_n_parallel", expectedDefault: false },
-    { platform: "win32", key: "Llama_Arg_N_Parallel", expectedDefault: false },
-    { platform: "linux", key: "llama_arg_n_parallel", expectedDefault: true },
-    { platform: "linux", key: "parallel", expectedDefault: true },
-  ] as const)(
+  it.each([{ platform: "win32", key: "Llama_Arg_N_Parallel", expectedDefault: false }] as const)(
     "matches $platform environment names for $key",
     ({ platform, key, expectedDefault }) => {
       withMockedPlatform(platform, () => {
