@@ -1,6 +1,7 @@
 import { normalizeProviderId } from "@astroclaw/model-catalog-core/provider-id";
 
 const BUILT_IN_MODEL_PROVIDER_OVERLAY_IDS = new Set([
+  "acp-antigravity",
   "amazon-bedrock",
   "amazon-bedrock-mantle",
   "anthropic",
@@ -32,6 +33,7 @@ const BUILT_IN_MODEL_PROVIDER_OVERLAY_IDS = new Set([
   "google-vertex",
   "groq",
   "huggingface",
+  "kie",
   "kilocode",
   "kimi",
   "kimi-coding",
@@ -60,6 +62,8 @@ const BUILT_IN_MODEL_PROVIDER_OVERLAY_IDS = new Set([
   "qwen",
   "qwen-token-plan",
   "qwencloud",
+  "requesty",
+  "runway",
   "sglang",
   "stepfun",
   "stepfun-plan",
