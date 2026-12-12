@@ -1,3 +1,4 @@
+import { rawDataToString } from "@astroclaw/gateway-client/websocket-data";
 import { expectDefined } from "@astroclaw/normalization-core/expect";
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { JSDOM } from "jsdom";
@@ -13,6 +14,8 @@ import {
   replaceSessionEntrySync,
 } from "../config/sessions/session-accessor.js";
 import { emitAgentEvent } from "../infra/agent-events.js";
+import { registerAgentRunContext, sweepStaleRunContexts } from "../infra/agent-run-registry.js";
+import { WorkerTaskError } from "../infra/worker-task-pool.js";
 import {
   captureGatewayRootWorkReleaseObserver,
   getActiveGatewayRootWorkCount,
@@ -28,6 +31,8 @@ import { startSessionRowDeltaSubagents } from "./session-row-delta-run.test-supp
 import {
   closeSessionRowSocket,
   collectSessionRowFrames,
+  resolveLegacyAncestorRefs,
+  withoutAncestorRevisions,
 } from "./session-row-delta-sockets.test-support.js";
 import { getSessionRowProjection } from "./session-row-projection-access.js";
 import { loadGatewaySessionEntryReadOnlyAsync } from "./session-utils-store.js";
@@ -66,7 +71,7 @@ function expectSessionRowFrame(
 ): void {
   const encoded = expectDefined(frame, "encoded frame");
   expect(encoded.payload).toHaveProperty(`session.${kind}`);
-  expect(decodeFrame(decoder, encoded).payload).toEqual(
+  expect(withoutAncestorRevisions(decodeFrame(decoder, encoded).payload)).toEqual(
     expectDefined(legacy, "legacy frame").payload,
   );
 }
@@ -97,6 +102,174 @@ const transcriptEvent = (
   eventId,
   message: { role, content, timestamp: Date.now(), ...fields },
 });
+
+function installRosterDom() {
+  const dom = new JSDOM("<body></body>", { url: "http://localhost", pretendToBeVisual: true });
+  for (const name of [
+    "window",
+    "document",
+    "HTMLElement",
+    "HTMLInputElement",
+    "HTMLTextAreaElement",
+    "HTMLButtonElement",
+    "HTMLSelectElement",
+    "HTMLDialogElement",
+    "customElements",
+    "Element",
+    "Node",
+    "Text",
+    "Document",
+    "DocumentFragment",
+    "MutationObserver",
+    "Event",
+    "CustomEvent",
+    "EventTarget",
+    "navigator",
+    "localStorage",
+  ] as const) {
+    vi.stubGlobal(name, name === "window" ? dom.window : dom.window[name]);
+  }
+  return () => {
+    vi.unstubAllGlobals();
+    dom.window.close();
+  };
+}
+
+test.each([
+  { path: "orphan sweep", count: 1 },
+  { path: "terminal row read failure", count: 12 },
+])(
+  "the sidebar refreshes once after $path",
+  async ({ path, count }) => {
+    const caps = ["roster-message-bodies-optional", "session-row-deltas"];
+    const { ws } = await harness.openClient({ caps });
+    const projection = expectDefined(getSessionRowProjection(kernel.gatewayRequestContext), "rows");
+    const orphaned = path === "orphan sweep";
+    const runs: { sessionKey: string; runId: string }[] = [];
+    for (let index = 0; index < count; index++) {
+      const sessionKey = `agent:main:quiet-${orphaned ? "orphan" : "terminal"}-${index}`;
+      const runId = `${sessionKey}-run`;
+      await request(ws, "sessions.create", { key: sessionKey, agentId: "main" });
+      const { sessionId } = await sessionTarget(sessionKey);
+      registerAgentRunContext(runId, {
+        sessionKey,
+        agentId: "main",
+        sessionId,
+        projectSessionActive: true,
+        ...(orphaned ? { lastActiveAt: Date.now() - 31 * 60_000 } : {}),
+      });
+      if (!orphaned) {
+        emitAgentEvent({
+          runId,
+          sessionKey,
+          agentId: "main",
+          stream: "lifecycle",
+          data: { phase: "start", startedAt: Date.now() },
+        });
+        await vi.waitFor(async () => {
+          const { entry } = await loadGatewaySessionEntryReadOnlyAsync(sessionKey, {
+            agentId: "main",
+          });
+          expect(entry?.lifecycleRunId).toBe(runId);
+        });
+      }
+      runs.push({ sessionKey, runId });
+    }
+    await flushPendingSessionsChangedEvents(kernel.gatewayRequestContext);
+    await drainSessionEventPublications(projection);
+    const disposeDom = installRosterDom();
+    onTestFinished(async () => {
+      disposeDom();
+      await closeSessionRowSocket(ws);
+    });
+    const { createGatewayHarness, createTestSessionCapability } =
+      await import("../../ui/src/lib/sessions/session-capability.test-support.ts");
+    const { createTestGatewayClient } = await import("../../ui/src/test-helpers/gateway-client.ts");
+    let listReads = 0;
+    const client = createTestGatewayClient((method, params) => {
+      if (method === "sessions.list") {
+        listReads++;
+      }
+      return request(ws, method, params);
+    });
+    const gateway = createGatewayHarness(client);
+    const sessions = createTestSessionCapability(gateway.gateway);
+    const decoder = new GatewayChatEvents(() => {
+      throw new Error("Unexpected row decoder recovery");
+    });
+    const received = collectSessionRowFrames(ws);
+    ws.on("message", (data) => {
+      const frame: EventFrame = JSON.parse(rawDataToString(data));
+      if (frame.event === "sessions.changed" || frame.event === "session.message") {
+        decoder.dispatch(frame, gateway.emitEvent);
+      }
+    });
+    await request(ws, "sessions.subscribe");
+    await sessions.refresh({ agentId: "main", rowMode: "sidebar" });
+    const sidebarRow = (key: string) =>
+      sessions.state.result?.sessions.find((row) => row.key === key);
+    for (const { sessionKey } of runs) {
+      expect(sidebarRow(sessionKey)?.hasActiveRun).toBe(true);
+    }
+    const before = listReads;
+    if (orphaned) {
+      expect(sweepStaleRunContexts()).toBeGreaterThan(0);
+    } else {
+      using prepare = vi.spyOn(projection, "withPreparedExactRows");
+      for (const [index] of runs.entries()) {
+        prepare.mockRejectedValueOnce(
+          index % 2 === 0
+            ? new WorkerTaskError("Session row preparation capacity reached", "overloaded")
+            : new Error("Synthetic row read failure"),
+        );
+      }
+      for (const run of runs) {
+        emitAgentEvent({
+          ...run,
+          agentId: "main",
+          stream: "lifecycle",
+          data: { phase: "end", endedAt: Date.now() },
+        });
+      }
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(count), { timeout: 3_000 });
+    }
+    await vi.waitFor(
+      () => {
+        const invalidations = received.filter(
+          ({ payload }) =>
+            isRecord(payload) && runs.some(({ sessionKey }) => payload.sessionKey === sessionKey),
+        );
+        expect(invalidations).toHaveLength(count);
+        expect(invalidations.map((frame) => frame.payload)).toEqual(
+          expect.arrayContaining(
+            runs.map(({ sessionKey }) => ({
+              sessionKey,
+              agentId: "main",
+              reason: "run-settled",
+              ts: expect.any(Number),
+            })),
+          ),
+        );
+      },
+      { timeout: 3_000 },
+    );
+    await vi.waitFor(
+      () => {
+        for (const { sessionKey } of runs) {
+          const row = expectDefined(sidebarRow(sessionKey), "sidebar row");
+          expect(row.hasActiveRun).not.toBe(true);
+          expect(row.status).not.toBe("running");
+          if (!orphaned) {
+            expect(row.status).toBe("done");
+          }
+        }
+      },
+      { timeout: 7_000 },
+    );
+    expect(listReads - before).toBe(1);
+  },
+  18_000,
+);
 
 test("capable and legacy sockets produce identical session payloads and consumer state", async () => {
   const readRetention = observeSessionEventRowRetention();
@@ -350,38 +523,12 @@ test("capable and legacy sockets produce identical session payloads and consumer
   let omittedRosterMessages = 0;
   let completeRosterMessages = 0;
   expect(rosterFrames).toHaveLength(baseline.length);
-  // Retain Node's typed-array realm for SQLite RPC while UI owners register their elements.
-  const dom = new JSDOM("<body></body>", { url: "http://localhost", pretendToBeVisual: true });
+  const disposeDom = installRosterDom();
   let disposeConsumers = () => {};
   onTestFinished(() => {
     disposeConsumers();
-    vi.unstubAllGlobals();
-    dom.window.close();
+    disposeDom();
   });
-  for (const name of [
-    "window",
-    "document",
-    "HTMLElement",
-    "HTMLInputElement",
-    "HTMLTextAreaElement",
-    "HTMLButtonElement",
-    "HTMLSelectElement",
-    "HTMLDialogElement",
-    "customElements",
-    "Element",
-    "Node",
-    "Text",
-    "Document",
-    "DocumentFragment",
-    "MutationObserver",
-    "Event",
-    "CustomEvent",
-    "EventTarget",
-    "navigator",
-    "localStorage",
-  ] as const) {
-    vi.stubGlobal(name, name === "window" ? dom.window : dom.window[name]);
-  }
   const { createSessionRowDeltaConsumers } =
     await import("../../ui/src/test-helpers/session-row-delta-consumers.ts");
   // Receipt sampling belongs to each UI owner; both streams observe the same client clock.
@@ -394,11 +541,14 @@ test("capable and legacy sockets produce identical session payloads and consumer
   });
   disposeConsumers = () => consumers.forEach((consumer) => consumer.dispose());
   let patches = 0;
+  const resolvedBaseline = resolveLegacyAncestorRefs(baseline);
   for (const [index, frame] of encoded.entries()) {
     const original = expectDefined(baseline[index], "corresponding legacy frame");
     patches += JSON.stringify(frame.payload).includes('"base":') ? 1 : 0;
     const decoded = decodeFrame(decoder, frame);
-    expect(decoded.payload, `frame ${index} ${frame.event}`).toEqual(original.payload);
+    expect(withoutAncestorRevisions(decoded.payload), `frame ${index} ${frame.event}`).toEqual(
+      resolvedBaseline[index]?.payload,
+    );
     const rosterFrame = expectDefined(rosterFrames[index], "corresponding roster frame");
     const rosterDecoded = decodeFrame(rosterDecoder, rosterFrame);
     const expectedPayload = { ...(decoded.payload as Record<string, unknown>) };
@@ -414,10 +564,17 @@ test("capable and legacy sockets produce identical session payloads and consumer
       }
       if (omittedRosterMessages === 1) {
         // Decoding preserves the full envelope, independent of object property order.
-        expect({ ...decoded, seq: original.seq }).toEqual(original);
+        expect({
+          ...decoded,
+          seq: original.seq,
+          payload: withoutAncestorRevisions(decoded.payload),
+        }).toEqual(resolvedBaseline[index]);
       }
     }
-    expect(rosterDecoded?.payload, `roster frame ${index} ${frame.event}`).toEqual(expectedPayload);
+    expect(
+      withoutAncestorRevisions(rosterDecoded?.payload),
+      `roster frame ${index} ${frame.event}`,
+    ).toEqual(withoutAncestorRevisions(expectedPayload));
     consumers[0]?.apply(decoded);
     consumers[1]?.apply(original);
     expect(consumers[0]?.snapshot(), `consumer state after frame ${index}`).toEqual(
@@ -450,7 +607,12 @@ test("capable and legacy sockets produce identical session payloads and consumer
   const publishRecap = () => publishSummary(summaryTarget);
   await publishRecap();
   await drain();
-  expectSessionRowFrame(encoded.at(-1), baseline.at(-1), decoder, "base");
+  expectSessionRowFrame(
+    encoded.at(-1),
+    resolveLegacyAncestorRefs(baseline).at(-1),
+    decoder,
+    "base",
+  );
   await closeSessionRowSocket(roster.ws);
   await closeSessionRowSocket(capable.ws);
   const reopened = await harness.openClient({
@@ -461,10 +623,20 @@ test("capable and legacy sockets produce identical session payloads and consumer
   const reopenedDecoder = new GatewayChatEvents(reconnect);
   await publishRecap();
   await drain([reopened.ws, legacy.ws]);
-  expectSessionRowFrame(reopenedFrames.at(-1), baseline.at(-1), reopenedDecoder, "full");
+  expectSessionRowFrame(
+    reopenedFrames.at(-1),
+    resolveLegacyAncestorRefs(baseline).at(-1),
+    reopenedDecoder,
+    "full",
+  );
   await publishRecap();
   await drain([reopened.ws, legacy.ws]);
-  expectSessionRowFrame(reopenedFrames.at(-1), baseline.at(-1), reopenedDecoder, "base");
+  expectSessionRowFrame(
+    reopenedFrames.at(-1),
+    resolveLegacyAncestorRefs(baseline).at(-1),
+    reopenedDecoder,
+    "base",
+  );
   expect(reconnect).not.toHaveBeenCalled();
   await Promise.all([closeSessionRowSocket(reopened.ws), closeSessionRowSocket(legacy.ws)]);
   await vi.waitFor(async () =>
