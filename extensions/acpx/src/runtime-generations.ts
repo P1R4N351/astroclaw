@@ -1,15 +1,19 @@
 /** Runtime generations and physical-record cleanup custody for ACPX resets. */
 import type { AcpxRuntime as BaseAcpxRuntime } from "acpx/runtime";
-import { KeyedAsyncQueue } from "openclaw/plugin-sdk/keyed-async-queue";
+import { KeyedAsyncQueue } from "astroclaw/plugin-sdk/keyed-async-queue";
 import { AcpRuntimeError } from "../runtime-api.js";
-import type { AcpxGeneration, ResetAwareSessionStore } from "./runtime-session-store.js";
+import {
+  acpxOperationScope,
+  type AcpxGeneration,
+  type ResetAwareSessionStore,
+} from "./runtime-session-store.js";
 
 export class AcpxGenerationRegistry {
   private readonly generations = new Map<string, AcpxGeneration>();
   // The shared runtime can still hold a retired owner. Retain only resource
   // isolation after ordinary close, not a private runtime or full record.
   private readonly isolatedSessionResources = new Set<string>();
-  private readonly resetDelegates = new Set<BaseAcpxRuntime>();
+  private readonly privateDelegates = new Set<BaseAcpxRuntime>();
   private readonly retiringDelegates = new WeakSet<BaseAcpxRuntime>();
   private nextGenerationId = 0;
   private readonly generationOwner = Symbol("acpx-runtime-owner");
@@ -36,32 +40,38 @@ export class AcpxGenerationRegistry {
     return captured?.owner === this.generationOwner ? captured : this.currentGeneration(resource);
   }
 
-  prepareFresh(resource: string): void {
+  prepareFresh(resource: string, invalidatedAcpSessionId?: string): void {
     const generation = this.generations.get(resource);
     if (generation) {
-      this.retireGeneration(generation);
+      this.retireGeneration(generation, invalidatedAcpSessionId);
     } else {
-      this.sessionStore.markFresh(resource);
+      this.sessionStore.markFresh(resource, invalidatedAcpSessionId);
     }
   }
 
-  resolveDelegate(generation: AcpxGeneration): BaseAcpxRuntime {
+  resolveDelegate(
+    generation: AcpxGeneration,
+    nativeTools: boolean,
+    isolate = false,
+  ): BaseAcpxRuntime {
     this.assertRunning();
+    if (generation.delegate && generation.nativeTools !== nativeTools) {
+      throw new AcpRuntimeError("ACP_TURN_FAILED", "ACP session tool ownership changed.");
+    }
     if (!generation.delegate) {
-      // Upstream fresh preparation waits old work; only reset successors need
-      // independent runtimes. Ordinary pooling remains in the shared runtime.
-      generation.delegate = generation.afterReset ? this.createDelegate() : this.delegate;
+      // Reset successors need isolation from the prior runtime's queued work.
+      generation.delegate =
+        generation.afterReset || isolate ? this.createDelegate() : this.delegate;
+      generation.nativeTools = nativeTools;
       if (generation.delegate !== this.delegate) {
-        this.resetDelegates.add(generation.delegate);
+        this.privateDelegates.add(generation.delegate);
       }
     }
     return generation.delegate;
   }
 
   currentGeneration(resource: string): AcpxGeneration {
-    if (this.stopping) {
-      throw new AcpRuntimeError("ACP_BACKEND_UNAVAILABLE", "ACP runtime is shut down.");
-    }
+    this.assertRunning();
     let generation = this.generations.get(resource);
     if (!generation) {
       const fresh = this.sessionStore.isFresh(resource);
@@ -77,7 +87,7 @@ export class AcpxGenerationRegistry {
         retired: false,
         activeOperations: 0,
         pendingAdmissions: 0,
-        admissionState: "unadmitted",
+        admitted: false,
         activeRecordOperations: new Map(),
         closedRecordIds: new Set(),
         records: new Map(),
@@ -90,25 +100,14 @@ export class AcpxGenerationRegistry {
     return generation;
   }
 
-  async runAdmission<T>(
-    resource: string,
-    run: (generation: AcpxGeneration) => Promise<T>,
-  ): Promise<T> {
-    const generation = this.currentGeneration(resource);
+  async runAdmission<T>(generation: AcpxGeneration, run: () => Promise<T>): Promise<T> {
     // Queued callers already captured this generation; the first failure cannot retire it under them.
     generation.pendingAdmissions += 1;
     try {
-      return await generation.ensureQueue.enqueue(resource + "\u0000" + generation.id, async () => {
-        try {
-          const result = await run(generation);
-          generation.admissionState = "admitted";
-          return result;
-        } catch (error) {
-          if (generation.admissionState !== "admitted") {
-            generation.admissionState = "failed";
-          }
-          throw error;
-        }
+      return await generation.ensureQueue.enqueue(generation.resource, async () => {
+        const result = await run();
+        generation.admitted = true;
+        return result;
       });
     } finally {
       generation.pendingAdmissions -= 1;
@@ -116,16 +115,44 @@ export class AcpxGenerationRegistry {
     }
   }
 
-  retireGeneration(generation: AcpxGeneration): void {
-    generation.retired = true;
-    if (this.generations.get(generation.resource) === generation) {
-      this.generations.delete(generation.resource);
-      this.sessionStore.markFresh(generation.resource);
-    }
-    this.releaseRetiredDelegate(generation);
+  private isRegistered(generation: AcpxGeneration): boolean {
+    return this.generations.get(generation.resource) === generation;
   }
 
-  private releaseRetiredDelegate(generation: AcpxGeneration): void {
+  retireGeneration(generation: AcpxGeneration, invalidatedAcpSessionId?: string): void {
+    generation.retired = true;
+    if (this.isRegistered(generation)) {
+      this.generations.delete(generation.resource);
+      this.sessionStore.markFresh(
+        generation.resource,
+        generation.records.get(generation.resource)?.acpSessionId ?? invalidatedAcpSessionId,
+      );
+    }
+    void this.releaseRetiredDelegate(generation);
+  }
+
+  async abandonPreflight(generation: AcpxGeneration, owner: object): Promise<void> {
+    if (generation.provisionalOwner !== owner) {
+      return;
+    }
+    generation.provisionalOwner = undefined;
+    // Release only this admission's private clients. Logical close also cancels
+    // record-wide work and writes closed state to the store shared with siblings.
+    if (
+      generation.delegate === this.delegate ||
+      this.isStopping ||
+      !this.isRegistered(generation) ||
+      generation.activeOperations ||
+      generation.pendingAdmissions
+    ) {
+      return;
+    }
+    generation.retired = true;
+    this.generations.delete(generation.resource);
+    await acpxOperationScope.run({ generation }, () => this.releaseRetiredDelegate(generation));
+  }
+
+  private async releaseRetiredDelegate(generation: AcpxGeneration): Promise<void> {
     const delegate = generation.delegate;
     if (
       !generation.retired ||
@@ -138,17 +165,22 @@ export class AcpxGenerationRegistry {
       return;
     }
     this.retiringDelegates.add(delegate);
-    // Post-reset runtimes belong to one generation. The normal shared runtime
-    // stays service-owned because it may still host unrelated sessions.
-    void delegate.shutdown().then(
-      () => this.resetDelegates.delete(delegate),
-      () => {
-        /* Retain failed cleanup for service shutdown to report. */
-      },
-    );
+    try {
+      await delegate.shutdown();
+      this.privateDelegates.delete(delegate);
+    } catch {
+      // Retain failed cleanup for service shutdown.
+    }
   }
 
-  retainGenerationOperation(generation: AcpxGeneration, recordId: string): () => void {
+  retainGenerationOperation(
+    generation: AcpxGeneration,
+    recordId: string,
+    target?: object,
+  ): () => void {
+    if (generation.provisionalOwner !== target) {
+      generation.provisionalOwner = undefined;
+    }
     generation.activeOperations += 1;
     generation.activeRecordOperations.set(
       recordId,
@@ -170,17 +202,17 @@ export class AcpxGenerationRegistry {
   private releaseIdleGeneration(generation: AcpxGeneration): void {
     if (
       !generation.retired &&
-      (generation.closeCompleted || generation.admissionState === "failed") &&
+      (generation.closeCompleted || (!generation.admitted && !generation.provisionalOwner)) &&
       generation.pendingAdmissions === 0 &&
       generation.activeOperations === 0 &&
       generation.records.size === 0 &&
-      this.generations.get(generation.resource) === generation
+      this.isRegistered(generation)
     ) {
-      // Empty failed admission owns no reset intent or persistent-state mutation.
+      // Empty reads and failed admissions own no reset intent or persistent-state mutation.
       generation.retired = true;
       this.generations.delete(generation.resource);
     }
-    this.releaseRetiredDelegate(generation);
+    void this.releaseRetiredDelegate(generation);
   }
 
   assertCurrentGeneration(generation: AcpxGeneration): void {
@@ -195,7 +227,7 @@ export class AcpxGenerationRegistry {
   async shutdown(): Promise<void> {
     this.stopping = true;
     const results = await Promise.allSettled(
-      [this.delegate, ...this.resetDelegates].map((delegate) => delegate.shutdown()),
+      [this.delegate, ...this.privateDelegates].map((delegate) => delegate.shutdown()),
     );
     const errors = results.flatMap((result) =>
       result.status === "rejected" ? [result.reason] : [],
@@ -203,7 +235,7 @@ export class AcpxGenerationRegistry {
     if (errors.length) {
       throw new AggregateError(errors, "ACP runtime shutdown failed.");
     }
-    this.resetDelegates.clear();
+    this.privateDelegates.clear();
     this.generations.clear();
     this.isolatedSessionResources.clear();
   }
