@@ -1,13 +1,13 @@
-import type { ProviderRuntimeModel } from "openclaw/plugin-sdk/plugin-entry";
+import type { ProviderRuntimeModel } from "astroclaw/plugin-sdk/plugin-entry";
 import type {
   ProviderFastModePolicyContext,
   ProviderNativeWebSearchPolicyContext,
   ProviderResponseModelEquivalenceContext,
-} from "openclaw/plugin-sdk/provider-model-types";
+} from "astroclaw/plugin-sdk/provider-model-types";
 import {
   asOptionalRecord,
   normalizeTrimmedStringList,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export const CLAWROUTER_ROUTE_METADATA_KEY = "clawrouterRoute";
 
@@ -50,6 +50,9 @@ export function resolveClawRouterServiceTiers(
     route.baseUrl !== model.baseUrl
   ) {
     return undefined;
+  }
+  if (Array.isArray(route.permittedServiceTiers)) {
+    return normalizeTrimmedStringList(route.permittedServiceTiers);
   }
   const tiers = normalizeTrimmedStringList(route.serviceTiers);
   return tiers.length > 0 ? tiers : undefined;
