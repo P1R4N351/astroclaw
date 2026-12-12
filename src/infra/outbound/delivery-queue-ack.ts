@@ -1,43 +1,34 @@
 // Settles exact outbound custody before releasing its queue-owned media.
-import {
-  openOpenClawStateDatabase,
-  runOpenClawStateWriteTransaction,
-} from "../../state/openclaw-state-db.js";
+import { DIRECT_CRON_DELIVERY_COMPLETION_RETENTION } from "../../cron/run-id.js";
 import {
   captureDeliveryQueueStateContext,
-  resolveDeliveryQueueStateEnv,
   type DeliveryQueueStateContext,
 } from "../delivery-queue-sqlite.js";
 import { prepareDeliveryQueueTerminalEntry } from "../delivery-queue-sqlite.kernel.js";
 import { executeDeliveryQueueOperation } from "../delivery-queue-worker-store.js";
-import {
+import type {
   failPendingDeliveryInDatabase,
   retireUnsentDeliveryInDatabase,
 } from "./delivery-queue-ack.kernel.js";
-import { collectEntrySpoolPaths, releaseSpoolArtifacts } from "./delivery-queue-media-spool.js";
-import {
-  cancelDeliveryQueueMediaRetention,
-  OUTBOUND_DELIVERY_QUEUE_NAME,
-} from "./delivery-queue-media-staging.js";
+import { releaseSpoolArtifacts } from "./delivery-queue-media-spool.js";
+import { cancelDeliveryQueueMediaRetention } from "./delivery-queue-media-staging.js";
+import { outboundDeliveryQueueName } from "./delivery-queue-namespaces.js";
 import type {
   AckDeliveryOptions,
   FailPendingDeliveryResult,
 } from "./delivery-queue-settlement.types.js";
-import { acceptedPreparedOutboundEntries } from "./prepared-batch.js";
 
 /** Retires an unsent live claim while its adapter preparation still owns resources. */
-export function retireUnsentDelivery(
+export async function retireUnsentDelivery(
   params: Parameters<typeof retireUnsentDeliveryInDatabase>[1],
   context?: DeliveryQueueStateContext,
   terminalOutcome?: "failed",
-): (() => Promise<void>) | undefined {
+): Promise<(() => Promise<void>) | undefined> {
   const stateDir = context?.stateDir ?? params.stateDir;
-  const retired = runOpenClawStateWriteTransaction(
-    (database) =>
-      retireUnsentDeliveryInDatabase(database, { ...params, stateDir }, terminalOutcome),
-    { env: resolveDeliveryQueueStateEnv(stateDir, context) },
-    { operationLabel: `mutate owned ${OUTBOUND_DELIVERY_QUEUE_NAME} delivery platform send` },
-  );
+  const retired = await executeDeliveryQueueOperation(context, stateDir, {
+    type: "deliveryQueue.retireUnsent",
+    input: { ...params, stateDir, terminalOutcome },
+  });
   if (!retired) {
     return undefined;
   }
@@ -45,7 +36,7 @@ export function retireUnsentDelivery(
     try {
       await releaseSpoolArtifacts(retired.spoolPaths, stateDir);
     } finally {
-      cancelDeliveryQueueMediaRetention(retired.retention, stateDir, context);
+      await cancelDeliveryQueueMediaRetention(retired.retention, stateDir, context);
     }
   };
 }
@@ -63,18 +54,38 @@ export async function ackDelivery(
   const capturedOptions: AckDeliveryOptions | undefined = options
     ? {
         retainSpoolArtifacts: options.retainSpoolArtifacts,
+        confirmedDelivery: options.confirmedDelivery
+          ? {
+              canonicalTo: options.confirmedDelivery.canonicalTo,
+              directDelivery: options.confirmedDelivery.directDelivery,
+            }
+          : undefined,
         suppressCompletionReceipt: options.suppressCompletionReceipt,
         ...("expectedPlatformSendAttemptId" in options
           ? { expectedPlatformSendAttemptId: options.expectedPlatformSendAttemptId }
           : {}),
       }
     : undefined;
-  const spoolPaths = await executeDeliveryQueueOperation(captured, stateDir, {
+  const result = await executeDeliveryQueueOperation(captured, stateDir, {
     type: "deliveryQueue.ack",
     input: { id, stateDir, options: capturedOptions },
+  }).catch(async (error: unknown) => {
+    if (
+      capturedOptions?.confirmedDelivery &&
+      "expectedPlatformSendAttemptId" in capturedOptions &&
+      id.startsWith(DIRECT_CRON_DELIVERY_COMPLETION_RETENTION.idPrefix)
+    ) {
+      const { noteCronJobsStoreCommit } = await import("../../cron/store.js");
+      noteCronJobsStoreCommit();
+    }
+    throw error;
   });
+  if (result.cronStoreKey) {
+    const { noteCronJobsStoreCommit } = await import("../../cron/store.js");
+    noteCronJobsStoreCommit(result.cronStoreKey);
+  }
   if (!capturedOptions?.retainSpoolArtifacts) {
-    await releaseSpoolArtifacts(spoolPaths, stateDir);
+    await releaseSpoolArtifacts(result.spoolPaths, stateDir);
   }
 }
 
@@ -84,30 +95,30 @@ export async function failPendingDelivery(
   requestedStateDir?: string,
   context?: DeliveryQueueStateContext,
 ): Promise<FailPendingDeliveryResult> {
-  const stateDir = context?.stateDir ?? requestedStateDir;
-  const terminal = { queueName: OUTBOUND_DELIVERY_QUEUE_NAME, id: params.id, entry: params.entry };
+  const terminal = {
+    queueName: outboundDeliveryQueueName(params.entry),
+    id: params.id,
+    entry: params.entry,
+  };
   const prepared =
     params.expectedPlatformSendAttemptId === undefined
       ? prepareDeliveryQueueTerminalEntry(terminal)
       : undefined;
-  const env = resolveDeliveryQueueStateEnv(stateDir, context);
-  const database = openOpenClawStateDatabase({ env });
-  const result =
-    params.expectedPlatformSendAttemptId !== undefined
-      ? runOpenClawStateWriteTransaction(
-          (writer) => failPendingDeliveryInDatabase(writer, params, prepared),
-          { database, env },
-          { operationLabel: `mutate owned ${OUTBOUND_DELIVERY_QUEUE_NAME} delivery platform send` },
-        )
-      : failPendingDeliveryInDatabase(database, params, prepared);
-  if (result.status === "failed" && params.retainSpoolArtifacts !== true) {
-    await releaseSpoolArtifacts(
-      collectEntrySpoolPaths(
-        acceptedPreparedOutboundEntries(params.entry.preparedBatch).map((entry) => entry.payload),
-        stateDir,
-      ),
+  const captured = context ?? captureDeliveryQueueStateContext(requestedStateDir);
+  const stateDir = captured.stateDir;
+  const { result, spoolPaths } = await executeDeliveryQueueOperation(captured, stateDir, {
+    type: "deliveryQueue.failPending",
+    input: {
+      id: params.id,
+      entryJson: prepared?.expectedJson ?? JSON.stringify(params.entry),
+      expectedPlatformSendAttemptId: params.expectedPlatformSendAttemptId,
+      retainSpoolArtifacts: params.retainSpoolArtifacts,
       stateDir,
-    );
+      prepared,
+    },
+  });
+  if (result.status === "failed") {
+    await releaseSpoolArtifacts(spoolPaths, stateDir);
   }
   return result;
 }
