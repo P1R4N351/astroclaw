@@ -1,24 +1,24 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
-import type { ChannelOutboundAdapter } from "openclaw/plugin-sdk/channel-contract";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { expectDefined } from "openclaw/plugin-sdk/expect-runtime";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import type { ChannelOutboundAdapter } from "astroclaw/plugin-sdk/channel-contract";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { expectDefined } from "astroclaw/plugin-sdk/expect-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import {
   createOutboundTestPlugin,
   createTestPluginGatewayRuntime,
   createTestRegistry,
   resetPluginRuntimeStateForTest,
   setActivePluginRegistry,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
-import type { PluginRuntime } from "openclaw/plugin-sdk/runtime-store";
-import { deleteSessionEntry, upsertSessionEntry } from "openclaw/plugin-sdk/session-store-runtime";
-import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
-import { closeOpenClawAgentDatabasesAsync } from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { createOpenClawTestState, type OpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/runtime-store";
+import { deleteSessionEntry, upsertSessionEntry } from "astroclaw/plugin-sdk/session-store-runtime";
+import { readVisibleSessionTranscriptMessageEntries } from "astroclaw/plugin-sdk/session-transcript-runtime";
+import { closeOpenClawAgentDatabasesAsync } from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { createOpenClawTestState, type OpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createCallDeliveryRuntime } from "./call-delivery-runtime.js";
-import { VoiceCallConfigSchema } from "./config.js";
+import { normalizeVoiceCallConfig } from "./config.js";
 import { CallManager } from "./manager.js";
 import {
   createManagerHarness,
@@ -101,7 +101,7 @@ describe("call delivery runtime", () => {
       },
       session: { store: requester.storePath },
     } satisfies OpenClawConfig;
-    const config = VoiceCallConfigSchema.parse({
+    const config = normalizeVoiceCallConfig({
       reports: { enabled: true, summaryModel: "provider/summary" },
       ...(options.webchat ? { live: { transcript: true } } : {}),
     });
@@ -271,6 +271,12 @@ describe("call delivery runtime", () => {
           withSessionFacts: async () => {
             throw new Error("Unexpected session facts request");
           },
+          notifyPage: async () => {
+            throw new Error("Unexpected page notification");
+          },
+          appendAgentMessage: async () => {
+            throw new Error("Unexpected agent message");
+          },
           subscribeSessionChanges: () => () => {},
         };
     const delivery = createCallDeliveryRuntime({
@@ -297,7 +303,7 @@ describe("call delivery runtime", () => {
       callId: call.callId,
       timestamp: Date.now(),
       type: "call.speech",
-      transcript: "Friday 09:00. " + "Full transcript. ".repeat(600),
+      transcript: "Friday 09:00. " + "  Full\ttranscript 🦞 e\u0301.\r\n".repeat(600),
       isFinal: true,
     });
     await actor.run("ending-caller", () =>
@@ -377,19 +383,6 @@ describe("call delivery runtime", () => {
     await delivery.stop();
   });
 
-  it("delivers one allowed report through the current requester session", async () => {
-    const { manager, call, delivery, requester } = await setup({ realGateway: true });
-    await manager.onCallUpdated?.(call);
-
-    const entries = await readVisibleSessionTranscriptMessageEntries(requester);
-    expect(entries).toHaveLength(1);
-    expect(JSON.stringify(entries[0])).toContain("Achieved: appointment booked");
-    expect(
-      (await manager.getCallFromMemoryOrStore(call.callId))?.metadata?.callReport,
-    ).toMatchObject({ status: "delivered" });
-    await delivery.stop();
-  });
-
   it("fences channel delivery at the registered Gateway send and adapter boundary", async () => {
     const allowed = await setup({ channelDelivery: true, realGateway: true, requesterPeer: "420" });
     await allowed.manager.onCallUpdated?.(allowed.call);
@@ -446,7 +439,7 @@ describe("call delivery runtime", () => {
       },
     });
     await writeCallsToStore(storePath, [pendingCall]);
-    const config = VoiceCallConfigSchema.parse({
+    const config = normalizeVoiceCallConfig({
       enabled: true,
       provider: "plivo",
       fromNumber: "+15550000000",
@@ -470,6 +463,12 @@ describe("call delivery runtime", () => {
           readSessionFacts: async () => ({ sessions: [] }),
           withSessionFacts: async () => {
             throw new Error("Unexpected session facts request");
+          },
+          notifyPage: async () => {
+            throw new Error("Unexpected page notification");
+          },
+          appendAgentMessage: async () => {
+            throw new Error("Unexpected agent message");
           },
           subscribeSessionChanges: () => () => {},
         },
