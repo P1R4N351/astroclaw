@@ -1,4 +1,3 @@
-// ACP Core type module defines shared TypeScript contracts.
 export type AcpRuntimePromptMode = "prompt" | "steer";
 
 export type AcpRuntimeSessionMode = "persistent" | "oneshot";
@@ -21,6 +20,7 @@ export type AcpRuntimeControl = "session/set_mode" | "session/set_config_option"
 
 /** Stable handle returned by ensureSession and passed back into all ACP runtime operations. */
 export type AcpRuntimeHandle = {
+  lastRequestId?: string | null;
   sessionKey: string;
   /** OpenClaw session-store owner; independent of the external harness. */
   agentId?: string;
@@ -110,7 +110,6 @@ export type AcpElicitationHandler = (
   context: AcpElicitationContext,
 ) => Promise<AcpElicitationResponse>;
 
-/** Per-turn payload delivered to ACP adapters. */
 export type AcpRuntimeTurnInput = {
   handle: AcpRuntimeHandle;
   text: string;
@@ -143,6 +142,7 @@ export type AcpRuntimeConfigOptionResult = {
 };
 
 export type AcpRuntimeStatus = {
+  lastRequestId?: string;
   summary?: string;
   /** Backend-local record identifier, if exposed by adapter/runtime. */
   acpxRecordId?: string;
@@ -161,7 +161,6 @@ export type AcpRuntimeDoctorReport = {
   details?: string[];
 };
 
-/** Streaming event union produced by ACP adapters while a turn is running. */
 export type AcpRuntimeEvent =
   | {
       type: "text_delta";
@@ -201,13 +200,7 @@ export type AcpRuntimeEvent =
       status?: "completed" | "cancelled";
       stopReason?: string;
     }
-  | {
-      type: "error";
-      message: string;
-      code?: string;
-      detailCode?: string;
-      retryable?: boolean;
-    };
+  | ({ type: "error" } & AcpRuntimeTurnResultError);
 
 export type AcpRuntimeTurnResultError = {
   message: string;
