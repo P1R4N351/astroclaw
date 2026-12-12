@@ -1,14 +1,10 @@
+import type { ChannelPlugin } from "astroclaw/plugin-sdk/channel-core";
 import { isSlackSetupAccountConfigured } from "./account-configured.js";
 import type { ResolvedSlackAccount } from "./accounts.js";
-import type { ChannelPlugin } from "./channel-api.js";
 import { slackBaseConfigAdapter } from "./config-adapter.js";
 import { SlackChannelConfigSchema } from "./config-schema.js";
 import { slackSetupContract, createSlackSetupWizardProxy } from "./setup-core.js";
 import { describeSlackSetupAccount, SLACK_CHANNEL } from "./setup-shared.js";
-
-const slackSetupWizard = createSlackSetupWizardProxy(async () => ({
-  slackSetupWizard: (await import("./setup-surface.js")).slackSetupWizard,
-}));
 
 export const slackSetupPlugin: ChannelPlugin<ResolvedSlackAccount> = {
   id: SLACK_CHANNEL,
@@ -24,12 +20,14 @@ export const slackSetupPlugin: ChannelPlugin<ResolvedSlackAccount> = {
     markdownCapable: true,
     preferSessionLookupForAnnounceTarget: true,
   },
-  setupWizard: slackSetupWizard,
+  setupWizard: createSlackSetupWizardProxy(() => import("./setup-surface.js")),
   capabilities: {
     chatTypes: ["direct", "channel", "thread"],
     reactions: true,
     threads: true,
     media: true,
+    // Slack's per-file maximum. Outbound stays on the per-kind defaults: uploads buffer the file.
+    mediaMaxMb: { inbound: 1024 },
     nativeCommands: true,
   },
   commands: {
@@ -42,10 +40,11 @@ export const slackSetupPlugin: ChannelPlugin<ResolvedSlackAccount> = {
     blockStreamingCoalesceDefaults: { minChars: 1500, idleMs: 1000 },
   },
   reload: {
-    configPrefixes: ["channels.slack"],
+    configPrefixes: ["channels.slack", "approvals.plugin.slack"],
     noopPrefixes: [
       "messages.inbound",
       "messages.ackReactionScope",
+      "agents.defaults.mediaMaxMb",
       ...["channels.slack", "channels.slack.accounts.*"].flatMap((prefix) =>
         [
           "dm.enabled",
@@ -65,6 +64,7 @@ export const slackSetupPlugin: ChannelPlugin<ResolvedSlackAccount> = {
           "dmHistoryLimit",
           "dms",
           "textChunkLimit",
+          "mediaMaxMb",
           "streaming",
           "typingReaction",
           "ackReaction",
@@ -94,8 +94,8 @@ export const slackSetupPlugin: ChannelPlugin<ResolvedSlackAccount> = {
       ["SLACK_APP_TOKEN", "SLACK_BOT_TOKEN", "SLACK_USER_TOKEN"].some(
         (key) => typeof env?.[key] === "string" && env[key]?.trim().length > 0,
       ),
-    isConfigured: (account) => isSlackSetupAccountConfigured(account),
-    describeAccount: (account) => describeSlackSetupAccount(account),
+    isConfigured: isSlackSetupAccountConfigured,
+    describeAccount: describeSlackSetupAccount,
   },
   setupContract: slackSetupContract,
 };
