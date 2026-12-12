@@ -1,5 +1,8 @@
-import { createHash } from "node:crypto";
-import type { SessionGitHubPublicationResult } from "../../packages/gateway-protocol/src/schema/session-github-publication.js";
+import { sha256Hex } from "@astroclaw/normalization-core/node-crypto";
+import {
+  SessionGitHubPublicationFailedSchema,
+  type SessionGitHubPublicationResult,
+} from "../../packages/gateway-protocol/src/schema/session-github-publication.js";
 import type { PreparedGitHubPublicationIdentity } from "../agents/github-tool-identity.js";
 import type {
   GitHubPublicationExecutionRow,
@@ -8,18 +11,9 @@ import type {
 
 type PublicationFailureCode = Extract<SessionGitHubPublicationResult, { status: "failed" }>["code"];
 
-const PUBLICATION_FAILURE_CODES = new Set<string>([
-  "identity_changed",
-  "identity_unavailable",
-  "session_changed",
-  "workspace_changed",
-  "not_git",
-  "not_github",
-  "no_changes",
-  "push_rejected",
-  "github_rejected",
-  "unavailable",
-]);
+const PUBLICATION_FAILURE_CODES = new Set<string>(
+  SessionGitHubPublicationFailedSchema.properties.code.anyOf.map((code) => code.const),
+);
 
 function publicationFailureCode(value: string): PublicationFailureCode {
   // SAFETY: membership in the closed protocol vocabulary narrows this stored string.
@@ -35,6 +29,7 @@ export function checkSharedWorktreeReceipt(row: GitHubPublicationRow): void {
       idempotencyKey: row.idempotency_key,
       title: row.title ?? undefined,
       body: row.body ?? undefined,
+      draft: row.draft == null ? undefined : row.draft === 1,
     })
   ) {
     throw new Error("GitHub publication receipt is corrupt.");
@@ -84,17 +79,17 @@ export function digestGitHubPublicationRequest(params: {
   idempotencyKey: string;
   title?: string;
   body?: string;
+  draft?: boolean;
 }): string {
-  return createHash("sha256")
-    .update(
-      JSON.stringify({
-        sessionId: params.sessionId,
-        idempotencyKey: params.idempotencyKey,
-        title: params.title ?? null,
-        body: params.body ?? null,
-      }),
-    )
-    .digest("hex");
+  return sha256Hex(
+    JSON.stringify({
+      sessionId: params.sessionId,
+      idempotencyKey: params.idempotencyKey,
+      title: params.title ?? null,
+      body: params.body ?? null,
+      ...(params.draft !== undefined ? { draft: params.draft } : {}),
+    }),
+  );
 }
 
 export function projectGitHubPublicationResult(
@@ -111,22 +106,8 @@ export function projectGitHubPublicationResult(
     | "branch"
     | "error_code"
     | "next_action"
-    | "last_effect"
-    | "effect_state"
   >,
 ): SessionGitHubPublicationResult {
-  const effect: Pick<SessionGitHubPublicationResult, "effect"> =
-    (row.last_effect === "push" || row.last_effect === "pull_request") &&
-    (row.effect_state === "dispatched" || row.effect_state === "observed")
-      ? {
-          effect: {
-            kind: row.last_effect,
-            status: row.effect_state,
-            ...(row.head_commit ? { headCommit: row.head_commit } : {}),
-            ...(row.pull_request_url ? { url: row.pull_request_url } : {}),
-          },
-        }
-      : {};
   const common = {
     requestId: row.request_id,
     publisher: {
@@ -139,8 +120,7 @@ export function projectGitHubPublicationResult(
       accountId: row.identity_account_id,
       login: row.identity_login,
     },
-    ...effect,
-  } satisfies Pick<SessionGitHubPublicationResult, "requestId" | "publisher" | "effect">;
+  } satisfies Pick<SessionGitHubPublicationResult, "requestId" | "publisher">;
   if (row.status === "published" && row.pull_request_url && row.repository && row.branch) {
     return {
       ...common,
@@ -165,7 +145,7 @@ export function projectGitHubPublicationResult(
       ...common,
       status: "needs_confirmation",
       message:
-        "Confirm the original My GitHub account, target, and workspace to continue this interrupted publication. Already-dispatched GitHub effects may have completed; confirmation checks them before retrying.",
+        "Confirm the original My GitHub account, target, and workspace to continue this interrupted publication. A push or pull request from the interrupted attempt may already exist; confirmation checks the branch before retrying.",
     };
   }
   return {
