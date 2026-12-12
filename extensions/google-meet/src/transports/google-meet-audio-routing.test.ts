@@ -1,6 +1,6 @@
 import { runInNewContext } from "node:vm";
 import { JSDOM } from "jsdom";
-import { MeetingPlatformAdapter } from "openclaw/plugin-sdk/meeting-runtime";
+import { MeetingPlatformAdapter } from "astroclaw/plugin-sdk/meeting-runtime";
 import { assert, expect, it, vi } from "vitest";
 import { meetStatusScript } from "./google-meet-page-scripts.js";
 import { GOOGLE_MEET_PLATFORM_ADAPTER } from "./google-meet-platform-adapter.js";
@@ -161,7 +161,11 @@ it.each([
   }
 });
 
-it.each([true, false])("requires current Meet capture ownership (%s)", async (owns) => {
+it.each([
+  [true, "https://meet.google.com/abc-defg-hij"],
+  [true, "https://meet.google.com/meet/abc-defg-hij?hl=en"],
+  [false, "https://meet.google.com/abc-defg-hij"],
+])("requires current Meet capture ownership (%s, %s)", async (owns, href) => {
   const url = "https://meet.google.com/abc-defg-hij";
   const source = GOOGLE_MEET_PLATFORM_ADAPTER.browser.buildAudioCaptureScript?.({
     action: "start",
@@ -171,7 +175,7 @@ it.each([true, false])("requires current Meet capture ownership (%s)", async (ow
   });
   const result = runInNewContext(`(${source})()`, {
     URL,
-    location: { href: url },
+    location: { href },
     window: {
       __openclawMeetAudioSession: owns ? "session-1" : "session-2",
       __openclawMeetPlayback: { early: true },
