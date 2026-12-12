@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import path from "node:path";
 import { openRootFile, root } from "astroclaw/plugin-sdk/file-access-runtime";
+import { memoryImportSourceForPath } from "astroclaw/plugin-sdk/memory-host-markdown";
 import type { OpenClawPluginToolContext } from "astroclaw/plugin-sdk/plugin-entry";
 import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { Check } from "typebox/value";
@@ -17,12 +18,8 @@ export function hasMemorySourceSelection(
 export function assertMemoryImportPathsSelected(scope: unknown, paths: readonly string[]) {
   const sources = hasMemorySourceSelection(scope) ? scope.sources : undefined;
   for (const sourcePath of paths) {
-    const source = sourcePath.startsWith("memory/")
-      ? "daily-notes"
-      : sourcePath === "DREAMS.md"
-        ? "dreams"
-        : "memory-md";
-    if (sources && !sources.includes(source)) {
+    const source = memoryImportSourceForPath(sourcePath);
+    if (!source || (sources && !sources.includes(source))) {
       throw new Error("This source was not selected for the Memory import.");
     }
   }
