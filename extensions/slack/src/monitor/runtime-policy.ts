@@ -7,6 +7,7 @@ import {
 } from "astroclaw/plugin-sdk/allow-from";
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { isDangerousNameMatchingEnabled } from "astroclaw/plugin-sdk/dangerous-name-runtime";
+import { resolveChannelMediaLimit } from "astroclaw/plugin-sdk/media-store";
 import { resolvePromptHistoryLimit } from "astroclaw/plugin-sdk/number-runtime";
 import { resolveTextChunkLimit } from "astroclaw/plugin-sdk/reply-chunking";
 import { normalizeMainKey } from "astroclaw/plugin-sdk/routing";
@@ -97,6 +98,8 @@ export function resolveSlackMonitorPolicy(
     threadInheritParent: slack.thread?.inheritParent ?? false,
     textLimit: resolveTextChunkLimit(cfg, "slack", accountId, { fallbackLimit: SLACK_TEXT_LIMIT }),
     typingReaction: slack.typingReaction?.trim() ?? "",
+    mediaMaxBytes: (slack.mediaMaxMb ?? 20) * 1024 * 1024,
+    mediaLimit: resolveChannelMediaLimit({ cfg, channel: "slack", accountId }),
   };
 }
 
