@@ -1,12 +1,11 @@
 import {
   normalizeModelPricingCatalog,
   normalizeOpenRouterModelPricing,
-} from "openclaw/plugin-sdk/model-catalog-pricing";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/model-catalog-pricing";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export function normalizeCerebrasModelPricing(value: unknown) {
   const pricing = asOptionalRecord(value);
-  // Native cache reads cost the regular input rate unless the feed supplies a tariff.
   return pricing
     ? normalizeOpenRouterModelPricing({
         ...pricing,
