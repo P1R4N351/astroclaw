@@ -1,7 +1,4 @@
-import {
-  GATEWAY_CLIENT_MODES,
-  GATEWAY_CLIENT_NAMES,
-} from "@astroclaw/gateway-protocol/client-info";
+import { GATEWAY_CLIENT_MODES, GATEWAY_CLIENT_NAMES } from "@astroclaw/gateway-protocol/client-info";
 import type { ConnectParams } from "@astroclaw/gateway-protocol/frame-guards";
 import { MIN_NODE_PROTOCOL_VERSION, PROTOCOL_VERSION } from "@astroclaw/gateway-protocol/version";
 
@@ -10,7 +7,6 @@ type NodeClientMetadata = Pick<
   "platform" | "deviceFamily" | "modelIdentifier"
 >;
 
-/** Match the shipped v3 node envelope before signing its metadata. */
 export function resolveNodeProtocolClientMetadata(
   configured: Partial<NodeClientMetadata>,
   defaultPlatform: string,
