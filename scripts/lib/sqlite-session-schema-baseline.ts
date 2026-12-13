@@ -38,6 +38,7 @@ const TARGET_TABLES = new Set([
   "transcript_event_identities",
   "session_transcript_index_state",
   "session_transcript_active_events",
+  "session_transcript_fts_rows",
   "session_transcript_archives",
 ]);
 
@@ -52,7 +53,7 @@ function normalizeIdentifier(value: string): string {
 function splitSqlStatements(sourceSql: string): string[] {
   return sourceSql
     .split(/;\s*(?:\r?\n|$)/u)
-    .map((statement) => statement.trim())
+    .map((statement) => statement.replace(/^(?:\s*--[^\r\n]*(?:\r?\n|$))+/u, "").trim())
     .filter(Boolean);
 }
 
