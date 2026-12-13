@@ -1,4 +1,4 @@
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
 import { expect, it, vi, type Mock } from "vitest";
 
 type DiagnosticTestParams = {
@@ -12,10 +12,8 @@ type DiagnosticTestParams = {
   configure: (logging: boolean, remember?: boolean) => void;
 };
 
-/** Registers trigger-recall diagnostics against the shared plugin hook fixture. */
 export function registerActiveMemoryDiagnosticTests(params: DiagnosticTestParams): void {
   it.each([true])("reports an unconfigured trigger-recall agent (logging=%s)", async (logging) => {
-    // This diagnostic does not exercise the preflight deadline or cold SQLite setup speed.
     vi.useFakeTimers({ toFake: ["Date", "performance", "setTimeout", "clearTimeout"] });
     params.configure(logging);
     const result = await params.runPromptBuild({ prompt: "What do I usually order?" });
