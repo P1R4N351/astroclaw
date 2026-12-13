@@ -1,7 +1,6 @@
 import type { Model } from "@astroclaw/llm-core";
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 
-/** Only an explicit parameter rejection permits resending at a slower tier. */
 export function isResponsesServiceTierRejection(error: unknown): boolean {
   if (!isRecord(error)) {
     return false;
