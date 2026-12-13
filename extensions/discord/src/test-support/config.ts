@@ -1,5 +1,4 @@
-// Discord helper module supports config behavior.
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 
 export const EMPTY_DISCORD_TEST_CONFIG = {} as OpenClawConfig;
 
