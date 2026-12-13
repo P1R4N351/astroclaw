@@ -1,5 +1,4 @@
-// Codex CLI metadata stays lightweight until the command runs.
-import { definePluginEntry, type OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
+import { definePluginEntry, type OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
 
 export function registerCodexCliMetadata(api: OpenClawPluginApi): void {
   api.registerCli(
