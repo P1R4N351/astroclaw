@@ -1,7 +1,6 @@
-// Memory Lancedb helper module supports test helpers behavior.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { resolvePreferredAstroclawTmpDir } from "openclaw/plugin-sdk/temp-path";
+import { resolvePreferredAstroclawTmpDir } from "astroclaw/plugin-sdk/temp-path";
 import { afterEach, beforeEach } from "vitest";
 
 export function installTmpDirHarness(params: { prefix: string }) {
