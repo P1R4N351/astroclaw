@@ -1,7 +1,6 @@
 import { coerceErrorMessage as normalizeErrorMessage } from "@astroclaw/normalization-core/error-coercion";
 import { normalizeLowercaseStringOrEmpty } from "@astroclaw/normalization-core/string-coerce";
 
-/** Gateway pairing RPCs answer an id they do not know with INVALID_REQUEST "unknown <field>". */
 export function isUnknownRequestIdError(
   error: unknown,
   field: "requestId" | "deviceId" = "requestId",
