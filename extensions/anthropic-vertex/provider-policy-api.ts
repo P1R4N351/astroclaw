@@ -1,8 +1,4 @@
-/**
- * Provider-policy API for Anthropic Vertex. Core asks for thinking profiles
- * without importing the provider entry or stream runtime.
- */
-import { resolveClaudeThinkingProfile } from "openclaw/plugin-sdk/claude-model-runtime";
+import { resolveClaudeThinkingProfile } from "astroclaw/plugin-sdk/claude-model-runtime";
 
 export function resolveThinkingProfile(params: {
   provider: string;
