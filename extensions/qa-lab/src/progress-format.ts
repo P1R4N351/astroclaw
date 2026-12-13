@@ -1,4 +1,4 @@
-import { sliceUtf16Safe } from "openclaw/plugin-sdk/text-utility-runtime";
+import { sliceUtf16Safe } from "astroclaw/plugin-sdk/text-utility-runtime";
 import { redactQaGatewayDebugText } from "./gateway-log-redaction.js";
 import type { QaSuiteScenarioResult } from "./suite-types.js";
 
@@ -16,8 +16,6 @@ export function formatQaScenarioFailureSuffix(result: QaSuiteScenarioResult): st
   if (!details) {
     return "";
   }
-  // Redact before flattening or truncating: either could break a secret pattern
-  // or turn untrusted multiline diagnostics into a CI workflow command.
   const sanitized = sanitizeQaProgressValue(redactQaGatewayDebugText(details));
   const bounded = sanitized.length > 512 ? `${sliceUtf16Safe(sanitized, 0, 511)}…` : sanitized;
   return ` — ${bounded}`;
