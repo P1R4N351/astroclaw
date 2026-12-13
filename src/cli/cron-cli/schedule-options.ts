@@ -1,14 +1,19 @@
-// Shared schedule option resolver for cron create/edit commands.
 import { expectDefined } from "@astroclaw/normalization-core/expect";
-import { normalizeOptionalString } from "@astroclaw/normalization-core/string-coerce";
+import { parseStrictPositiveInteger } from "@astroclaw/normalization-core/number-coercion";
+import {
+  normalizeOptionalString,
+  readNonBlankString,
+} from "@astroclaw/normalization-core/string-coerce";
+import { isValidCronExpression } from "../../cron/expression.js";
 import type { CronSchedule } from "../../cron/types.js";
 import { CronCliError } from "./cron-cli-error.js";
 import {
   parseAt,
   parseCronStaggerMs,
   parseCronStreamCommandArgv,
+  parseCronTimezoneOption,
   parsePositiveCronDurationMs,
-} from "./shared.js";
+} from "./input-options.js";
 
 type ScheduleOptionInput = {
   at?: unknown;
@@ -27,30 +32,8 @@ type ScheduleOptionInput = {
   tz?: unknown;
 };
 
-type PositionalScheduleInput = {
-  positionalSchedule?: unknown;
-};
+type NormalizedScheduleOptions = ReturnType<typeof normalizeScheduleOptions>;
 
-type NormalizedScheduleOptions = {
-  at: string;
-  cronExpr: string;
-  every: string;
-  onExitCommand: string;
-  onExitCwd: string | undefined;
-  streamCommand: string[] | undefined;
-  streamCwd: string | undefined;
-  streamCwdSupplied: boolean;
-  streamMode: "line" | "match";
-  streamModeSupplied: boolean;
-  streamMatch: string | undefined;
-  streamMatchSupplied: boolean;
-  streamBatchMs: number | undefined;
-  streamMaxBatchBytes: number | undefined;
-  requestedStaggerMs: number | undefined;
-  tz: string | undefined;
-};
-
-/** Normalized schedule edit request, including patch-only updates for cron metadata. */
 type CronEditScheduleRequest =
   | { kind: "direct"; schedule: CronSchedule }
   | { kind: "patch-existing-cron"; staggerMs: number | undefined; tz: string | undefined }
@@ -64,11 +47,26 @@ type CronEditScheduleRequest =
     }
   | { kind: "none" };
 
-/** A single normalized creation selector resolves or throws during validation. */
-function resolveCronCreateSchedule(options: ScheduleOptionInput): CronSchedule {
+export function resolveCronCreateScheduleFromArgs(
+  options: ScheduleOptionInput & { positionalSchedule?: unknown },
+): CronSchedule {
+  const positionalSchedule = normalizeOptionalString(options.positionalSchedule);
   const normalized = normalizeScheduleOptions(options);
-  if (normalized.onExitCwd && !normalized.onExitCommand) {
-    throw new CronCliError("--on-exit-cwd requires --on-exit.");
+  if (positionalSchedule) {
+    if (countChosenSchedules(normalized) > 0) {
+      throw new CronCliError(
+        "Choose a positional schedule or one of --at, --every, --cron, --on-exit, or --stream-command.",
+      );
+    }
+    normalized.every = /^every\s+(.+)$/iu.exec(positionalSchedule)?.[1]?.trim() ?? "";
+    if (normalized.every) {
+      normalized.cronExpr = "";
+      normalized.at = "";
+    } else {
+      const fields = positionalSchedule.split(/\s+/u).length;
+      normalized.cronExpr = fields === 5 || fields === 6 ? positionalSchedule : "";
+      normalized.at = normalized.cronExpr ? "" : positionalSchedule;
+    }
   }
   const chosen = countChosenSchedules(normalized);
   if (chosen !== 1) {
@@ -79,34 +77,6 @@ function resolveCronCreateSchedule(options: ScheduleOptionInput): CronSchedule {
   return expectDefined(resolveDirectSchedule(normalized), "created cron schedule");
 }
 
-/** Resolve cron creation schedule from either a positional shorthand or explicit flags. */
-export function resolveCronCreateScheduleFromArgs(
-  options: ScheduleOptionInput & PositionalScheduleInput,
-): CronSchedule {
-  const positionalSchedule = normalizeOptionalString(options.positionalSchedule);
-  if (!positionalSchedule) {
-    return resolveCronCreateSchedule(options);
-  }
-  const normalized = normalizeScheduleOptions(options);
-  if (countChosenSchedules(normalized) > 0) {
-    throw new CronCliError(
-      "Choose a positional schedule or one of --at, --every, --cron, --on-exit, or --stream-command.",
-    );
-  }
-  const every = parseEverySchedule(positionalSchedule);
-  return resolveCronCreateSchedule({
-    ...options,
-    at: every
-      ? undefined
-      : looksLikeCronExpression(positionalSchedule)
-        ? undefined
-        : positionalSchedule,
-    cron: looksLikeCronExpression(positionalSchedule) ? positionalSchedule : undefined,
-    every,
-  });
-}
-
-/** Resolve a cron edit request, allowing at most one direct schedule replacement. */
 export function resolveCronEditScheduleRequest(
   options: ScheduleOptionInput,
 ): CronEditScheduleRequest {
@@ -139,14 +109,13 @@ export function resolveCronEditScheduleRequest(
   if (normalized.requestedStaggerMs !== undefined || normalized.tz !== undefined) {
     return {
       kind: "patch-existing-cron",
-      tz: normalized.tz,
+      tz: parseCronTimezoneOption(normalized.tz),
       staggerMs: normalized.requestedStaggerMs,
     };
   }
   return { kind: "none" };
 }
 
-/** Apply stream metadata edits without requiring callers to restate the source argv. */
 export function applyExistingStreamSchedulePatch(
   existingSchedule: CronSchedule,
   request: Extract<CronEditScheduleRequest, { kind: "patch-existing-stream" }>,
@@ -175,7 +144,6 @@ export function applyExistingStreamSchedulePatch(
   };
 }
 
-/** Validate a newly-created stream schedule after edit metadata has been merged. */
 export function validateStreamScheduleMetadata(
   schedule: Extract<CronSchedule, { kind: "stream" }>,
 ): void {
@@ -188,7 +156,6 @@ export function validateStreamScheduleMetadata(
   }
 }
 
-/** Apply `--tz`, `--stagger`, or `--exact` metadata changes to an existing cron schedule. */
 export function applyExistingCronSchedulePatch(
   existingSchedule: CronSchedule,
   request: Extract<CronEditScheduleRequest, { kind: "patch-existing-cron" }>,
@@ -204,39 +171,39 @@ export function applyExistingCronSchedulePatch(
   };
 }
 
-function normalizeScheduleOptions(options: ScheduleOptionInput): NormalizedScheduleOptions {
+function normalizeScheduleOptions(options: ScheduleOptionInput) {
   for (const value of [options.at, options.every, options.cron, options.onExit]) {
     if (typeof value === "string" && !value.trim()) {
       throw new CronCliError("Schedule values must not be blank");
     }
   }
+  const onExitCommand = readNonBlankString(options.onExit) ?? "";
+  const onExitCwd = readNonBlankString(options.onExitCwd);
+  if (onExitCwd && !onExitCommand) {
+    throw new CronCliError("--on-exit-cwd requires --on-exit.");
+  }
   const staggerRaw = normalizeOptionalString(options.stagger) ?? "";
+  if (typeof options.stagger === "string" && !staggerRaw) {
+    throw new CronCliError("Invalid --stagger; use e.g. 30s, 1m, 5m");
+  }
   const useExact = Boolean(options.exact);
   if (staggerRaw && useExact) {
     throw new CronCliError("Choose either --stagger or --exact, not both");
   }
   const streamModeSupplied = options.streamMode !== undefined;
-  const suppliedStreamMode = normalizeOptionalString(options.streamMode);
-  if (streamModeSupplied && !suppliedStreamMode) {
-    throw new CronCliError("--stream-mode must be line or match");
-  }
-  const streamModeRaw = suppliedStreamMode ?? "line";
+  const streamModeRaw =
+    normalizeOptionalString(options.streamMode) ?? (streamModeSupplied ? undefined : "line");
   if (streamModeRaw !== "line" && streamModeRaw !== "match") {
     throw new CronCliError("--stream-mode must be line or match");
   }
+  const streamMode: "line" | "match" = streamModeRaw;
   const parsePositiveInteger = (value: unknown, flag: string): number | undefined => {
-    if (value === undefined) {
-      return undefined;
-    }
-    if (typeof value !== "string" && typeof value !== "number") {
-      throw new CronCliError(`${flag} must be a positive integer`);
-    }
-    const text = String(value).trim();
-    if (!/^\d+$/u.test(text)) {
-      throw new CronCliError(`${flag} must be a positive integer`);
-    }
-    const parsed = Number(text);
-    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    const parsed =
+      (typeof value === "string" || typeof value === "number") &&
+      /^\d+$/u.test(String(value).trim())
+        ? parseStrictPositiveInteger(value)
+        : undefined;
+    if (value !== undefined && parsed === undefined) {
       throw new CronCliError(`${flag} must be a positive integer`);
     }
     return parsed;
@@ -245,12 +212,12 @@ function normalizeScheduleOptions(options: ScheduleOptionInput): NormalizedSched
     at: normalizeOptionalString(options.at) ?? "",
     every: normalizeOptionalString(options.every) ?? "",
     cronExpr: normalizeOptionalString(options.cron) ?? "",
-    onExitCommand: normalizeOptionalString(options.onExit) ?? "",
-    onExitCwd: normalizeOptionalString(options.onExitCwd),
+    onExitCommand,
+    onExitCwd,
     streamCommand: parseCronStreamCommandArgv(options.streamCommand),
-    streamCwd: normalizeOptionalString(options.streamCwd),
+    streamCwd: readNonBlankString(options.streamCwd),
     streamCwdSupplied: options.streamCwd !== undefined,
-    streamMode: streamModeRaw,
+    streamMode,
     streamModeSupplied,
     streamMatch: normalizeOptionalString(options.streamMatch),
     streamMatchSupplied: options.streamMatch !== undefined,
@@ -276,31 +243,18 @@ function hasStreamSchedulePatch(options: NormalizedScheduleOptions): boolean {
 
 function countChosenSchedules(options: NormalizedScheduleOptions): number {
   return [
-    Boolean(options.at),
-    Boolean(options.every),
-    Boolean(options.cronExpr),
-    Boolean(options.onExitCommand),
-    Boolean(options.streamCommand),
+    options.at,
+    options.every,
+    options.cronExpr,
+    options.onExitCommand,
+    options.streamCommand,
   ].filter(Boolean).length;
-}
-
-function parseEverySchedule(value: string): string | undefined {
-  const match = /^every\s+(.+)$/iu.exec(value.trim());
-  return match?.[1]?.trim() || undefined;
-}
-
-function looksLikeCronExpression(value: string): boolean {
-  const parts = value.trim().split(/\s+/u);
-  return parts.length === 5 || parts.length === 6;
 }
 
 function resolveDirectSchedule(
   options: NormalizedScheduleOptions,
   behavior: { deferStreamMetadataValidation?: boolean } = {},
 ): CronSchedule | undefined {
-  if (options.onExitCwd && !options.onExitCommand) {
-    throw new CronCliError("--on-exit-cwd requires --on-exit.");
-  }
   if (hasStreamSchedulePatch(options) && !options.streamCommand) {
     throw new CronCliError("Stream options require --stream-command.");
   }
@@ -313,22 +267,32 @@ function resolveDirectSchedule(
   if (options.at) {
     const atIso = parseAt(options.at, options.tz);
     if (!atIso) {
-      throw new CronCliError("Invalid --at. Use an ISO timestamp or a duration like 20m.");
+      throw new CronCliError(
+        "OpenClaw couldn’t use that run time. Use a date and time like 2030-01-15T09:00:00Z or a delay like 20m.",
+      );
     }
     return { kind: "at", at: atIso };
   }
   if (options.every) {
     const everyMs = parsePositiveCronDurationMs(options.every);
     if (!everyMs) {
-      throw new CronCliError("Invalid --every. Use a duration like 10m, 1h, or 1d.");
+      throw new CronCliError(
+        'OpenClaw couldn’t use that repeat interval. Use --every 10m or, when creating an automation, "every 10m".',
+      );
     }
     return { kind: "every", everyMs };
   }
   if (options.cronExpr) {
+    const tz = parseCronTimezoneOption(options.tz);
+    if (!isValidCronExpression(options.cronExpr, tz)) {
+      throw new CronCliError(
+        `OpenClaw couldn’t use the cron expression “${options.cronExpr}”. For example, "0 7 * * *" means every day at 7:00 AM. Six-field expressions put seconds first.`,
+      );
+    }
     return {
       kind: "cron",
       expr: options.cronExpr,
-      tz: options.tz,
+      tz,
       staggerMs: options.requestedStaggerMs,
     };
   }
