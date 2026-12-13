@@ -1,9 +1,8 @@
-import type { EmbeddedRunAttemptParamsV2 as EmbeddedRunAttemptParams } from "openclaw/plugin-sdk/agent-harness-runtime";
-import type { PluginHookToolContext } from "openclaw/plugin-sdk/types";
+import type { EmbeddedRunAttemptParamsV2 as EmbeddedRunAttemptParams } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import type { PluginHookToolContext } from "astroclaw/plugin-sdk/types";
 
 type CodexHookRequester = NonNullable<PluginHookToolContext["requester"]>;
 
-/** Rebuilds the host-proven requester identity shared by native and bridged tool hooks. */
 export function buildCodexHookRequester(
   params: Pick<
     EmbeddedRunAttemptParams,
