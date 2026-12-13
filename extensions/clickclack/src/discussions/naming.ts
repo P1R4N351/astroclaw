@@ -1,6 +1,6 @@
-import type { PluginRuntime } from "openclaw/plugin-sdk/core";
-import { sha256Hex } from "openclaw/plugin-sdk/node-crypto-runtime";
-import { truncateCodePoints } from "openclaw/plugin-sdk/text-utility-runtime";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/core";
+import { sha256Hex } from "astroclaw/plugin-sdk/node-crypto-runtime";
+import { truncateCodePoints } from "astroclaw/plugin-sdk/text-utility-runtime";
 
 function shortSessionHash(sessionKey: string): string {
   return sha256Hex(sessionKey).slice(0, 32);
@@ -20,8 +20,6 @@ function slugifyLabel(label: string): string {
 export function fallbackDiscussionLabel(sessionKey: string, agentId?: string): string {
   const agentSegment = agentId?.trim() ? slugifyLabel(agentId) : "";
   const hash = shortSessionHash(sessionKey).slice(0, 8);
-  // Channel identity lives in external_ref/channelId; this short name is display-only.
-  // resolveAvailableChannelName suffixes collisions instead of relying on a long hash.
   return `s-${agentSegment ? `${agentSegment}-` : ""}${hash}`;
 }
 
@@ -30,7 +28,6 @@ export function resolveDiscussionLabel(
   sessionKey: string,
   agentId?: string,
 ): string {
-  // Keep this entry-only prefix aligned with deriveSessionTitle in src/gateway/session-utils-core.ts.
   return (
     entry.label?.trim() ||
     entry.displayName?.trim() ||
@@ -40,8 +37,6 @@ export function resolveDiscussionLabel(
 }
 
 export function truncateDiscussionDisplayTitle(label: string): string {
-  // Mirror the server's normalization (trim after the 200-rune cut) so the
-  // display_title equality assertions cannot fail on a whitespace boundary.
   return truncateCodePoints(label, 200).trim();
 }
 
