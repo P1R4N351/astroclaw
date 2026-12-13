@@ -282,9 +282,6 @@ async function openCardDetails(page: Page) {
   await page.getByRole("dialog", { name: card.title, exact: true }).waitFor();
 }
 
-// Production recipes: pages/plugins/{plugin-skills,plugin-overview,plugins-runtime},
-// pages/templates/creator-review, e2e/device-token-reconnect, pages/workboard/workboard.
-// Pairing, Goal, and memory fixtures follow their scoped owner tests and real UI actions.
 export const finalDialogScenes: Scene[] = [
   {
     ...plugin,
@@ -376,8 +373,6 @@ export const finalDialogScenes: Scene[] = [
       },
     },
     prepare: async (page) => {
-      // The creator route hands off to chat. Use the public SPA navigation entry,
-      // so the outer census does not wait for a route that intentionally redirects.
       await page.evaluate(
         (id) =>
           window.openclawControlUi!.navigate("templates", {
@@ -452,33 +447,28 @@ export const finalDialogScenes: Scene[] = [
       await page.locator(".workboard-filter-popover__panel").waitFor();
     },
   },
-  ...(["edit", "delete"] as const).map(
-    (kind): Scene => ({
-      route: board.route,
-      path: board.path,
-      ready: board.ready,
-      id: `dialog-workboard-bulk-${kind}`,
-      label: `Workboard bulk ${kind}`,
-      scenario: boardScenario,
-      prepare: async (page) => {
-        const target = page.locator(".workboard-card").filter({ hasText: card.title });
-        await target.press("Shift+Enter");
-        const selection = page.locator(".workboard-selection");
-        await selection
-          .getByRole("button", {
-            name: kind === "edit" ? "Edit properties" : "Delete",
-            exact: true,
-          })
-          .click();
-        const dialog = page.locator(".workboard-bulk-dialog");
-        await dialog.waitFor();
-        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-        await dialog.waitFor({ state: "detached" });
-        await selection.getByRole("button", { name: "Clear selection", exact: true }).click();
-        await selection.waitFor({ state: "detached" });
-      },
-    }),
-  ),
+  ...(["edit", "delete"] as const).map((kind): Scene => ({
+    route: board.route,
+    path: board.path,
+    ready: board.ready,
+    id: `dialog-workboard-bulk-${kind}`,
+    label: `Workboard bulk ${kind}`,
+    scenario: boardScenario,
+    prepare: async (page) => {
+      const target = page.locator(".workboard-card").filter({ hasText: card.title });
+      await target.press("Shift+Enter");
+      const selection = page.locator(".workboard-selection");
+      await selection
+        .getByRole("button", { name: kind === "edit" ? "Edit properties" : "Delete", exact: true })
+        .click();
+      const dialog = page.locator(".workboard-bulk-dialog");
+      await dialog.waitFor();
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await dialog.waitFor({ state: "detached" });
+      await selection.getByRole("button", { name: "Clear selection", exact: true }).click();
+      await selection.waitFor({ state: "detached" });
+    },
+  })),
   {
     ...board,
     id: "dialog-workboard-labels",
@@ -681,8 +671,6 @@ export const finalDialogScenes: Scene[] = [
       await page
         .locator('.chat-inline-approval [data-approval-id="retention-full-approval"]')
         .waitFor();
-      // app-shell-chrome listens on window; this documented event also exercises
-      // its lazy registration/replay path rather than mounting the renderer here.
       await page.evaluate(() => window.dispatchEvent(new CustomEvent("openclaw:approvals-open")));
       const modal = page.locator("openclaw-exec-approval openclaw-modal-dialog");
       await modal.locator(".exec-approval-modal-stack").waitFor();
