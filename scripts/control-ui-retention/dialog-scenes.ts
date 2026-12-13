@@ -32,8 +32,6 @@ const skills = {
 const [ownSkill, sharedSkill, teamSkill] = buildSkillLibraryMock();
 const banner = readFileSync(new URL("../../docs/assets/openclaw-banner-dark.png", import.meta.url));
 
-// These fixtures and controls come from the corresponding production E2E suites.
-// Keep drafts pristine: the enclosing census dismisses twice, then retires the route.
 const groupScenario: ControlUiMockGatewayScenario = {
   sessionGroups: ["Client work"],
   sessions: baseScenario.sessions?.map((session) => ({ ...session, category: "Client work" })),
@@ -178,7 +176,6 @@ export const dialogScenes: Scene[] = [
       await sidebar.locator(".sidebar-agent-card__main").click();
       await sidebar.locator('[data-value="command:new-agent"]').click();
       await page.locator(".agent-create-dialog").waitFor();
-      // The dismissed picker leaves the pointer over a sidebar hovercard target.
       await page.mouse.move(0, 0);
     },
   },
@@ -382,21 +379,19 @@ export const dialogScenes: Scene[] = [
         .waitFor();
     },
   },
-  ...(["Add", "Bulk Add"] as const).map(
-    (label): Scene => ({
-      route: secrets.route,
-      path: secrets.path,
-      ready: secrets.ready,
-      id: `dialog-secret-${label === "Add" ? "add" : "bulk"}`,
-      label: `Secret ${label}`,
-      scenario: secretScenario,
-      prepare: async (page) => {
-        await page.getByRole("button", { name: label, exact: true }).click();
-        await page.getByRole("dialog", { name: label, exact: true }).waitFor();
-        await page.locator(".secrets-store-dialog__actions").waitFor();
-      },
-    }),
-  ),
+  ...(["Add", "Bulk Add"] as const).map((label): Scene => ({
+    route: secrets.route,
+    path: secrets.path,
+    ready: secrets.ready,
+    id: `dialog-secret-${label === "Add" ? "add" : "bulk"}`,
+    label: `Secret ${label}`,
+    scenario: secretScenario,
+    prepare: async (page) => {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      await page.getByRole("dialog", { name: label, exact: true }).waitFor();
+      await page.locator(".secrets-store-dialog__actions").waitFor();
+    },
+  })),
   {
     ...secrets,
     id: "dialog-secret-edit",
@@ -412,23 +407,21 @@ export const dialogScenes: Scene[] = [
       await page.locator(".secrets-store-dialog__actions").waitFor();
     },
   },
-  ...(["Create skill", "Import skill"] as const).map(
-    (label): Scene => ({
-      route: skills.route,
-      path: skills.path,
-      ready: skills.ready,
-      id: `dialog-skill-${label === "Create skill" ? "create" : "import"}`,
-      label,
-      scenario: skillScenario,
-      prepare: async (page) => {
-        await page.getByRole("button", { name: label, exact: true }).click();
-        await page
-          .locator("openclaw-modal-dialog")
-          .getByLabel("Skill name", { exact: true })
-          .waitFor();
-      },
-    }),
-  ),
+  ...(["Create skill", "Import skill"] as const).map((label): Scene => ({
+    route: skills.route,
+    path: skills.path,
+    ready: skills.ready,
+    id: `dialog-skill-${label === "Create skill" ? "create" : "import"}`,
+    label,
+    scenario: skillScenario,
+    prepare: async (page) => {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      await page
+        .locator("openclaw-modal-dialog")
+        .getByLabel("Skill name", { exact: true })
+        .waitFor();
+    },
+  })),
   {
     ...skills,
     id: "dialog-skill-detail",
