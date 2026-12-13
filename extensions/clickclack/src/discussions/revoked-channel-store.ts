@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import type { PluginRuntime } from "openclaw/plugin-sdk/core";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/core";
+import { preparePluginStateRead } from "astroclaw/plugin-sdk/plugin-state-runtime";
 import type {
   PluginStateKeyedStore,
   PluginStateSyncKeyedStore,
-} from "openclaw/plugin-sdk/plugin-state-runtime";
+} from "astroclaw/plugin-sdk/plugin-state-runtime";
 import {
   getClickClackDiscussionBindingStore,
   type ClickClackDiscussionBinding,
@@ -14,7 +16,6 @@ type RevokedDiscussionChannel = {
   serverBaseUrl: string;
   channelId: string;
   revokedAt: number;
-  /** Cleanup revokes its captured owner; legacy and unbound-channel markers revoke the room. */
   binding?: ClickClackDiscussionBinding;
 };
 
@@ -23,7 +24,6 @@ const MAX_REVOKED_CHANNELS = 100_000;
 const STORE_OPTIONS = {
   namespace: REVOKED_CHANNELS_NAMESPACE,
   maxEntries: MAX_REVOKED_CHANNELS,
-  // Retain evidence for channels that could not be archived; never evict authority.
   overflowPolicy: "reject-new",
 } as const;
 const storesByRuntime = new WeakMap<
@@ -34,9 +34,33 @@ const nativeStoresByRuntime = new WeakMap<
   PluginRuntime,
   PluginStateSyncKeyedStore<RevokedDiscussionChannel>
 >();
+const legacyAdoptionsByRuntime = new WeakMap<PluginRuntime, Promise<void>>();
+const legacyAdoptedRuntimes = new WeakSet<PluginRuntime>();
 
 function revokedChannelKey(params: { serverBaseUrl: string; channelId: string }): string {
-  return [params.serverBaseUrl.replace(/\/+$/u, ""), params.channelId].join("\0");
+  return createHash("sha256")
+    .update(JSON.stringify([params.serverBaseUrl.replace(/\/+$/u, ""), params.channelId]), "utf8")
+    .digest("hex")
+    .slice(0, 32);
+}
+
+export function adoptLegacyMarkers(runtime: PluginRuntime): Promise<void> {
+  let adoption = legacyAdoptionsByRuntime.get(runtime);
+  if (!adoption) {
+    adoption = (async () => {
+      const store = getStore(runtime);
+      for (const entry of await store.entries()) {
+        if (entry.key.includes("\0")) {
+          await store.registerIfAbsent(revokedChannelKey(entry.value), entry.value);
+          await store.delete(entry.key);
+        }
+      }
+      legacyAdoptedRuntimes.add(runtime);
+    })();
+    adoption.catch(() => legacyAdoptionsByRuntime.delete(runtime));
+    legacyAdoptionsByRuntime.set(runtime, adoption);
+  }
+  return adoption;
 }
 
 function getStore(runtime: PluginRuntime): PluginStateKeyedStore<RevokedDiscussionChannel, 2> {
@@ -49,7 +73,6 @@ function getStore(runtime: PluginRuntime): PluginStateKeyedStore<RevokedDiscussi
   return created;
 }
 
-/** Records managed ownership before its live binding is released. */
 export async function markClickClackDiscussionChannelRevoked(
   runtime: PluginRuntime,
   sessionKey: string,
@@ -63,16 +86,15 @@ export async function markClickClackDiscussionChannelRevoked(
     revokedAt: Date.now(),
     binding,
   };
+  await adoptLegacyMarkers(runtime);
   const bindings = getClickClackDiscussionBindingStore(runtime);
   for (;;) {
     const owner = await bindings.observeCurrent(sessionKey);
     const isCurrent = isDeepStrictEqual(owner.binding, binding);
     const observed = await getStore(runtime).observe(revokedChannelKey(value));
-    // A legacy or quarantine marker revokes the whole channel and must never be narrowed.
     if (observed.value && !observed.value.binding) {
       return isCurrent;
     }
-    // Obsolete cleanup may record an unmarked old channel, but cannot replace newer evidence.
     if (!isCurrent && observed.value) {
       return false;
     }
@@ -124,6 +146,7 @@ export async function markClickClackDiscussionChannelIdentityRevoked(params: {
     channelId: params.channelId,
     revokedAt: Date.now(),
   };
+  await adoptLegacyMarkers(params.runtime);
   await getStore(params.runtime).register(revokedChannelKey(value), value);
 }
 
@@ -132,17 +155,19 @@ export async function clearClickClackDiscussionChannelRevoked(params: {
   serverBaseUrl: string;
   channelId: string;
 }): Promise<void> {
+  await adoptLegacyMarkers(params.runtime);
   await getStore(params.runtime).delete(revokedChannelKey(params));
 }
 
-/** Distinguishes a released managed channel from a genuinely ordinary channel. */
 export function isClickClackDiscussionChannelRevoked(params: {
   runtime: PluginRuntime;
   serverBaseUrl: string;
   channelId: string;
   binding?: ClickClackDiscussionBinding;
 }): boolean {
-  // Final tool/disclosure authority must observe released synchronous SDK writes.
+  if (!legacyAdoptedRuntimes.has(params.runtime)) {
+    return true;
+  }
   let store = nativeStoresByRuntime.get(params.runtime);
   if (!store) {
     store = params.runtime.state.openSyncKeyedStore<RevokedDiscussionChannel>(STORE_OPTIONS);
@@ -151,12 +176,33 @@ export function isClickClackDiscussionChannelRevoked(params: {
   return revocationApplies(store.lookup(revokedChannelKey(params)), params.binding);
 }
 
+export async function prepareClickClackDiscussionChannelRevocation(params: {
+  runtime: PluginRuntime;
+  serverBaseUrl: string;
+  channelId: string;
+}) {
+  await adoptLegacyMarkers(params.runtime);
+  const facts = await preparePluginStateRead(getStore(params.runtime), revokedChannelKey(params));
+  return {
+    isRevoked: (binding?: ClickClackDiscussionBinding) => {
+      if (binding && revokedChannelKey(binding) !== revokedChannelKey(params)) {
+        return true;
+      }
+      return facts
+        ? revocationApplies(facts.read(), binding)
+        : isClickClackDiscussionChannelRevoked({ ...params, binding });
+    },
+    release: () => facts?.release(),
+  };
+}
+
 export async function isClickClackDiscussionChannelRevokedAsync(params: {
   runtime: PluginRuntime;
   serverBaseUrl: string;
   channelId: string;
   binding?: ClickClackDiscussionBinding;
 }): Promise<boolean> {
+  await adoptLegacyMarkers(params.runtime);
   return revocationApplies(
     await getStore(params.runtime).lookup(revokedChannelKey(params)),
     params.binding,
