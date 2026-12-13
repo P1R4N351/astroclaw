@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { withOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+import { withOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { expect, it, vi } from "vitest";
 import type { OpenClawPluginServiceContext } from "../runtime-api.js";
 import { createEmptyAcpxKeyedStore } from "./empty-keyed-store.test-support.js";
@@ -36,7 +36,6 @@ it.each([
       const adapter = path.join(state.root, "adapter.mjs");
       const peer = path.join(state.root, "peer");
       await fs.mkdir(peer);
-      // Record names only, never values, then hand off to the real fixture agent.
       await fs.writeFile(
         adapter,
         `import fs from "node:fs/promises";
@@ -75,7 +74,6 @@ await import(${JSON.stringify(pathToFileURL(ownerAgentScript).href)});
           .trim()
           .split("\n")
           .map((line) => JSON.parse(line));
-        // Startup probe and session launch both use the configured policy.
         expect(inherited).toEqual([expected, expected]);
       } finally {
         await service.stop?.(ctx);
