@@ -1,6 +1,3 @@
-/**
- * Test mocks that pin Browser SSRF DNS lookups to a public example address.
- */
 import { vi } from "vitest";
 
 const lookupFn = vi.hoisted(() => async (_hostname: string, options?: { all?: boolean }) => {
@@ -8,9 +5,9 @@ const lookupFn = vi.hoisted(() => async (_hostname: string, options?: { all?: bo
   return options?.all === true ? [result] : result;
 });
 
-vi.mock("openclaw/plugin-sdk/security-runtime", async () => {
-  const actual = await vi.importActual<typeof import("openclaw/plugin-sdk/security-runtime")>(
-    "openclaw/plugin-sdk/security-runtime",
+vi.mock("astroclaw/plugin-sdk/security-runtime", async () => {
+  const actual = await vi.importActual<typeof import("astroclaw/plugin-sdk/security-runtime")>(
+    "astroclaw/plugin-sdk/security-runtime",
   );
   return {
     ...actual,
