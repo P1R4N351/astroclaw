@@ -1,9 +1,8 @@
-// STT live audio tests validate live speech-to-text audio fixtures.
 import {
   expectOpenClawLiveTranscriptMarker,
   normalizeTranscriptForMatch,
   OPENCLAW_LIVE_TRANSCRIPT_MARKER_RE,
-} from "openclaw/plugin-sdk/provider-test-contracts";
+} from "astroclaw/plugin-sdk/provider-test-contracts";
 import { describe, expect, it } from "vitest";
 
 describe("normalizeTranscriptForMatch", () => {
