@@ -1,5 +1,3 @@
-// Production plugin renderers with synthetic Gateway data. Build/snapshot assets separately.
-// Example: node --import ./scripts/tsx.mjs scripts/bench-plugin-views.ts --plugin-root .artifacts/plugin-views/base --compare-plugin-root .artifacts/plugin-views/head --pairs 10
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -42,6 +40,7 @@ import {
   exerciseRemainingPlugin,
   remainingPluginReady,
 } from "./lib/plugin-view-benchmark-flows.ts";
+import { runPluginViewLeakCheck } from "./lib/plugin-view-leak-check.ts";
 
 const { values } = parseArgs({
   options: {
@@ -63,6 +62,7 @@ const { values } = parseArgs({
     coverage: { type: "boolean", default: false },
     "thread-cpu-time": { type: "boolean", default: false },
     "loads-only": { type: "boolean", default: false },
+    "leak-rounds": { type: "string", default: "0" },
     "whatsapp-locale-proof": { type: "boolean", default: false },
   },
 });
@@ -71,6 +71,7 @@ const pairOffset = Number(values["pair-offset"]);
 const cardCount = Number(values.cards);
 const itemCount = Number(values.items);
 const columnCount = Number(values.columns);
+const leakRounds = Number(values["leak-rounds"]);
 const windowedVariants = new Set(
   values["windowed-variants"].split(",").filter(Boolean).map(Number),
 );
@@ -87,6 +88,13 @@ if (
   itemCount < 50 ||
   itemCount > 1000 ||
   ![6, 9].includes(columnCount) ||
+  !Number.isInteger(leakRounds) ||
+  leakRounds < 0 ||
+  (leakRounds > 0 &&
+    (values.trace ||
+      values.coverage ||
+      values["loads-only"] ||
+      pluginIds.some((id) => id !== "workboard" && id !== "mcp-relay"))) ||
   [...windowedVariants].some((variant) => !Number.isInteger(variant) || variant < 0) ||
   pluginIds.some(
     (id) => !["workboard", "memory-core", "nostr", ...remainingPluginIds].includes(id),
@@ -179,7 +187,6 @@ function createWorkboardFixture(fixtureTime: number) {
     () => [],
   );
   if (linkedDependencies) {
-    // Its child with root zero clears when root zero finishes.
     cardStatuses[rootCount - 1] = "done";
     for (let child = rootCount; child < cardCount; child++) {
       const ordinal = child - rootCount;
@@ -512,7 +519,6 @@ try {
           const bundle = bundles[variant]!;
           const asset = bundle.plugins.get(plugin)!;
           const prefix = `${plugin}-${profile}-${pair + 1}-${variant}`;
-          // A fresh process keeps browser caches and renderer ownership out of AB order.
           const browser = await chromium.launch({
             executablePath: resolvePlaywrightChromiumExecutablePath(chromium.executablePath()),
             headless: true,
@@ -657,7 +663,6 @@ try {
             }
             if (profile === "remote") {
               await page.addInitScript(() => {
-                // The fixture transport has no network; add the full RTT at delivery.
                 const prototype = WebSocket.prototype as WebSocket & {
                   deliver: (frame: unknown) => void;
                 };
@@ -743,7 +748,7 @@ try {
               const after = await metrics(cdp);
               const requestsAfter = await requestCounts();
               const longTasks = await page.evaluate(
-                ({ navigation: isNavigation, start: startMark }) => {
+                ({ navigation: isNavigation, start: startMark, end: endMark }) => {
                   const state = (
                     window as Window & {
                       pluginBenchmark?: { longTasks: Array<{ start: number; duration: number }> };
@@ -752,13 +757,14 @@ try {
                   const boundary = isNavigation
                     ? 0
                     : (performance.getEntriesByName(startMark)[0]?.startTime ?? 0);
+                  const endBoundary = performance.getEntriesByName(endMark)[0]!.startTime;
                   return (
                     state?.longTasks
-                      .filter((entry) => entry.start >= boundary)
+                      .filter((entry) => entry.start >= boundary && entry.start < endBoundary)
                       .map((entry) => entry.duration) ?? []
                   );
                 },
-                { navigation, start },
+                { navigation, start, end },
               );
               const measured: Step = {
                 id,
@@ -939,7 +945,6 @@ try {
                 window.dispatchEvent(new PopStateEvent("popstate"));
               }, pathname);
             };
-            // Let native prefetch finish before New Session can remove itself from pending.
             await expect.poll(() => navigationManifest !== undefined).toBe(true);
             const manifest = await navigationManifest!;
             if (manifest.error) {
@@ -1013,7 +1018,6 @@ try {
                 readiness.route?.matches.some((match) => match.routeId === "new-session")
               );
             });
-            // Finish the warm-up route's admitted lazy renderer before measuring the remount.
             await expect(
               page.locator("openclaw-new-session-page openclaw-lobster-pet"),
             ).toHaveCount(1);
@@ -1031,7 +1035,111 @@ try {
             if (values.coverage) {
               sample.warmCoverage = await stopCoverage("warm");
             }
+            if (leakRounds > 0) {
+              sample.pluginObservations = {
+                leakCheck: await runPluginViewLeakCheck({
+                  page,
+                  cdp,
+                  outputDir: path.join(output, `${prefix}-leak`),
+                  rounds: leakRounds,
+                  updatesPerRound: 50,
+                  metadata: { plugin, profile, root: bundle.root, browser: sample.browserVersion },
+                  open: async () => {
+                    await navigate(`/${route}`);
+                    await ready();
+                  },
+                  close: async () => {
+                    await navigate("/new");
+                    await expect(
+                      page.locator(".workboard-board--page, .mcp-connected-apps"),
+                    ).toHaveCount(0);
+                    await expect(page.locator(".new-session-page__message")).toBeEditable();
+                  },
+                  settle: async () => {
+                    await frames(page);
+                  },
+                  update: async (sequence) => {
+                    if (plugin === "workboard") {
+                      const title = `Leak cycle ${sequence}`;
+                      const cards = seed.cards.map((card, index) =>
+                        index === 0
+                          ? { ...card, title, updatedAt: card.updatedAt + sequence }
+                          : card,
+                      );
+                      await page.evaluate(
+                        (payload) => {
+                          const fixtureGateway = (
+                            window as Window & {
+                              openclawControlUiE2eGateway?: ControlUiMockGateway;
+                            }
+                          ).openclawControlUiE2eGateway!;
+                          fixtureGateway.setRequestHandler("workboard.cards.list", ({ respond }) =>
+                            respond(payload),
+                          );
+                        },
+                        { cards, statuses, boards: seed.boards },
+                      );
+                      await gateway.emitGatewayEvent("plugin.workboard.changed", {
+                        epoch: "benchmark-leak",
+                        revision: sequence,
+                      });
+                      await expect(page.locator('[data-card-id="bench-0"] h3')).toHaveText(title);
+                    } else if (remainingFixture?.plugin === "mcp-relay") {
+                      const name = `Leak cycle ${sequence}`;
+                      const snapshot = {
+                        ...remainingFixture.snapshot,
+                        grants: remainingFixture.snapshot.grants.map((grant, index) =>
+                          index === 1 ? { ...grant, clientName: name } : grant,
+                        ),
+                      };
+                      await page.evaluate((payload) => {
+                        const fixtureGateway = (
+                          window as Window & {
+                            openclawControlUiE2eGateway?: ControlUiMockGateway;
+                          }
+                        ).openclawControlUiE2eGateway!;
+                        fixtureGateway.setRequestHandler("mcp-relay.grants", ({ respond }) =>
+                          respond(payload),
+                        );
+                      }, snapshot);
+                      await page.getByRole("button", { name: "Refresh", exact: true }).click();
+                      await expect(page.locator(".mcp-connected-apps__grant h2").nth(1)).toHaveText(
+                        name,
+                      );
+                      await gateway.emitGatewayEvent("chat.metadata.changed", {
+                        agentId: "main",
+                        usageUpdatedAt: remainingFixture.now + sequence,
+                      });
+                      await page.waitForFunction(
+                        (expected) =>
+                          (
+                            window as Window & {
+                              pluginBenchmarkMcpDelivery?: { usageUpdatedAt: number };
+                            }
+                          ).pluginBenchmarkMcpDelivery?.usageUpdatedAt === expected,
+                        remainingFixture.now + sequence,
+                      );
+                      await frames(page);
+                    }
+                  },
+                }),
+              };
+              if (plugin === "mcp-relay") {
+                await page.locator(".new-session-page__message").focus();
+                await expect(page.locator(".new-session-page__message")).toBeFocused();
+                await frames(page);
+                await cdp.send("HeapProfiler.collectGarbage");
+                await cdp.send("HeapProfiler.collectGarbage");
+                sample.pluginObservations.afterHostFocus = {
+                  heap: await cdp.send("Runtime.getHeapUsage"),
+                  dom: await cdp.send("Memory.getDOMCounters"),
+                };
+              }
+              sample.status = "passed";
+              continue;
+            }
             if (plugin === "workboard" && !values["loads-only"]) {
+              const toolbar = page.locator(".workboard-toolbar");
               const menuTrigger = page.locator(".workboard-card__menu-trigger").nth(1);
               await menuTrigger.focus();
               await step("open-menu", async () => {
@@ -1045,17 +1153,17 @@ try {
               await page.keyboard.press("Escape");
               await expect(menuTrigger).toBeFocused();
               await step("search", async () => {
-                await page.getByRole("button", { name: "Search cards", exact: true }).click();
-                await page
+                await toolbar.getByRole("button", { name: "Search cards", exact: true }).click();
+                await toolbar
                   .getByRole("searchbox", { name: "Search cards" })
                   .fill("Benchmark card 000");
                 await assertWorkboardCards(seed.cards.filter((card) => card.id === "bench-0"));
               });
               await step("clear-search", async () => {
-                await page.getByRole("searchbox", { name: "Search cards" }).fill("");
+                await toolbar.getByRole("searchbox", { name: "Search cards" }).fill("");
                 await assertWorkboardCards(seed.cards);
               });
-              await page.getByRole("button", { name: "Filters", exact: true }).click();
+              await toolbar.getByRole("button", { name: "Filters", exact: true }).click();
               await step("filter-priority", async () => {
                 await page
                   .locator(
@@ -1064,7 +1172,7 @@ try {
                   .check();
                 await assertWorkboardCards(seed.cards.filter((card) => card.priority === "high"));
               });
-              await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+              await toolbar.getByRole("button", { name: "Clear filters", exact: true }).click();
               await assertWorkboardCards(seed.cards);
               await page.keyboard.press("Escape");
               await step("select", async () => {
@@ -1097,7 +1205,11 @@ try {
                   await expect(dependencies.nth(1)).toContainText("Benchmark card 001");
                 }
               });
-              await page.keyboard.press("Escape");
+              await step("close-card", async () => {
+                await page.keyboard.press("Escape");
+                await expect(page.locator(".workboard-detail")).toHaveCount(0);
+                await expect(cardToOpen).toBeFocused();
+              });
               const source = page
                 .locator(".workboard-column")
                 .nth(0)
@@ -1298,7 +1410,6 @@ try {
                     mounted.has(card.id) &&
                     !mounted.has(columnCards[index + 1]!.id),
                 );
-                // Full-render baselines have no window edge; exercise their middle adjacent pair.
                 const from =
                   columnCards[boundary < 0 ? Math.floor(columnCards.length / 2) : boundary]!;
                 const next = columnCards[columnCards.indexOf(from) + 1]!;
@@ -1343,7 +1454,6 @@ try {
                 const viewport = page.locator(
                   `.workboard-column--${middle.status} .workboard-column__cards`,
                 );
-                // The modal makes the board inert; move its scrollport to exercise deferred return.
                 await viewport.evaluate((element) => {
                   element.scrollTop = element.scrollHeight;
                 });
@@ -1431,16 +1541,20 @@ try {
                       node.callFrame.url.includes(`/plugins/control-ui/${plugin}/`) ||
                       node.callFrame.url.includes(`/assets/plugins/${plugin}/`),
                   )?.callFrame.url ?? asset.descriptor.entryUrl;
-                const mapped = await mapColdLoadCpuProfile(cpuProfile, {
+                const pluginMapped = await mapColdLoadCpuProfile(cpuProfile, {
                   assetBaseUrl: new URL(".", new URL(pluginFrame, server.baseUrl)).href,
                   assetDirectory: asset.directory,
+                });
+                const mapped = await mapColdLoadCpuProfile(pluginMapped.profile, {
+                  assetBaseUrl: new URL("assets/", server.baseUrl).href,
+                  assetDirectory: path.join(values["bundle-dir"], "assets"),
                 });
                 await writeFile(
                   path.join(output, `${prefix}-cpu.json`),
                   JSON.stringify(
                     {
-                      mappedFrames: mapped.mappedFrames,
-                      unmappedFrames: mapped.unmappedFrames,
+                      mappedFrames: pluginMapped.mappedFrames + mapped.mappedFrames,
+                      unmappedFrames: pluginMapped.unmappedFrames + mapped.unmappedFrames,
                       ...summarizeCpuProfile(mapped.profile, { includeTables: true }),
                     },
                     null,
