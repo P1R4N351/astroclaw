@@ -1,10 +1,10 @@
-import { createAccountListHelpers, mergeAccountConfig } from "openclaw/plugin-sdk/account-helpers";
+import { createAccountListHelpers, mergeAccountConfig } from "astroclaw/plugin-sdk/account-helpers";
 import {
   DEFAULT_ACCOUNT_ID,
   normalizeAccountId,
   normalizeOptionalAccountId,
-} from "openclaw/plugin-sdk/account-id";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+} from "astroclaw/plugin-sdk/account-id";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { BuzzAccountIdSchema, type BuzzConfig, type BuzzConfigInput } from "./config-schema.js";
 import { parseBuzzTarget } from "./target.js";
 
@@ -39,7 +39,6 @@ export function resolveBuzzAccountConfig(params: {
   const allowEnv =
     accountId === DEFAULT_ACCOUNT_ID && !Object.hasOwn(root.accounts ?? {}, accountId);
   const account = allowEnv ? undefined : root.accounts?.[accountId];
-  // Nested accounts own complete identities and room selection; only policy inherits.
   const merged = mergeAccountConfig<BuzzConfigInput>({
     channelConfig: root,
     accountConfig: account,
