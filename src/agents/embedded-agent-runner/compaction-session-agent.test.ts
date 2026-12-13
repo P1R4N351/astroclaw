@@ -1,4 +1,4 @@
-import type { Model } from "openclaw/plugin-sdk/llm";
+import type { Model } from "astroclaw/plugin-sdk/llm";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   initializeGlobalHookRunner,
@@ -31,7 +31,6 @@ vi.mock("../../plugins/provider-hook-runtime.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../plugins/provider-hook-runtime.js")>()),
   getModelProviderRuntimePluginHandle: () => undefined,
 }));
-// Provider/config payload shaping wraps the gate, as on a turn, so the gate sees its output.
 vi.mock("./extra-params.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./extra-params.js")>()),
   applyExtraParamsToAgent: (agent: { streamFn: StreamFn }) => {
