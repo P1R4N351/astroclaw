@@ -1,13 +1,10 @@
-/**
- * Zod-backed config schema for ClickClack channel accounts.
- */
 import {
   buildChannelAllowBotsSchema,
   buildChannelConfigSchema,
   buildMultiAccountChannelSchema,
   ChannelBotLoopProtectionSchema,
-} from "openclaw/plugin-sdk/channel-config-schema";
-import { buildSecretInputSchema } from "openclaw/plugin-sdk/secret-input";
+} from "astroclaw/plugin-sdk/channel-config-schema";
+import { buildSecretInputSchema } from "astroclaw/plugin-sdk/secret-input";
 import { z } from "zod";
 
 const ClickClackAccountConfigSchema = z
@@ -37,6 +34,7 @@ const ClickClackAccountConfigSchema = z
     nativeProgress: z.boolean().optional(),
     commandMenu: z.boolean().optional(),
     requireMention: z.boolean().optional(),
+    requireMentionInBotThreads: z.boolean().optional(),
     mentionPatterns: z.array(z.string()).optional(),
     groups: z
       .record(
@@ -44,6 +42,7 @@ const ClickClackAccountConfigSchema = z
         z
           .object({
             requireMention: z.boolean().optional(),
+            requireMentionInBotThreads: z.boolean().optional(),
             mentionPatterns: z.array(z.string()).optional(),
             allowBots: buildChannelAllowBotsSchema({ allowMentions: true }),
             botLoopProtection: ChannelBotLoopProtectionSchema.optional(),
@@ -72,8 +71,23 @@ const ClickClackConfigSchema = buildMultiAccountChannelSchema(
 
 export type ClickClackConfigInput = z.input<typeof ClickClackConfigSchema>;
 
-/**
- * Config schema exported to core so `openclaw doctor` and config validation
- * understand both default and named ClickClack accounts.
- */
-export const clickClackConfigSchema = buildChannelConfigSchema(ClickClackConfigSchema);
+export const clickClackConfigSchema = buildChannelConfigSchema(ClickClackConfigSchema, {
+  uiHints: {
+    requireMentionInBotThreads: {
+      label: "Require Mention in Bot Threads",
+      help: "Override mention requirements in threads rooted in this bot's messages. Unset keeps the normal mention policy.",
+    },
+    "groups.*.requireMentionInBotThreads": {
+      label: "Require Mention in Bot Threads",
+      help: "Override the account policy for threads rooted in this bot's messages in this channel.",
+    },
+    "accounts.*.requireMentionInBotThreads": {
+      label: "Require Mention in Bot Threads",
+      help: "Override mention requirements in threads rooted in this bot's messages. Unset inherits the channel configuration.",
+    },
+    "accounts.*.groups.*.requireMentionInBotThreads": {
+      label: "Require Mention in Bot Threads",
+      help: "Override the account policy for threads rooted in this bot's messages in this channel.",
+    },
+  },
+});
