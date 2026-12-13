@@ -1,6 +1,5 @@
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 
-/** A snapshot includes its delta; append-only frames require an existing baseline. */
 export function mergeChatStreamMessage(
   previous: unknown,
   payload: { message?: unknown; deltaText?: unknown; replace?: unknown },
