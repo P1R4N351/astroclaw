@@ -1,5 +1,4 @@
-// Github Copilot tests cover provider runtime.contract plugin behavior.
-import { describeGithubCopilotProviderRuntimeContract } from "openclaw/plugin-sdk/provider-test-contracts";
+import { describeGithubCopilotProviderRuntimeContract } from "astroclaw/plugin-sdk/provider-test-contracts";
 import manifest from "./astroclaw.plugin.json" with { type: "json" };
 
 describeGithubCopilotProviderRuntimeContract(
