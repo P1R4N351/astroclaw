@@ -4,7 +4,6 @@ import {
 } from "@astroclaw/llm-core/diagnostics";
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 
-/** Responses uses snake_case; the ChatGPT app-server error envelope uses camelCase. */
 export function readOpenAIMisalignmentReview(
   value: unknown,
   continuationSupported: boolean,
