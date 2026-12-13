@@ -1,7 +1,6 @@
 import { getRootOptionAwareCommandPath } from "astroclaw/plugin-sdk/cli-argv";
 import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
 
-// Metadata discovery for unrelated commands must not load the meeting runtime.
 const descriptor = {
   name: "slackhuddles",
   description: "Join and manage Slack huddle participants",
