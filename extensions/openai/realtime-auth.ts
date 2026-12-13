@@ -1,7 +1,9 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { resolveOpenAICodexAuthIdentity } from "openclaw/plugin-sdk/provider-oauth-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { resolveOpenAICodexAuthIdentity } from "astroclaw/plugin-sdk/provider-oauth-runtime";
 import type { OpenAIRealtimeHost } from "./realtime-host.js";
 import type { OpenAIQuicksilverAuth } from "./realtime-quicksilver-wire.js";
+
+export const OPENAI_CHATGPT_SUBSCRIPTION_PROFILE_TYPES = ["oauth", "token"] as const;
 
 export async function resolveOpenAIChatGptSubscriptionAuth(
   params: {
@@ -10,19 +12,30 @@ export async function resolveOpenAIChatGptSubscriptionAuth(
   },
   { resolveProviderAuthProfileApiKey }: OpenAIRealtimeHost,
 ): Promise<Extract<OpenAIQuicksilverAuth, { type: "oauth" }> | undefined> {
-  const token = await resolveProviderAuthProfileApiKey({
+  const lookup = {
     provider: "openai",
+    capability: "realtime-voice",
     cfg: params.cfg,
     agentDir: params.agentDir,
-    profileTypes: ["oauth"],
     includeExternalCliAuth: false,
+  };
+  const oauthToken = await resolveProviderAuthProfileApiKey({
+    ...lookup,
+    profileTypes: ["oauth"],
   });
-  if (!token) {
-    return undefined;
+  if (oauthToken) {
+    const accountId = resolveOpenAICodexAuthIdentity({ access: oauthToken }).accountId;
+    if (!accountId) {
+      throw new Error("The selected ChatGPT OAuth profile is missing its account id");
+    }
+    return { type: "oauth", token: oauthToken, accountId };
   }
-  const accountId = resolveOpenAICodexAuthIdentity({ access: token }).accountId;
-  if (!accountId) {
-    throw new Error("The selected ChatGPT OAuth profile is missing its account id");
-  }
-  return { type: "oauth", token, accountId };
+  const pastedToken = await resolveProviderAuthProfileApiKey({
+    ...lookup,
+    profileTypes: ["token"],
+  });
+  const accountId = pastedToken
+    ? resolveOpenAICodexAuthIdentity({ access: pastedToken }).accountId
+    : undefined;
+  return pastedToken && accountId ? { type: "oauth", token: pastedToken, accountId } : undefined;
 }
