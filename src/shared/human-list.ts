@@ -1,4 +1,4 @@
-import { expectDefined } from "@astroclaw/normalization-core"; /** Formats a short human-readable disjunction such as "A, B, or C". */
+import { expectDefined } from "@astroclaw/normalization-core";
 export function formatHumanList(values: readonly string[]): string {
   if (values.length === 0) {
     return "";
