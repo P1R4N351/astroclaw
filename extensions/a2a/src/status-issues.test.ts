@@ -1,4 +1,4 @@
-import type { ChannelAccountSnapshot } from "openclaw/plugin-sdk/channel-contract";
+import type { ChannelAccountSnapshot } from "astroclaw/plugin-sdk/channel-contract";
 import { describe, expect, it } from "vitest";
 import { a2aChannelPlugin } from "./channel.js";
 
@@ -7,7 +7,6 @@ if (!collectA2aStatusIssues) {
   throw new Error("expected A2A status issue collector");
 }
 
-/** Extras such as the withheld-peer lists ride on the snapshot but are not in its declared type. */
 function snapshot(fields: Record<string, unknown>): ChannelAccountSnapshot {
   return { accountId: "default", enabled: true, configured: true, ...fields };
 }
