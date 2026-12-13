@@ -1,4 +1,3 @@
-// ClickClack tests cover websocket constructor options.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { webSocketCtorCalls, MockWebSocket } = vi.hoisted(() => {
@@ -9,8 +8,8 @@ const { webSocketCtorCalls, MockWebSocket } = vi.hoisted(() => {
   return { webSocketCtorCalls: calls, MockWebSocket: StubWebSocket };
 });
 
-vi.mock("openclaw/plugin-sdk/websocket-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/websocket-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/websocket-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/websocket-runtime")>()),
   WebSocket: MockWebSocket,
 }));
 
