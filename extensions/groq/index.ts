@@ -1,6 +1,6 @@
 import type { StreamFn } from "astroclaw/plugin-sdk/agent-core";
-import { transcribeOpenAiCompatibleAudio } from "astroclaw/plugin-sdk/media-understanding";
 import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
+import { transcribeOpenAiCompatibleAudio } from "astroclaw/plugin-sdk/provider-http";
 import { createPayloadPatchStreamWrapper } from "astroclaw/plugin-sdk/provider-stream-shared";
 import manifest from "./astroclaw.plugin.json" with { type: "json" };
 
