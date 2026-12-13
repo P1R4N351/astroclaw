@@ -5,8 +5,8 @@ import {
   isRecord,
   type ResolverContext,
   type SecretDefaults,
-} from "openclaw/plugin-sdk/channel-secret-basic-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+} from "astroclaw/plugin-sdk/channel-secret-basic-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { resolveBuzzAccountConfig } from "./account-config.js";
 
 const fields = ["privateKey", "authTag"] as const;
@@ -44,7 +44,6 @@ export function collectRuntimeConfigAssignments(params: {
           ownerId: `buzz:${accountId}`,
           requiredForGateway: false,
           disposition: "isolate",
-          // Recovery follows this identity and its effective policy, never another account's key.
           contract: resolved.config,
         },
         apply: (value) => {
