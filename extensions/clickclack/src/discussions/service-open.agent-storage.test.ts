@@ -1,23 +1,23 @@
-import "openclaw/plugin-sdk/compiled-subprocess-testing";
+import "astroclaw/plugin-sdk/compiled-subprocess-testing";
 import "./service-http-mock.test-support.js";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { getEnvironmentData } from "node:worker_threads";
-import { createPluginRuntimeMock } from "openclaw/plugin-sdk/channel-test-helpers";
-import * as state from "openclaw/plugin-sdk/plugin-state-test-runtime";
+import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/channel-test-helpers";
+import * as state from "astroclaw/plugin-sdk/plugin-state-test-runtime";
 import {
   deleteSessionEntry,
   getSessionEntry,
   getSessionEntryAsync,
   resolveStorePath,
   upsertSessionEntry,
-} from "openclaw/plugin-sdk/session-store-runtime";
+} from "astroclaw/plugin-sdk/session-store-runtime";
 import {
   closeOpenClawAgentDatabasesAsync,
   closeOpenClawStateDatabaseAsync,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { useAutoCleanupTempDirTracker, withEnvAsync } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { useAutoCleanupTempDirTracker, withEnvAsync } from "astroclaw/plugin-sdk/test-env";
 import pg from "pg";
 import { afterAll, expect, it } from "vitest";
 import { ClickClackHttpError } from "../http-client.js";
@@ -105,7 +105,6 @@ it("opens discussions through real agent storage, follows HTTP resets, and refus
     agent: {
       session: {
         resolveStorePath,
-        // Keep the released reader real so this regression fails on the old opening path on PostgreSQL.
         getSessionEntry: (params) => getSessionEntry({ storePath, ...params, env }),
         getSessionEntryAsync: (params) => getSessionEntryAsync({ storePath, ...params, env }),
       },
