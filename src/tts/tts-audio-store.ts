@@ -1,8 +1,7 @@
-// File-backed TTS output is owned by the canonical media store, not speech-core.
 import { mimeTypeFromFilePath } from "@astroclaw/media-core/mime";
-import type { TtsAudioPersistence } from "../../packages/speech-core/src/tts-synthesis.js";
 import { resolveGeneratedMediaMaxBytes } from "../media/configured-max-bytes.js";
 import { saveMediaBuffer } from "../media/store.js";
+import type { TtsAudioPersistence } from "./tts-synthesis.js";
 
 const TTS_MEDIA_SUBDIR = "tool-speech-synthesis";
 
