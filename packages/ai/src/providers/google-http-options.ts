@@ -1,5 +1,5 @@
-import { omitNullRequestHeaders, type ModelRequestHeaders } from "@astroclaw/llm-core";
 import { type HttpOptions, ResourceScope } from "@google/genai";
+import { omitNullRequestHeaders, type ModelRequestHeaders } from "@astroclaw/llm-core";
 import { getAiTransportHost, resolveAiTransportHeaderSentinels } from "../host.js";
 import { buildManagedModelFetch } from "../transports/host-policy.js";
 import { mergeTransportHeaders } from "../transports/transport-stream-shared.js";
@@ -31,7 +31,7 @@ export function buildGoogleHttpOptions(
     }
   } else if (model.baseUrl) {
     httpOptions.baseUrl = model.baseUrl;
-    httpOptions.apiVersion = ""; // baseUrl already includes the version path.
+    httpOptions.apiVersion = "";
   } else {
     httpOptions.apiVersion = "v1beta";
   }
