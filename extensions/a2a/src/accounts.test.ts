@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getRuntimeConfig } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { withEnv, withStateDirEnv } from "openclaw/plugin-sdk/test-env";
+import { getRuntimeConfig } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { withEnv, withStateDirEnv } from "astroclaw/plugin-sdk/test-env";
 import { expect, it } from "vitest";
 import { resolveA2aChannelAccount } from "./accounts.js";
 import { a2aChannelPlugin } from "./channel.js";
@@ -22,7 +22,6 @@ function withPeers(
         OPENCLAW_A2A_TEST_UNSET_INBOUND: undefined,
         OPENCLAW_A2A_TEST_UNSET_OUTBOUND: undefined,
       },
-      // The default read pins the first snapshot; each case needs its own fresh load.
       () => getRuntimeConfig({ pin: false }),
     );
     await run(cfg);
