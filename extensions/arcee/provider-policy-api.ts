@@ -1,6 +1,5 @@
-import type { ProviderNormalizeModelCatalogIdContext } from "openclaw/plugin-sdk/provider-model-types";
+import type { ProviderNormalizeModelCatalogIdContext } from "astroclaw/plugin-sdk/provider-model-types";
 
-/** Direct and OpenRouter wire ids identify the same logical Arcee catalog model. */
 export function normalizeModelCatalogId({
   provider,
   modelId,
