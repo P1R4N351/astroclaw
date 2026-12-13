@@ -1,4 +1,4 @@
-import { normalizeOptionalLowercaseString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { normalizeOptionalLowercaseString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { EndReason } from "../../types.js";
 
 const TERMINAL_PROVIDER_STATUS_TO_END_REASON = new Map<string, EndReason>([
@@ -9,7 +9,6 @@ const TERMINAL_PROVIDER_STATUS_TO_END_REASON = new Map<string, EndReason>([
   ["canceled", "hangup-bot"],
 ]);
 
-/** Normalize provider status text, falling back to "unknown". */
 export function normalizeProviderStatus(status: string | null | undefined): string {
   return normalizeOptionalLowercaseString(status) ?? "unknown";
 }
