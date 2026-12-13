@@ -1,8 +1,7 @@
-import { sha256Hex } from "openclaw/plugin-sdk/node-crypto-runtime";
-import { normalizeAgentId, parseAgentSessionKey } from "openclaw/plugin-sdk/routing";
+import { sha256Hex } from "astroclaw/plugin-sdk/node-crypto-runtime";
+import { normalizeAgentId, parseAgentSessionKey } from "astroclaw/plugin-sdk/routing";
 import { AcpRuntimeError } from "../runtime-api.js";
 
-/** Logical OpenClaw keys stay intact; only bare backend resource names need a namespace. */
 export function resolveAcpxSessionResource(target: {
   sessionKey: string;
   agentId?: string;
