@@ -7,8 +7,6 @@ const CLOSE = "<tool_call|>";
 const QUOTE = '<|"|>';
 const MAX_RECOVERY_BYTES = 256_000;
 
-// Gemma strings are raw: JSON quoting must preserve their contents, including
-// backslashes, newlines and closing-tool-marker lookalikes.
 function recoverGemmaCalls(text: string): TextToolCallRecoveryPart[] | undefined {
   const parts: TextToolCallRecoveryPart[] = [];
   const opener = /\s*<\|tool_call>\s*call:([\w.-]+)\s*/y;
@@ -63,7 +61,7 @@ function recoverGemmaCalls(text: string): TextToolCallRecoveryPart[] | undefined
         kind: "toolCall",
         name,
         arguments: argumentsValue,
-        partialArgs: JSON.stringify(argumentsValue),
+        partialJson: JSON.stringify(argumentsValue),
       });
     } catch {
       return undefined;
@@ -73,7 +71,6 @@ function recoverGemmaCalls(text: string): TextToolCallRecoveryPart[] | undefined
   return parts;
 }
 
-/** Buffer only a possible standalone call batch; prose and examples stay text. */
 export function createGemmaToolCallRecoverer() {
   let buffer = "";
   let bytes = 0;
