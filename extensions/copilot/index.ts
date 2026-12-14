@@ -1,6 +1,6 @@
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import type { PluginStateKeyedStore } from "openclaw/plugin-sdk/plugin-state-runtime";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import type { PluginStateKeyedStore } from "astroclaw/plugin-sdk/plugin-state-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { createCopilotAgentHarness, type CopilotSessionBinding } from "./harness.js";
 
 function readPoolOptions(pluginConfig: unknown): { idleTtlMs: number } | undefined {
@@ -34,8 +34,6 @@ export default definePluginEntry({
       return;
     }
     const poolOptions = readPoolOptions(api.pluginConfig);
-    // Prepared registries discover the harness without activating runtime state.
-    // Resolve the trusted store only when a harness operation needs a binding.
     let sessionStore: PluginStateKeyedStore<CopilotSessionBinding> | undefined;
     const getSessionStore = () =>
       (sessionStore ??= api.runtime.state.openKeyedStore<CopilotSessionBinding>({
