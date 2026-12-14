@@ -1,7 +1,7 @@
-import { normalizeAccountId } from "openclaw/plugin-sdk/account-resolution";
-import type { ChannelDoctorConfigMutation } from "openclaw/plugin-sdk/channel-contract";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { normalizeLowercaseStringOrEmpty } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { normalizeAccountId } from "astroclaw/plugin-sdk/account-resolution";
+import type { ChannelDoctorConfigMutation } from "astroclaw/plugin-sdk/channel-contract";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { normalizeLowercaseStringOrEmpty } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { resolveSignalAccountKey } from "./account-selection.js";
 
 export function repairSignalAccountKeys({
@@ -37,7 +37,6 @@ export function repairSignalAccountKeys({
     }
     for (const key of keys) {
       if (normalizeLowercaseStringOrEmpty(key) !== id) {
-        // Cleanup cannot activate overrides that the account selection contract leaves inherited.
         if (resolveSignalAccountKey(accounts, id) !== key) {
           warnings.push(
             `Signal account "${key}" is listed as "${id}" but currently uses the channel defaults. Doctor preserved it to avoid changing a working account; check its settings before renaming the key to "${id}".`,
