@@ -1,4 +1,4 @@
-import { buildDashscopeVideoGenerationProvider } from "openclaw/plugin-sdk/video-generation";
+import { buildDashscopeVideoGenerationProvider } from "astroclaw/plugin-sdk/video-generation";
 import { isQwenCodingPlanBaseUrl } from "./models.js";
 
 const DEFAULT_QWEN_VIDEO_BASE_URL = "https://dashscope-intl.aliyuncs.com";
@@ -40,7 +40,6 @@ export const qwenVideoGenerationProvider = buildDashscopeVideoGenerationProvider
   resolveRequestBaseUrl: resolveQwenVideoBaseUrl,
   resolveAigcBaseUrl: resolveDashscopeAigcApiBaseUrl,
   credentialPolicy: {
-    // Coding/Token Plan subscriptions use the same provider id but do not include Wan models.
     acceptsApiKey: (apiKey) => !apiKey.trim().startsWith("sk-sp-"),
     acceptsBaseUrl: isQwenVideoEndpointSupported,
     unsupportedMessage:
