@@ -1,7 +1,7 @@
-import type { ChannelInboundTurnPlan } from "openclaw/plugin-sdk/channel-inbound";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import type { GetReplyOptions, MsgContext } from "openclaw/plugin-sdk/reply-runtime";
+import type { ChannelInboundTurnPlan } from "astroclaw/plugin-sdk/channel-inbound";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import type { GetReplyOptions, MsgContext } from "astroclaw/plugin-sdk/reply-runtime";
 import { vi, type Mock } from "vitest";
 import type {
   createSignalPreparedDispatchRunner,
@@ -9,7 +9,7 @@ import type {
 } from "./event-handler.test-harness.js";
 
 export async function signalInboundTestModule(
-  actual: typeof import("openclaw/plugin-sdk/channel-inbound"),
+  actual: typeof import("astroclaw/plugin-sdk/channel-inbound"),
   record: Parameters<typeof createSignalPreparedDispatchRunner>[1],
   dispatch: (plan: ChannelInboundTurnPlan) => Promise<unknown>,
   stubEnvelope = true,
@@ -19,7 +19,6 @@ export async function signalInboundTestModule(
     ...actual,
     ...(stubEnvelope
       ? {
-          // Scheduling tests must not wait for the session filesystem/worker.
           resolveInboundSessionEnvelopeContextAsync: vi
             .fn<typeof actual.resolveInboundSessionEnvelopeContextAsync>()
             .mockImplementation(async ({ cfg }) => ({
@@ -38,7 +37,7 @@ export async function signalInboundTestModule(
 }
 
 export function signalConversationTestModule(
-  actual: typeof import("openclaw/plugin-sdk/conversation-runtime"),
+  actual: typeof import("astroclaw/plugin-sdk/conversation-runtime"),
   record: typeof actual.recordInboundSession,
 ) {
   return {
