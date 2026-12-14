@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { BundledChannelLegacyStateMigrationDetector } from "openclaw/plugin-sdk/channel-entry-contract";
+import type { BundledChannelLegacyStateMigrationDetector } from "astroclaw/plugin-sdk/channel-entry-contract";
 import {
   DISCORD_COMMAND_DEPLOY_HASH_MAX_ENTRIES,
   DISCORD_COMMAND_DEPLOY_HASH_NAMESPACE,
@@ -29,7 +29,6 @@ export const detectDiscordCommandDeployCacheMigration: BundledChannelLegacyState
         cleanupSource: "remove",
         cleanupWhenEmpty: true,
         cleanupWarningDisposition: "recoverable",
-        // July still wrote this rebuildable cache; reconcile hashes against Discord once.
         readEntries: () => [],
       },
     ];
