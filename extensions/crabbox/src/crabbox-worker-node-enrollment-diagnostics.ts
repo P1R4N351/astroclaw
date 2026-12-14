@@ -1,5 +1,5 @@
-import { redactToolPayloadText } from "openclaw/plugin-sdk/logging-core";
-import { truncateUtf8Prefix } from "openclaw/plugin-sdk/text-utility-runtime";
+import { redactToolPayloadText } from "astroclaw/plugin-sdk/logging-core";
+import { truncateUtf8Prefix } from "astroclaw/plugin-sdk/text-utility-runtime";
 import { crabboxCommandOutput, leaseRunArgs, runCrabboxCommand } from "./crabbox-worker-command.js";
 import type { CrabboxOperatingSystem } from "./crabbox-worker-profile.js";
 import {
@@ -58,7 +58,6 @@ process.stdout.write("node-runtime=" + runtime + " node-pid=" + (alive ? "alive"
         params.target,
       ),
       ...(params.signal ? { signal: params.signal } : {}),
-      // The enrollment deadline has already elapsed; diagnostics need their own bounded budget.
       timeoutMs: CRABBOX_NODE_ENROLLMENT_DIAGNOSTIC_TIMEOUT_MS,
     });
     detail = crabboxCommandOutput("enrollment diagnostics", result).trim();
@@ -78,7 +77,6 @@ process.stdout.write("node-runtime=" + runtime + " node-pid=" + (alive ? "alive"
         )
       : null;
   if (evidence) {
-    // Bound the runtime path independently so process state and the newest log bytes survive.
     prefix += `node-runtime=${truncateUtf8Prefix(evidence[1]!, 256)} node-pid=${evidence[2]} node.log tail: `;
   }
   const bytes = Buffer.from(evidence?.[3] ?? safeDetail);
