@@ -1,10 +1,7 @@
-/** Read JSON object members without normalizing number spelling or compound values. */
 export function readJsonObjectMembers(json: string): Map<string, string> {
   JSON.parse(json);
   const tokens: string[] = [];
-  // Avoid regexp backtracking over long strings. Scan validated JSON once,
-  // preserving the raw tokens used by SQLite-compatible field projection.
-  for (let offset = 0; offset < json.length; ) {
+  for (let offset = 0; offset < json.length;) {
     const character = json[offset]!;
     if (/\s/u.test(character)) {
       offset++;
@@ -31,7 +28,7 @@ export function readJsonObjectMembers(json: string): Map<string, string> {
   if (tokens[0] !== "{") {
     return members;
   }
-  for (let i = 1; ; ) {
+  for (let i = 1; ;) {
     const keyToken = tokens[i];
     if (keyToken === undefined || keyToken === "}") {
       break;
@@ -48,7 +45,6 @@ export function readJsonObjectMembers(json: string): Map<string, string> {
         depth--;
       }
     } while (depth > 0);
-    // SQLite's path lookup selects the first duplicate object member.
     if (typeof key === "string" && !members.has(key)) {
       members.set(key, tokens.slice(start, i).join(""));
     }
