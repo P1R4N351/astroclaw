@@ -1,6 +1,5 @@
-// Line tests cover the media send core routes around the payload owner.
 import { expectDefined } from "@astroclaw/normalization-core";
-import { createMessageReceiptFromOutboundResults } from "openclaw/plugin-sdk/channel-outbound";
+import { createMessageReceiptFromOutboundResults } from "astroclaw/plugin-sdk/channel-outbound";
 import { describe, expect, it, vi } from "vitest";
 import type { OpenClawConfig } from "../api.js";
 import { lineOutboundAdapter } from "./outbound.js";
@@ -20,8 +19,6 @@ function sentMediaOptions(): { mediaUrl?: string; quoteToken?: string } {
 }
 
 describe("the media send core routes around the payload owner", () => {
-  // A reply carrying one media url and no structured content never reaches
-  // sendPayload: core sends it through outbound.sendMedia instead.
   it("quotes the caption of a media reply that answers a message", async () => {
     mediaSend.mockClear();
     mediaSend.mockResolvedValue({
