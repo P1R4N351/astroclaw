@@ -5,10 +5,6 @@ type TelegramNativeIdentity = { observer: number; chatId: number; messageId: num
 const nativeKey = (observer: number, chatId: number, messageId: number) =>
   `${observer}:${chatId}:${messageId}`;
 
-/**
- * Maps QA bus message IDs to native Telegram identities in each observer's TDLib namespace.
- * Native identities outlive a bus reset: delayed edits must not become new replies.
- */
 export function createTelegramNativeMessageLedger() {
   const nativeMessageIds = new Map<string, TelegramNativeIdentity>();
   const busMessages = new Map<string, { id: string; update?: TelegramUserbotUpdate }>();
@@ -25,7 +21,6 @@ export function createTelegramNativeMessageLedger() {
         update,
       });
     },
-    // TDLib edit updates can omit reply_to; keep the reply target recorded at send time.
     edit(entry: { update?: TelegramUserbotUpdate }, update: TelegramUserbotUpdate) {
       const replyToMessageId = update.replyToMessageId ?? entry.update?.replyToMessageId;
       entry.update = replyToMessageId === undefined ? update : { ...update, replyToMessageId };
@@ -44,17 +39,33 @@ export function createTelegramNativeMessageLedger() {
       busMessages.clear();
     },
     readUpdates(replyToId?: string) {
-      const reply = replyToId === undefined ? undefined : nativeMessageIds.get(replyToId);
-      if (replyToId !== undefined && !reply) {
+      const updates = [...busMessages.entries()];
+      if (replyToId === undefined) {
+        return updates.flatMap(([, { update }]) => (update ? [structuredClone(update)] : []));
+      }
+      const reply = nativeMessageIds.get(replyToId);
+      if (!reply) {
         return [];
       }
-      // Correlate in the observer namespace; TDLib IDs are not cross-account identities.
-      return [...busMessages.entries()].flatMap(([key, { update }]) =>
+      const sameChat = (key: string, chatId: number, messageId: number) =>
+        chatId === reply.chatId && key === nativeKey(reply.observer, chatId, messageId);
+      const nextInbound = Math.min(
+        ...updates.flatMap(([key, { id, update }]) => {
+          const inbound = update ? undefined : nativeMessageIds.get(id);
+          return inbound &&
+            inbound.messageId > reply.messageId &&
+            sameChat(key, inbound.chatId, inbound.messageId)
+            ? [inbound.messageId]
+            : [];
+        }),
+      );
+      return updates.flatMap(([key, { update }]) =>
         update &&
-        (!reply ||
-          (update.chatId === reply.chatId &&
-            update.replyToMessageId === reply.messageId &&
-            key === nativeKey(reply.observer, update.chatId, update.messageId)))
+        sameChat(key, update.chatId, update.messageId) &&
+        (update.replyToMessageId === reply.messageId ||
+          (update.replyToMessageId === undefined &&
+            update.messageId > reply.messageId &&
+            update.messageId < nextInbound))
           ? [structuredClone(update)]
           : [],
       );
