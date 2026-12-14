@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listDirectoryTreeStrictSync } from "openclaw/plugin-sdk/file-access-runtime";
+import { listDirectoryTreeStrictSync } from "astroclaw/plugin-sdk/file-access-runtime";
 import * as ts from "typescript/ast";
 import { afterAll, expect, it } from "vitest";
 import { createNativeTypeScriptParser } from "../../../../scripts/lib/native-typescript.mts";
@@ -30,7 +30,6 @@ it("never opts out of a method named by an incoming notification consumer", () =
     const visit = (node: ts.Node): void => {
       if (ts.isStringLiteralLikeNode(node) && optedOut.has(node.text)) {
         const parent = node.parent;
-        // This is an outgoing event on the separate exec-server protocol.
         const isExecServerEmission =
           file === "app-server/sandbox-exec-server/processes.ts" &&
           ts.isCallExpression(parent) &&
