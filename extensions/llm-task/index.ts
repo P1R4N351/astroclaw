@@ -1,6 +1,6 @@
-import { optionalPositiveIntegerSchema } from "openclaw/plugin-sdk/channel-actions";
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import { defineToolPlugin } from "openclaw/plugin-sdk/tool-plugin";
+import { optionalPositiveIntegerSchema } from "astroclaw/plugin-sdk/channel-actions";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import { defineToolPlugin } from "astroclaw/plugin-sdk/tool-plugin";
 import { Type } from "typebox";
 import { llmTaskToolDefinition } from "./src/llm-task-tool-definition.js";
 
@@ -23,7 +23,6 @@ export default defineToolPlugin({
       ...llmTaskToolDefinition,
       optional: true,
       factory: ({ api }) => {
-        // Tool catalog and registration need only metadata; model/schema runtimes load on first use.
         const loadTool = createLazyRuntimeModule(() =>
           import("./src/llm-task-tool.js").then(({ createLlmTaskTool }) => createLlmTaskTool(api)),
         );
