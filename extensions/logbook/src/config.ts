@@ -1,4 +1,4 @@
-import { asRecord, normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { asRecord, normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 type ProducedLogbookConfig = ReturnType<typeof resolveLogbookConfig>;
 type OptionalLogbookFields = "nodeId" | "visionModel";
@@ -42,7 +42,6 @@ export function resolveLogbookConfig(raw: unknown) {
   };
 }
 
-/** Splits a "provider/model" ref; model ids may themselves contain slashes. */
 export function parseModelRef(ref: string): { provider: string; model: string } | null {
   const slash = ref.indexOf("/");
   if (slash <= 0 || slash === ref.length - 1) {
