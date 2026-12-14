@@ -1,8 +1,8 @@
 import {
   getSessionEntryByIdAsync,
   resolveStorePath,
-} from "openclaw/plugin-sdk/session-store-runtime";
-import { readVisibleSessionTranscriptMessageEntries } from "openclaw/plugin-sdk/session-transcript-runtime";
+} from "astroclaw/plugin-sdk/session-store-runtime";
+import { readVisibleSessionTranscriptMessageEntries } from "astroclaw/plugin-sdk/session-transcript-runtime";
 import type { CodexAppServerAuthProfileLookup } from "./app-server/auth-profile.js";
 import { retainSharedCodexAppServerClientByInstanceId } from "./app-server/shared-client.js";
 import { projectBoundedCodexVisibleSessionHistory } from "./app-server/transcript-history-projection.js";
@@ -28,8 +28,6 @@ export async function projectConversationSourceHistory(
   if (!sessionKey) {
     return;
   }
-  // Local visible transcripts remain readable for ephemeral and paginated
-  // Codex threads, both of which reject native includeTurns history reads.
   const entries = await readVisibleSessionTranscriptMessageEntries({
     agentId: source.agentId,
     sessionId: source.sessionId,
