@@ -3,7 +3,6 @@ import { vi } from "vitest";
 import { getFileLockProcessStartTime } from "../shared/pid-alive.js";
 import { resolveTestNodeExecPath } from "../test-utils/node-process.js";
 
-/** Start the stable parent process shared by the native service boundary fixtures. */
 export function createManagedServiceBoundaryParent(
   spawn: typeof import("node:child_process").spawn,
 ) {
@@ -27,7 +26,6 @@ export function createManagedServiceBoundaryParent(
   };
 }
 
-/** Reap only descendants of the fixture's still-live child handles, including detached workers. */
 export function createManagedServiceBoundaryCleanup(
   children: () => Array<ChildProcess | undefined>,
 ): () => Promise<void> {
@@ -55,7 +53,7 @@ export function createManagedServiceBoundaryCleanup(
       });
     const owned = new Set(active.map((child) => child.pid));
     const descendants: Array<{ pid: number; identity: number | null }> = [];
-    for (let previousSize = 0; previousSize !== owned.size; ) {
+    for (let previousSize = 0; previousSize !== owned.size;) {
       previousSize = owned.size;
       for (const row of rows) {
         if (owned.has(row.parentPid) && !owned.has(row.pid)) {
@@ -64,7 +62,6 @@ export function createManagedServiceBoundaryCleanup(
         }
       }
     }
-    // These handles are still live; subscribe before SIGKILL so cleanup joins their reaping.
     const closed = active.map(
       (child) =>
         new Promise<void>((resolve) => {
