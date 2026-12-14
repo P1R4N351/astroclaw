@@ -1,20 +1,20 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { registerComputerUseProvider } from "openclaw/plugin-sdk/computer-use";
-import type { OpenClawPluginNodeHostCommand } from "openclaw/plugin-sdk/plugin-entry";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { registerComputerUseProvider } from "astroclaw/plugin-sdk/computer-use";
+import type { OpenClawPluginNodeHostCommand } from "astroclaw/plugin-sdk/plugin-entry";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createTestProvider, driver, result } from "./commands.test-helpers.js";
 import { CUA_DRIVER_CONTRACT_FIXTURES as fixtures } from "./cua-driver-contract.test-fixtures.js";
 import { createCuaDriver } from "./driver-client.js";
 
 const temporaryRoot = vi.hoisted(() => ({ path: "" }));
-vi.mock("openclaw/plugin-sdk/file-access-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/file-access-runtime")>();
+vi.mock("astroclaw/plugin-sdk/file-access-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/file-access-runtime")>();
   return {
     ...actual,
-    resolvePreferredOpenClawTmpDir: () =>
-      temporaryRoot.path || actual.resolvePreferredOpenClawTmpDir(),
+    resolvePreferredAstroclawTmpDir: () =>
+      temporaryRoot.path || actual.resolvePreferredAstroclawTmpDir(),
   };
 });
 
@@ -44,7 +44,6 @@ it.each(["retry", "close"])(
     let executionId = "123e4567-e89b-42d3-a456-426614174000";
     const act = (action: string) => command.handle(JSON.stringify({ executionId, action }));
     onTestFinished(async () => {
-      // The broken base cannot close; still release this fixture's native driver.
       await act("__close_execution").catch(() => {});
       await native.session.dispose();
     });
