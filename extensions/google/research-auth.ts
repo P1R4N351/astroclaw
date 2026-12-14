@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   isUserModelAuthProfileId,
   resolveApiKeyForProvider,
   withAuthProfileStoreAtEffect,
   withPersonalAuthProfileStore,
-} from "openclaw/plugin-sdk/provider-auth-runtime";
+} from "astroclaw/plugin-sdk/provider-auth-runtime";
 
 export type GoogleResearchAuthContext = {
   api: OpenClawPluginApi;
@@ -17,7 +17,6 @@ export type GoogleResearchAuthContext = {
 type Auth = Awaited<ReturnType<typeof resolveApiKeyForProvider>>;
 type Store = NonNullable<Parameters<typeof resolveApiKeyForProvider>[0]["store"]>;
 
-/** Retain the selected credential owner through DNS preparation and the paid effect. */
 export async function withGoogleResearchAuth<T>(
   profileId: string,
   context: GoogleResearchAuthContext,
