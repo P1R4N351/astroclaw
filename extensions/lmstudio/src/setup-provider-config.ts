@@ -1,7 +1,7 @@
 import type {
   ModelDefinitionConfig,
   ModelProviderConfig,
-} from "openclaw/plugin-sdk/provider-model-shared";
+} from "astroclaw/plugin-sdk/provider-model-shared";
 import { resolveLmstudioProviderAuthMode } from "./provider-auth.js";
 
 export function buildLmstudioSetupProviderConfig(params: {
@@ -29,8 +29,6 @@ export function buildLmstudioSetupProviderConfig(params: {
     ...(params.apiKey !== undefined ? { apiKey: params.apiKey } : {}),
     headers: params.headers,
     models: params.models.map((model) => {
-      // Discovery caps are synthesized. Saved model limits override provider defaults,
-      // and only the provider default must fit the final selected/served context.
       const modelMaxTokens = params.existingProvider?.models?.find(
         (entry) => entry.id === model.id,
       )?.maxTokens;
