@@ -1,14 +1,13 @@
-import { readConfiguredProviderCatalogEntries } from "openclaw/plugin-sdk/provider-catalog-shared";
-import { defineSingleProviderPluginEntry } from "openclaw/plugin-sdk/provider-entry";
-import { resolveProviderRequestHeaders } from "openclaw/plugin-sdk/provider-http";
-import { buildProviderReplayFamilyHooks } from "openclaw/plugin-sdk/provider-model-shared";
-import { normalizeOptionalLowercaseString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { readConfiguredProviderCatalogEntries } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
+import { resolveProviderRequestHeaders } from "astroclaw/plugin-sdk/provider-http";
+import { buildProviderReplayFamilyHooks } from "astroclaw/plugin-sdk/provider-model-shared";
+import { normalizeOptionalLowercaseString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { applyRequestyConfig, REQUESTY_DEFAULT_MODEL_REF } from "./onboard.js";
 import manifest from "./openclaw.plugin.json" with { type: "json" };
 import { REQUESTY_LIVE_MODEL_DISCOVERY } from "./provider-catalog.js";
 import { isRequestyAnthropicModel, REQUESTY_PROVIDER_ID } from "./provider-models.js";
 
-// Requesty attributes traffic per client through these headers.
 const REQUESTY_ATTRIBUTION_HEADERS = {
   "HTTP-Referer": "https://openclaw.ai",
   "X-Title": "OpenClaw",
