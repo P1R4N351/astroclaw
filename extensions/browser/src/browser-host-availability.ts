@@ -1,5 +1,5 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { getRuntimeConfigSourceSnapshot } from "openclaw/plugin-sdk/runtime-config-snapshot";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { getRuntimeConfigSourceSnapshot } from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import { getBrowserControlState } from "./browser-control-state.js";
 import { resolveBrowserExecutableForPlatform } from "./browser/chrome.executables.js";
 import { isChromeReachable } from "./browser/chrome.js";
@@ -10,7 +10,6 @@ import {
 } from "./browser/config.js";
 import { getBrowserProfileCapabilities } from "./browser/profile-capabilities.js";
 
-/** Inspect local capability before routing, without launching or replaying a browser action. */
 export async function isBrowserHostAvailable(
   config: OpenClawConfig,
   profileName?: string,
@@ -24,8 +23,6 @@ export async function isBrowserHostAvailable(
   if (!profile) {
     return false;
   }
-  // Attached browsers and configured CDP endpoints belong to this host's profile;
-  // a connection failure must not substitute another browser or its login state.
   if (getBrowserProfileCapabilities(profile).mode !== "local-managed" || profile.attachOnly) {
     return true;
   }
@@ -46,9 +43,7 @@ export async function isBrowserHostAvailable(
       return true;
     }
   } catch {
-    // Keep invalid explicit executable settings on their owner for an actionable error.
     return true;
   }
-  // A managed browser can survive control-service restart and executable replacement.
   return await isChromeReachable(profile.cdpUrl);
 }
