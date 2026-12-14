@@ -1,8 +1,8 @@
 import type {
   ProviderDefaultThinkingPolicyContext,
   ProviderThinkingProfile,
-} from "openclaw/plugin-sdk/plugin-entry";
-import { resolveEffortThinkingProfile } from "openclaw/plugin-sdk/provider-thinking-runtime";
+} from "astroclaw/plugin-sdk/plugin-entry";
+import { resolveEffortThinkingProfile } from "astroclaw/plugin-sdk/provider-thinking-runtime";
 import { isOpenRouterDeepSeekV4ModelId } from "./models.js";
 
 const OPENROUTER_DEEPSEEK_V4_THINKING_PROFILE = {
@@ -27,7 +27,6 @@ export function resolveOpenRouterThinkingProfile(
   }
   const profile = resolveEffortThinkingProfile(context?.compat?.supportedReasoningEfforts);
   if (profile) {
-    // OpenRouter's mandatory flag is projected to off:null during catalog ingestion.
     const levels = profile.levels.filter(
       (level) => level.id !== "off" || context?.thinkingLevelMap?.off !== null,
     );
