@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import type { RealtimeVoiceAudioOutputPort } from "openclaw/plugin-sdk/realtime-voice";
+import type { RealtimeVoiceAudioOutputPort } from "astroclaw/plugin-sdk/realtime-voice";
 import { OpenAIQuicksilverSocketRuntime } from "./realtime-quicksilver-socket.runtime.js";
 import type {
   OpenAIQuicksilverSocketFactory,
@@ -7,8 +7,6 @@ import type {
   QuicksilverMediaSocketFactory,
 } from "./realtime-quicksilver-socket.shared.js";
 
-/** Exercise the worker's real owner with deterministic fake wire I/O; production
- * always constructs a Worker. Real thread/network isolation has separate proof. */
 export function fakeQuicksilverMediaSocket(
   createSocket: OpenAIQuicksilverSocketFactory,
 ): QuicksilverMediaSocketFactory {
@@ -66,7 +64,6 @@ export function fakeQuicksilverMediaSocket(
         runtime.command({ type: "stop-audio" });
       },
     });
-    // Object.assign copies getter values; keep socket state live for admission.
     Object.defineProperty(adapter, "readyState", { get: () => socket.readyState });
     return adapter;
   };
