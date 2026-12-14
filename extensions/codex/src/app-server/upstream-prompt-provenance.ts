@@ -1,8 +1,8 @@
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-harness-runtime";
+import type { AgentMessage } from "astroclaw/plugin-sdk/agent-harness-runtime";
 import {
   asOptionalRecord,
   readNonEmptyStringPreservingWhitespace,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 const UPSTREAM_USER_TEXT_META_KEY = "upstreamUserText" as const;
 const MIRROR_IDENTITY_META_KEY = "mirrorIdentity" as const;
@@ -15,7 +15,6 @@ function readCodexMeta(message: AgentMessage | undefined) {
 
 const ASSISTANT_ITEM_IDS = Symbol("codexAssistantItemIds");
 
-/** Follow snapshot copies without adding provider identities to durable messages. */
 export function attachCodexAssistantItemIds<T extends AgentMessage>(
   message: T,
   itemIds: readonly string[],
