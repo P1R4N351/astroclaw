@@ -1,6 +1,6 @@
-import { shouldUseEnvHttpProxyForUrl } from "openclaw/plugin-sdk/fetch-runtime";
-import type { ModelProviderConfig } from "openclaw/plugin-sdk/provider-model-shared";
-import { isRecord, normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { shouldUseEnvHttpProxyForUrl } from "astroclaw/plugin-sdk/fetch-runtime";
+import type { ModelProviderConfig } from "astroclaw/plugin-sdk/provider-model-shared";
+import { isRecord, normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export type LlamaCppMediaTask = "ocr" | "vision";
 
@@ -9,7 +9,6 @@ export const LLAMA_CPP_MEDIA_MAX_TOKENS = 2048;
 export const LLAMA_CPP_MEDIA_MAX_CHARS = 12_000;
 export const LLAMA_CPP_MEDIA_TIMEOUT_MS = 600_000;
 
-/** Managed media never sends image bytes to an external provider endpoint. */
 export function isManagedLlamaCppMediaProvider(provider: ModelProviderConfig | undefined): boolean {
   if (!provider?.localService || provider.request?.proxy?.mode === "explicit-proxy") {
     return false;
@@ -28,7 +27,6 @@ export function isManagedLlamaCppMediaProvider(provider: ModelProviderConfig | u
   }
 }
 
-/** Saved recipe selections, never inferred from an image's prompt or filename. */
 export function resolveLlamaCppMediaModels(
   provider: ModelProviderConfig | undefined,
 ): Record<LlamaCppMediaTask, string> | undefined {
