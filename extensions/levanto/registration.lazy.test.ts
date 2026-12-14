@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { DecisionBatchV2, DecisionProviderContextV2 } from "openclaw/plugin-sdk/decisions";
+import type { DecisionBatchV2, DecisionProviderContextV2 } from "astroclaw/plugin-sdk/decisions";
 import { afterEach, expect, it, vi } from "vitest";
 
 afterEach(() => {
@@ -43,7 +43,6 @@ it("keeps Sage execution cold through registration and rejected direct calls", a
     "caller closed",
   );
   expect(activate).not.toHaveBeenCalled();
-  // A valid invocation must reach the same trap, proving the cold assertions are effective.
   await expect(provider.evaluate(batch, context)).rejects.toThrow();
   expect(activate).toHaveBeenCalledOnce();
   expect(probe).not.toHaveBeenCalled();
