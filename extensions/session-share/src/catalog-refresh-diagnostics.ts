@@ -1,8 +1,8 @@
 import {
   areDiagnosticsEnabledForProcess,
   createSubsystemLogger,
-} from "openclaw/plugin-sdk/diagnostic-runtime";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/diagnostic-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 const log = createSubsystemLogger("gateway/session-catalog");
 const nodeErrorCodes = new Set([
@@ -48,9 +48,7 @@ export async function observeCatalogRefresh<T>(operation: () => Promise<T>, warn
           ? { nodeCommandDispatched: details.nodeCommandDispatched }
           : {}),
       });
-    } catch {
-      // A diagnostic sink must not replace the catalog result or error.
-    }
+    } catch {}
   };
   try {
     const value = await operation();
