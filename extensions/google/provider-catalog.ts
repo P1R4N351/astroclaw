@@ -1,13 +1,12 @@
-import { buildManifestModelProviderConfig } from "openclaw/plugin-sdk/provider-model-metadata";
+import { buildManifestModelProviderConfig } from "astroclaw/plugin-sdk/provider-model-metadata";
 import type {
   ModelDefinitionConfig,
   ModelProviderConfig,
-} from "openclaw/plugin-sdk/provider-model-shared";
+} from "astroclaw/plugin-sdk/provider-model-shared";
 import manifest from "./astroclaw.plugin.json" with { type: "json" };
 
 const GOOGLE_VERTEX_BASE_URL = "https://{location}-aiplatform.googleapis.com";
 const declaredCatalog = manifest.modelCatalog.providers.google;
-// Decision-only rows have no conversational token budget or chat transport.
 export const GOOGLE_GEMINI_MANIFEST_PROVIDER = buildManifestModelProviderConfig({
   providerId: "google",
   catalog: {
