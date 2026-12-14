@@ -19,9 +19,9 @@ export async function fetchXService(
     };
   const [{ fetchWithSsrFGuard }, { responseWithRelease }, { fetchWithRuntimeDispatcher }] =
     await Promise.all([
-      import("openclaw/plugin-sdk/ssrf-runtime"),
-      import("openclaw/plugin-sdk/fetch-runtime"),
-      import("openclaw/plugin-sdk/runtime-fetch"),
+      import("astroclaw/plugin-sdk/ssrf-runtime"),
+      import("astroclaw/plugin-sdk/fetch-runtime"),
+      import("astroclaw/plugin-sdk/runtime-fetch"),
     ]);
   const guarded = await fetchWithSsrFGuard({
     url,
@@ -32,6 +32,5 @@ export async function fetchXService(
     maxRedirects: 0,
     fetchImpl: authorize(fetchWithRuntimeDispatcher),
   });
-  // Activity streams retain the pinned dispatcher until their bodies are consumed.
   return responseWithRelease(guarded.response, guarded.release);
 }
