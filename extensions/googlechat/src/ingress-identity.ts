@@ -1,8 +1,8 @@
-import { defineStableChannelIngressIdentity } from "openclaw/plugin-sdk/channel-ingress-runtime";
+import { defineStableChannelIngressIdentity } from "astroclaw/plugin-sdk/channel-ingress-runtime";
 import {
   normalizeLowercaseStringOrEmpty,
   normalizeOptionalString,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export function normalizeGoogleChatUserId(raw?: string | null): string {
   const trimmed = normalizeOptionalString(raw) ?? "";
@@ -13,7 +13,6 @@ const GOOGLECHAT_EMAIL_KIND = "plugin:googlechat-email" as const;
 
 export const googleChatIngressIdentity = defineStableChannelIngressIdentity({
   key: "sender-id",
-  // Google signs the webhook for the configured audience before sender.name is consumed.
   authentication: "verified",
   normalizeEntry(entry: string): string | null {
     const withoutProvider = normalizeLowercaseStringOrEmpty(entry).replace(
