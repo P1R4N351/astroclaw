@@ -1,5 +1,5 @@
-import type { ChannelPlugin } from "openclaw/plugin-sdk/channel-core";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { ChannelPlugin } from "astroclaw/plugin-sdk/channel-core";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { listDiscordAccountIds, resolveDiscordAccount } from "./accounts.js";
 import { resolveDiscordActivitiesConfig } from "./activities/config.js";
 import { fetchDiscordJson } from "./oauth-http.js";
@@ -84,7 +84,6 @@ export const discordIdentityLink: NonNullable<ChannelPlugin["identityLink"]> = {
             "Discord did not return a verified personal account. Try connecting again.",
           );
         }
-        // The identity is the immutable Discord user ID. OAuth tokens are never persisted.
         return { senderId };
       },
     };
