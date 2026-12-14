@@ -6,13 +6,75 @@ import * as doctorMode from "../commands/doctor-repair-mode.js";
 import { DOCTOR_SQLITE_NOCOW_REPAIR_ENV } from "../commands/doctor/shared/update-phase.js";
 import type { DoctorProgressMeasure } from "../infra/doctor-progress.js";
 import { isTruthyEnvValue } from "../infra/env.js";
+import { formatErrorMessage } from "../infra/errors.js";
+import { withSqliteSnapshotFailureScope } from "../infra/sqlite-error-diagnostics.js";
+import { withSqliteReadOnlyWorkerScope } from "../infra/sqlite-readonly-worker.js";
 import type { AgentDatabaseMigrationTarget } from "../infra/state-migrations.media-persistence-targets.js";
+import { resolveCommandProcessSignal, withCommandProcessScope } from "../process/exec-spawn.js";
 import type { RuntimeEnv } from "../runtime.js";
+import { getAsyncWorkSignal } from "../shared/async-work-scope.js";
 import type { DoctorHealthFlowContext } from "./doctor-health-contribution-types.js";
 
 type DoctorMaintenance = NonNullable<Awaited<ReturnType<typeof beginDoctorMaintenance>>>;
 
-/** Store rewrites and runtime cleanup that run after the checks, still under maintenance custody. */
+export async function runDoctorStartupReadinessSteps(params: {
+  ctx: DoctorHealthFlowContext;
+  runtime: RuntimeEnv;
+  measure: DoctorProgressMeasure;
+  databaseTargets: readonly AgentDatabaseMigrationTarget[];
+  resumeCapture?: () => void;
+}): Promise<{ sqliteReclamationAgents?: readonly AgentDatabaseMigrationTarget[] } | undefined> {
+  const { ctx, runtime, measure, databaseTargets } = params;
+  const { checkDoctorExternalConfigPending, validateDoctorExternalConfigForStartup } =
+    await import("./doctor-external-config.js");
+  await traceDoctorMaintenancePending("external-config", checkDoctorExternalConfigPending);
+  if (
+    !(await measure("doctor.external-config", () =>
+      validateDoctorExternalConfigForStartup(runtime),
+    ))
+  ) {
+    return undefined;
+  }
+  const { assertDoctorMaintenanceReady } =
+    await import("../commands/doctor-maintenance-inspection.js");
+  await traceDoctorMaintenancePending("maintenance-ready", async () => {
+    const { checkDoctorMigrationBackupsPending } =
+      await import("../commands/doctor-migration-backup-artifacts.js");
+    return checkDoctorMigrationBackupsPending(
+      process.env,
+      databaseTargets.map((target) => target.path),
+    );
+  });
+  const readiness = await measure("doctor.maintenance-ready", () =>
+    assertDoctorMaintenanceReady(ctx.cfg, process.env, runtime.log, databaseTargets),
+  );
+  let sqliteReclamationAgents: readonly AgentDatabaseMigrationTarget[] | undefined;
+  if (!readiness.schemaPublicationDeferred) {
+    sqliteReclamationAgents = databaseTargets;
+    params.resumeCapture?.();
+    if (isTruthyEnvValue(process.env.OPENCLAW_DEBUG_PROXY_ENABLED)) {
+      const { initializeDebugProxyCaptureAsync } = await import("../proxy-capture/runtime.js");
+      await initializeDebugProxyCaptureAsync("cli");
+    }
+  }
+  const {
+    countRepairableGatewayMaintenanceStartupFailures,
+    repairGatewayMaintenanceStartupFailures,
+  } = await import("../infra/gateway-boot-lifecycle.js");
+  const [{ decideDoctorPendingFromLiveStores }, { resolveOpenClawStateSqlitePath }] =
+    await Promise.all([
+      import("../commands/doctor-live-store-pending.js"),
+      import("../state/openclaw-state-db.paths.js"),
+    ]);
+  await traceDoctorMaintenancePending("boot-lifecycle", () =>
+    decideDoctorPendingFromLiveStores([resolveOpenClawStateSqlitePath()], async () =>
+      (await countRepairableGatewayMaintenanceStartupFailures()) > 0 ? "work" : "none",
+    ),
+  );
+  repairGatewayMaintenanceStartupFailures();
+  return { sqliteReclamationAgents };
+}
+
 export async function runDoctorPostCheckMaintenance(params: {
   maintenance: DoctorMaintenance;
   ctx: DoctorHealthFlowContext;
@@ -46,6 +108,99 @@ export async function runDoctorPostCheckMaintenance(params: {
     await traceDoctorMaintenancePending("sqlite-reclamation");
     await measure("doctor.sqlite-reclamation", () => maintenance.enableSqliteReclamation(agents));
   }
-  await traceDoctorMaintenancePending("retained-runtimes");
-  await measure("doctor.retained-runtimes", () => maintenance.cleanupRetainedRuntimes());
+}
+
+export async function runDoctorPreStopMaintenance(params: {
+  runtime: RuntimeEnv;
+  measure: DoctorProgressMeasure;
+}): Promise<void> {
+  const { checkRetainedUpdateRuntimesPending, cleanupRetainedUpdateRuntimesBeforeMaintenance } =
+    await import("../commands/doctor-retained-runtime.js");
+  await traceDoctorMaintenancePending("retained-runtimes", () =>
+    checkRetainedUpdateRuntimesPending(process.env),
+  );
+  try {
+    await params.measure("doctor.retained-runtimes", () =>
+      cleanupRetainedUpdateRuntimesBeforeMaintenance(process.env),
+    );
+  } catch (error) {
+    params.runtime.error(formatErrorMessage(error));
+  }
+}
+
+async function runDoctorAfterRestartSteps(params: {
+  ctx: DoctorHealthFlowContext | undefined;
+  measure: DoctorProgressMeasure;
+  failed: boolean;
+}): Promise<void> {
+  const { ctx } = params;
+  if (!ctx?.afterRestartContributions?.length) {
+    return;
+  }
+  const signal = resolveCommandProcessSignal(getAsyncWorkSignal());
+  const { runDoctorAfterRestartContributions } = await import("./doctor-health-contributions.js");
+  try {
+    await params.measure("doctor.after-restart-diagnostics", () =>
+      withSqliteSnapshotFailureScope(() =>
+        withCommandProcessScope(
+          () =>
+            withSqliteReadOnlyWorkerScope(
+              () => runDoctorAfterRestartContributions(ctx),
+              signal ? { signal, deadlineOwnedByCaller: false } : undefined,
+            ),
+          signal,
+        ),
+      ),
+    );
+  } catch (error) {
+    if (!params.failed) {
+      throw error;
+    }
+    ctx.runtime.error(
+      `Doctor could not run its diagnostics after the failed Gateway restore: ${formatErrorMessage(error)}`,
+    );
+  }
+}
+
+export async function finishDoctorMaintenanceThenDiagnose(params: {
+  ctx: DoctorHealthFlowContext | undefined;
+  completed: DoctorHealthFlowContext | undefined;
+  maintenance: DoctorMaintenance;
+  interactiveRepair: boolean;
+  measure: DoctorProgressMeasure;
+  failure?: unknown;
+}): Promise<void> {
+  const { completed, maintenance, failure } = params;
+  let failed = failure !== undefined;
+  try {
+    await params.measure("doctor.maintenance.finish", () =>
+      maintenance.finish(
+        completed?.cfg,
+        completed
+          ? async (nextConfig) => {
+              const { writeDoctorGatewayConfig } =
+                await import("./doctor-health-contribution-runners.gateway.js");
+              return writeDoctorGatewayConfig(completed, nextConfig);
+            }
+          : undefined,
+        failure,
+      ),
+    );
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    await runDoctorAfterRestartSteps({ ctx: params.ctx, measure: params.measure, failed });
+  }
+  if (
+    !failed &&
+    params.interactiveRepair &&
+    completed &&
+    completed.cfg.gateway?.mode !== "remote" &&
+    maintenance.serviceUpdateVerdict?.kind === "owned" &&
+    !maintenance.serviceUpdateVerdict.requiresInstallRootRefresh
+  ) {
+    const { offerToStartDisabledMacGateway } = await import("../commands/doctor-platform-notes.js");
+    await offerToStartDisabledMacGateway(completed.prompter);
+  }
 }
