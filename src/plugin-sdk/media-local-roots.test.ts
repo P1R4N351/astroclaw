@@ -1,11 +1,10 @@
-// Plugin SDK media-root contract tests exercise the public helpers with the public loader.
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
   getAgentScopedMediaLocalRoots,
   getAgentScopedMediaLocalRootsForSources,
-} from "openclaw/plugin-sdk/media-local-roots";
-import { loadWebMediaRaw } from "openclaw/plugin-sdk/web-media";
+} from "astroclaw/plugin-sdk/media-local-roots";
+import { loadWebMediaRaw } from "astroclaw/plugin-sdk/web-media";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import type { OpenClawConfig } from "./config-contracts.js";
@@ -29,7 +28,7 @@ async function createSandboxFixture(relativePath = "report.txt") {
   await fs.writeFile(activeFile, "active-report");
   await fs.writeFile(siblingFile, "sibling-secret");
   const cfg: OpenClawConfig = {
-    agents: { list: [{ id: "main", workspace: agentWorkspaceDir }] },
+    agents: { entries: { main: { workspace: agentWorkspaceDir } } },
     tools: { fs: { workspaceOnly: true } },
   };
   return { cfg, sessionWorkspaceDir, activeFile, siblingFile };
