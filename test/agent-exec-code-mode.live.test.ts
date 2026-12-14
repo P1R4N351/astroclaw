@@ -6,6 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { collectRootPackageExcludedExtensionDirs } from "../scripts/lib/bundled-plugin-build-entries.mjs";
+import { vitestWorkerRuntimeAssets } from "../scripts/lib/package-root-modules.mts";
 import { isLiveTestEnabled } from "../src/agents/live-test-helpers.js";
 import type { AgentExecEnvelope } from "../src/commands/agent-exec-result.js";
 import { useAutoCleanupTempDirTracker } from "./helpers/temp-dir.js";
@@ -15,7 +16,7 @@ const tempDirs = useAutoCleanupTempDirTracker(afterEach);
 const openAiApiKey = process.env.OPENAI_API_KEY?.trim() ?? "";
 const describeLive = isLiveTestEnabled() && openAiApiKey.length > 0 ? describe : describe.skip;
 
-describeLive("agent exec Code Mode with environment authentication", () => {
+describeLive("agent exec clean-install Code Mode with environment authentication", () => {
   it("starts without configuration and completes dependent filesystem calls", async () => {
     const root = tempDirs.make("openclaw-agent-exec-code-mode-live-");
     const home = path.join(root, "home");
@@ -28,12 +29,9 @@ describeLive("agent exec Code Mode with environment authentication", () => {
     const sourceDist = path.join(repoRoot, "dist");
     const excludedPlugins = collectRootPackageExcludedExtensionDirs({ cwd: repoRoot });
     await fs.mkdir(installedRoot, { recursive: true });
-    await fs.copyFile(
-      path.join(repoRoot, "package.json"),
-      path.join(installedRoot, "package.json"),
-    );
-    // A source checkout discovers external plugins beside dist. Copy the built
-    // distribution with its package exclusions so discovery sees a clean install.
+    for (const filename of ["package.json", ...vitestWorkerRuntimeAssets]) {
+      await fs.copyFile(path.join(repoRoot, filename), path.join(installedRoot, filename));
+    }
     await fs.cp(sourceDist, path.join(installedRoot, "dist"), {
       recursive: true,
       mode: constants.COPYFILE_FICLONE,
@@ -52,8 +50,6 @@ describeLive("agent exec Code Mode with environment authentication", () => {
     const input = `code-mode-${randomUUID()}\n`;
     await fs.writeFile(path.join(workspace, "input.txt"), input);
 
-    // Exercise production discovery: no inherited test shortcuts, authored
-    // config, installed harness, external CLI credentials, or runtime override.
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH,
       SystemRoot: process.env.SystemRoot,
@@ -74,15 +70,12 @@ describeLive("agent exec Code Mode with environment authentication", () => {
           path.join(installedRoot, "dist", "entry.js"),
           "agent",
           "exec",
-          "Use Code Mode and the filesystem read and write tools to read input.txt, then write " +
+          "Use the filesystem read and write tools to read input.txt, then write " +
             "output.txt containing exactly the input bytes followed by processed and a newline. " +
             "Do not use a shell command. Reply with exactly DONE after the write completes.",
           "--auth-env-only",
           "--model",
           "openai/gpt-5.6-luna",
-          "--code-mode",
-          "code",
-          "--local-model-lean",
           "--thinking",
           "low",
           "--cwd",
@@ -102,8 +95,6 @@ describeLive("agent exec Code Mode with environment authentication", () => {
         },
       ));
     } catch (error) {
-      // Child-process failures retain stdout/stderr; never attach that raw
-      // error as a cause because live credentials could appear in diagnostics.
       const message = error instanceof Error ? error.message : String(error);
       // eslint-disable-next-line preserve-caught-error -- The raw cause can expose live credentials.
       throw new Error(message.replaceAll(openAiApiKey, "[REDACTED]"));
@@ -119,8 +110,8 @@ describeLive("agent exec Code Mode with environment authentication", () => {
       codeModeEngaged: true,
       final: "DONE",
     });
-    expect(result.toolSummary?.tools).toContain("exec");
-    expect(result.bridgeCalls?.call).toBeGreaterThanOrEqual(2);
+    expect(result.toolSummary?.tools).toEqual(expect.arrayContaining(["read", "write"]));
+    expect(result.toolSummary?.failures).toBe(0);
     await expect(fs.readFile(path.join(workspace, "output.txt"), "utf8")).resolves.toBe(
       `${input}processed\n`,
     );
