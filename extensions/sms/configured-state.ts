@@ -1,5 +1,5 @@
-import { DEFAULT_ACCOUNT_ID, hasConfiguredAccountValue } from "openclaw/plugin-sdk/account-core";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import { DEFAULT_ACCOUNT_ID, hasConfiguredAccountValue } from "astroclaw/plugin-sdk/account-core";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import type { SmsChannelConfig } from "./src/types.js";
 
 function hasConfiguredSmsAccount(account: SmsChannelConfig | undefined, env: NodeJS.ProcessEnv) {
@@ -14,7 +14,6 @@ function hasConfiguredSmsAccount(account: SmsChannelConfig | undefined, env: Nod
   return hasAccount && hasToken && hasSender;
 }
 
-/** Require a complete Twilio identity and sender, scoped to each enabled account. */
 export function hasConfiguredSmsChannelState(params: {
   cfg: OpenClawConfig;
   env?: NodeJS.ProcessEnv;
