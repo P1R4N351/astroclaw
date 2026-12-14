@@ -1,4 +1,3 @@
-// Imessage tests cover reaction system event plugin behavior.
 import type { RuntimeEnv } from "astroclaw/plugin-sdk/runtime-env";
 import * as runtimeEnv from "astroclaw/plugin-sdk/runtime-env";
 import { enqueueRoutedSystemEvent } from "astroclaw/plugin-sdk/system-event-runtime";
