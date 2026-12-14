@@ -2,8 +2,8 @@ import {
   encodeMemoryEmbedding,
   ensureMemoryIndexSchema,
   loadSqliteVecExtension,
-} from "openclaw/plugin-sdk/memory-core-host-engine-storage";
-import { openNodeSqliteDatabase } from "openclaw/plugin-sdk/sqlite-worker-runtime";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-storage";
+import { openNodeSqliteDatabase } from "astroclaw/plugin-sdk/sqlite-worker-runtime";
 import { expect, it } from "vitest";
 import { searchKeywordWithFallback } from "./manager-search-keyword.js";
 import { runVectorKnnQuery, vectorToBlob } from "./manager-search-knn.test-support.js";
@@ -30,7 +30,6 @@ it.each(["body", "body-fallback", "path", "vector-scan", "vector-knn"] as const)
         id,
       );
     }
-    // Large exclusion sets must not consume one SQL parameter per path.
     const excludedPaths = [
       excludedPath,
       ...Array.from({ length: 33_000 }, (_, i) => `unused/${i}`),
