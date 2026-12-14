@@ -1,5 +1,5 @@
-import { parseAccessGroupAllowFromEntry } from "openclaw/plugin-sdk/access-groups";
-import type { StableChannelIngressIdentityParams } from "openclaw/plugin-sdk/channel-ingress-runtime";
+import { parseAccessGroupAllowFromEntry } from "astroclaw/plugin-sdk/access-groups";
+import type { StableChannelIngressIdentityParams } from "astroclaw/plugin-sdk/channel-ingress-runtime";
 import { normalizePubkey } from "./nostr-key-utils.js";
 
 export function normalizeNostrAllowEntry(entry: string): string | null {
@@ -31,7 +31,6 @@ function normalizeNostrSenderPubkey(value: string): string | null {
 
 export const nostrIngressIdentity = {
   key: "nostr-pubkey",
-  // The bus drops every event whose signature does not verify against its pubkey.
   authentication: "verified",
   normalizeEntry: normalizeNostrAllowEntry,
   normalizeSubject: normalizeNostrSenderPubkey,
