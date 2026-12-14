@@ -1,5 +1,5 @@
 import type { AuthTestResponse } from "@slack/web-api";
-import { normalizeResolvedSecretInputString } from "openclaw/plugin-sdk/secret-input";
+import { normalizeResolvedSecretInputString } from "astroclaw/plugin-sdk/secret-input";
 
 export function formatSlackBotTokenIdentityWarning(params: {
   auth: Pick<AuthTestResponse, "bot_id" | "user_id">;
@@ -7,8 +7,6 @@ export function formatSlackBotTokenIdentityWarning(params: {
 }): string | undefined {
   const userId = params.auth.user_id?.trim();
   const botId = params.auth.bot_id?.trim();
-  // Slack documents bot_id only for bot-token auth.test responses. Use response identity,
-  // not token prefixes, so rotated bot and user tokens stay supported.
   if (!userId || botId) {
     return undefined;
   }
