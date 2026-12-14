@@ -1,9 +1,8 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { asObjectRecord } from "openclaw/plugin-sdk/runtime-doctor-migrations";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { asObjectRecord } from "astroclaw/plugin-sdk/runtime-doctor-migrations";
 
 const REVIEW_JOB_PATH = "plugins.entries.knowledge.config.maintenance.reviewJobId";
 
-/** Retired Knowledge config Doctor reports. */
 export const legacyConfigRules = [
   {
     path: ["plugins", "entries", "knowledge", "config", "maintenance"],
@@ -12,10 +11,6 @@ export const legacyConfigRules = [
   },
 ];
 
-/**
- * Remove the retired `maintenance.reviewJobId` so the Knowledge config validates
- * again. The review scribe's own automation keeps its schedule; nothing else changes.
- */
 export function normalizeCompatibilityConfig({ cfg }: { cfg: OpenClawConfig }): {
   config: OpenClawConfig;
   changes: string[];
