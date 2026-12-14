@@ -1,10 +1,10 @@
 import os from "node:os";
 import path from "node:path";
-import { resolveUserPath } from "openclaw/plugin-sdk/account-resolution";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { safeStat } from "openclaw/plugin-sdk/path-existence-runtime";
-import type { PluginDoctorStateMigration } from "openclaw/plugin-sdk/runtime-doctor-migrations";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { resolveUserPath } from "astroclaw/plugin-sdk/account-resolution";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { safeStat } from "astroclaw/plugin-sdk/path-existence-runtime";
+import type { PluginDoctorStateMigration } from "astroclaw/plugin-sdk/runtime-doctor-migrations";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export const REEF_DURABLE_LEGACY_FILENAMES = [
   "keys.json",
@@ -44,10 +44,7 @@ function resolveDefaultLegacyReefStateDir(homeDir = os.homedir()): string {
 
 export const collectLegacyReefStateBackupResources: NonNullable<
   PluginDoctorStateMigration["collectBackupResources"]
-> = (params) => [
-  // Archival writes beside the imported files, so the directory is the complete footprint.
-  { path: resolveLegacyReefStateDir(params), kind: "directory" },
-];
+> = (params) => [{ path: resolveLegacyReefStateDir(params), kind: "directory" }];
 
 export async function legacyReefFileExists(filePath: string): Promise<boolean> {
   return (await safeStat(filePath))?.isFile() === true;
