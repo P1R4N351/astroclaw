@@ -1,4 +1,4 @@
-import type { loadAuthProfileStoreForSecretsRuntime as loadStore } from "openclaw/plugin-sdk/agent-runtime";
+import type { loadAuthProfileStoreForSecretsRuntime as loadStore } from "astroclaw/plugin-sdk/agent-runtime";
 import { fingerprintTokenAuthProfileCacheKey } from "./auth-cache-key.js";
 
 export type AuthProfileStore = ReturnType<typeof loadStore>;
@@ -15,7 +15,6 @@ export function oauthProfile(
     provider: "openai",
     access: `${prefix}-access`,
     refresh: `${prefix}-refresh`,
-    // Fresh fixtures must outlive the proactive OAuth refresh window.
     expires: Date.now() + 24 * 60 * 60_000,
     ...overrides,
   };
