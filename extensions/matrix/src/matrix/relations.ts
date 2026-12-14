@@ -1,4 +1,4 @@
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { RelationType, type MatrixRelation } from "./send/types.js";
 
 type MatrixRelationContent = { "m.relates_to"?: unknown };
@@ -24,7 +24,6 @@ export function buildMatrixMessageRelation(params: {
     rel_type: RelationType.Thread,
     event_id: threadId,
     ...reply,
-    // Only compatibility fallback is hidden by threaded clients; selected replies remain replies.
     ...(relatedId && !replyToId ? { is_falling_back: true } : {}),
   };
 }
