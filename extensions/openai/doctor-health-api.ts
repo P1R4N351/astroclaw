@@ -1,4 +1,4 @@
-import type { HealthCheck } from "openclaw/plugin-sdk/health";
+import type { HealthCheck } from "astroclaw/plugin-sdk/health";
 import { OPENAI_DAYBREAK_MODEL_IDS } from "./model-route-contract.js";
 
 function isRetiringDaybreakRef(value: string): boolean {
@@ -7,7 +7,6 @@ function isRetiringDaybreakRef(value: string): boolean {
   return OPENAI_DAYBREAK_MODEL_IDS.some((id) => id === modelId);
 }
 
-/** Advisory only: retirement must not prevent updates or rewrite account-specific model choices. */
 export const daybreakAliasHealthCheck: HealthCheck = {
   id: "openai/daybreak-alias-retirement",
   kind: "plugin",
@@ -15,7 +14,7 @@ export const daybreakAliasHealthCheck: HealthCheck = {
   description: "Find retiring Daybreak aliases without choosing replacement models.",
   async detect({ cfg, env }) {
     const { inspectDoctorModelReferences } =
-      await import("openclaw/plugin-sdk/doctor-repair-runtime");
+      await import("astroclaw/plugin-sdk/doctor-repair-runtime");
     const inventory = await inspectDoctorModelReferences({
       cfg,
       env,
