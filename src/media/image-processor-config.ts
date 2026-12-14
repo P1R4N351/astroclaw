@@ -1,9 +1,10 @@
 import { createRastermill, type ImageExecutionMode } from "rastermill";
 import { resolveSystemBin } from "../infra/resolve-system-bin.js";
-import { resolvePreferredOpenClawTmpDir } from "../infra/tmp-openclaw-dir.js";
+import { resolvePreferredAstroclawTmpDir } from "../infra/tmp-astroclaw-dir.js";
 
-/** Shared input/output pixel cap for Rastermill-backed image operations. */
 export const MAX_IMAGE_INPUT_PIXELS = 25_000_000;
+
+export const MAX_IMAGE_DOWNSCALE_SOURCE_PIXELS = 64_000_000;
 
 export type ImageProcessorPixelLimits = { inputPixels: number; outputPixels: number };
 
@@ -18,7 +19,7 @@ export function createLocalImageProcessor(
     execution,
     limits,
     temp: {
-      rootDir: resolvePreferredOpenClawTmpDir(),
+      rootDir: resolvePreferredAstroclawTmpDir(),
       prefix: "openclaw-img-",
     },
     commandResolver: (command) =>
