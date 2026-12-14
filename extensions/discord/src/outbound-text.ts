@@ -1,5 +1,5 @@
-import type { MarkdownTableMode, OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { resolveMarkdownTableMode } from "openclaw/plugin-sdk/markdown-table-runtime";
+import type { MarkdownTableMode, OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { resolveMarkdownTableMode } from "astroclaw/plugin-sdk/markdown-table-runtime";
 import type { ResolvedDiscordAccount } from "./accounts.js";
 import { renderDiscordMarkdown } from "./markdown.js";
 import { rewriteDiscordKnownMentions } from "./mentions.js";
@@ -18,7 +18,6 @@ export function prepareDiscordOutboundText(
     params.tableMode ??
     resolveMarkdownTableMode({ cfg: params.cfg, channel: "discord", accountId: account.accountId });
   const renderedText = renderDiscordMarkdown(text, tableMode);
-  // Both transports measure chunks after rendering and alias expansion; titles retain display names.
   return {
     renderedText,
     textLimit:
