@@ -1,71 +1,84 @@
-/** Tests Gateway aggregation of provider-scoped SecretRef diagnostics. */
-import { describe, expect, it, vi } from "vitest";
-import { logPreparedSecretDegradations } from "./server-startup-secret-diagnostics.js";
+import { afterEach, expect, it, vi } from "vitest";
+import { providerResolutionError } from "../secrets/resolve-errors.js";
+import type { DegradedSecretOwner } from "../secrets/runtime-degraded-state.js";
+import {
+  logPreparedSecretDegradations,
+  logThrownSecretDegradations,
+} from "./server-startup-secret-diagnostics.js";
 
-describe("Gateway SecretRef diagnostics", () => {
-  it("includes a multi-provider owner in every provider diagnostic", () => {
+afterEach(() => vi.unstubAllEnvs());
+
+it.each([
+  ["auth profile migration required", "auth profile migration required", "doctor --fix", ""],
+  [
+    "auth profile migration required",
+    "auth profile migration required",
+    "doctor --fix",
+    "repair-test",
+  ],
+  ["secret reference was not found", "secret reference was not found", "secrets reload", ""],
+  ["private unknown reason", "secret resolution failed", "secrets reload", ""],
+])(
+  "reports the remedy for %s in Gateway warnings (%s, %s, %s)",
+  (reason, redacted, command, profile) => {
+    vi.stubEnv("OPENCLAW_PROFILE", profile);
+    vi.stubEnv("OPENCLAW_CONTAINER_HINT", undefined);
+    const owner: DegradedSecretOwner = {
+      ownerKind: "route",
+      ownerId: "legacy-agent",
+      state: "unavailable",
+      degradationState: "cold",
+      paths: ["auth-profile-legacy:auth-profiles"],
+      refKeys: [],
+      reason,
+    };
+    const retryHint = `openclaw${profile ? ` --profile ${profile}` : ""} ${command}`;
     const warn = vi.fn();
 
-    logPreparedSecretDegradations({ info: vi.fn(), warn }, [
-      {
-        ownerKind: "provider",
-        ownerId: "example",
-        state: "unavailable",
-        degradationState: "cold",
-        paths: ["models.providers.example.apiKey", "models.providers.example.headers.X-Secondary"],
-        refKeys: ["exec:first:api-key", "exec:second:secondary"],
-        reason: "secret provider failed",
-        providerFailures: [
-          { source: "exec", provider: "first" },
-          { source: "exec", provider: "second" },
-        ],
-      },
-    ]);
+    logPreparedSecretDegradations({ info: vi.fn(), warn }, [owner]);
 
-    expect(warn).toHaveBeenCalledTimes(2);
-    for (const provider of ["first", "second"]) {
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining(`[SECRETS_PROVIDER_DEGRADED] exec:${provider}`),
-        expect.objectContaining({
-          event: "secrets.provider_degraded",
-          provider,
-          affectedOwners: [{ ownerKind: "provider", ownerId: "example", state: "cold" }],
-        }),
-      );
-    }
-  });
-
-  it("keeps an owner diagnostic when provider and ref failures are mixed", () => {
-    const warn = vi.fn();
-
-    logPreparedSecretDegradations({ info: vi.fn(), warn }, [
-      {
-        ownerKind: "provider",
-        ownerId: "example",
-        state: "unavailable",
-        degradationState: "cold",
-        paths: ["models.providers.example.apiKey"],
-        refKeys: ["exec:vault:api-key"],
-        reason: "secret reference was not found",
-        providerFailures: [{ source: "exec", provider: "vault" }],
-        refFailureReason: "secret reference was not found",
-      },
-    ]);
-
-    expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("[SECRETS_DEGRADED] cold provider:example"),
-      expect.objectContaining({
-        event: "secrets.degraded",
-        reason: "secret reference was not found",
-      }),
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      `[SECRETS_DEGRADED] cold route:legacy-agent: ${redacted}. Retry: ${retryHint}.`,
+      expect.objectContaining({ reason: redacted, retryHint }),
     );
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining("[SECRETS_PROVIDER_DEGRADED] exec:vault"),
-      expect.objectContaining({
-        event: "secrets.provider_degraded",
-        reason: "secret provider failed",
-      }),
-    );
-  });
+  },
+);
+
+it.each([
+  ["runtime", "secret provider failed", "secrets reload"],
+  ["startup-failure", "secret provider failed", "secrets audit"],
+  ["startup-failure", "auth profile migration required", "doctor --fix"],
+] as const)("reports thrown %s recovery for %s", (context, reason, command) => {
+  vi.stubEnv("OPENCLAW_PROFILE", "repair-test");
+  vi.stubEnv("OPENCLAW_CONTAINER_HINT", undefined);
+  const error =
+    reason === "secret provider failed"
+      ? providerResolutionError({
+          code: "SECRET_PROVIDER_UNAVAILABLE",
+          source: "exec",
+          provider: "vault",
+          message: "private failure details",
+        })
+      : new Error("private failure details");
+  const warn = vi.fn();
+  logThrownSecretDegradations(
+    { info: vi.fn(), warn },
+    error,
+    [
+      {
+        kind: "gateway",
+        id: "ingress-auth",
+        reason,
+        state: "cold",
+        retryHint: "openclaw secrets reload",
+      },
+    ],
+    context,
+  );
+  const retryHint = `openclaw --profile repair-test ${command}`;
+  expect(warn).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining(`Retry: ${retryHint}.`),
+    expect.objectContaining({ reason, retryHint }),
+  );
+  expect(JSON.stringify(warn.mock.calls)).not.toContain("private failure details");
 });
