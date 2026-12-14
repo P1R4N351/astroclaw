@@ -1,10 +1,10 @@
-import { resolveMergedModelProviderConfig } from "openclaw/plugin-sdk/provider-catalog-shared";
+import { resolveMergedModelProviderConfig } from "astroclaw/plugin-sdk/provider-catalog-shared";
 import {
   createDefaultModelsPresetAppliers,
   applyProviderConfigWithDefaultModelPreset,
   type ModelDefinitionConfig,
   type OpenClawConfig,
-} from "openclaw/plugin-sdk/provider-onboard";
+} from "astroclaw/plugin-sdk/provider-onboard";
 
 export const LITELLM_BASE_URL = "http://localhost:4000";
 export const LITELLM_DEFAULT_MODEL_ID = "claude-opus-4-6";
@@ -38,7 +38,7 @@ export async function applyLitellmModelConfig(
     SELF_HOSTED_DEFAULT_CONTEXT_WINDOW,
     SELF_HOSTED_DEFAULT_COST,
     SELF_HOSTED_DEFAULT_MAX_TOKENS,
-  } = await import("openclaw/plugin-sdk/provider-setup");
+  } = await import("astroclaw/plugin-sdk/provider-setup");
   const modelRef = `litellm/${modelId}`;
   return applyProviderConfigWithDefaultModelPreset(cfg, {
     providerId: "litellm",
@@ -72,7 +72,6 @@ export const { applyConfig: applyLitellmConfig, applyProviderConfig: applyLitell
         providerId: "litellm",
         api: "openai-completions" as const,
         baseUrl: resolvedBaseUrl || LITELLM_BASE_URL,
-        // Replace mode disables discovery, so it still needs the configured default.
         defaultModels:
           resolvedBaseUrl && cfg.models?.mode !== "replace" ? [] : [buildLitellmModelDefinition()],
         defaultModelId: LITELLM_DEFAULT_MODEL_ID,
