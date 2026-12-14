@@ -1,4 +1,4 @@
-import type { RoutePeer } from "openclaw/plugin-sdk/routing";
+import type { RoutePeer } from "astroclaw/plugin-sdk/routing";
 import { resolveSignalPeerId, resolveSignalRecipient, resolveSignalSender } from "./identity.js";
 import { normalizeSignalMessagingTarget } from "./normalize.js";
 import { looksLikeUuid } from "./uuid.js";
@@ -26,7 +26,6 @@ export function resolveSignalOutboundTarget(target: string): ResolvedSignalOutbo
   }
 
   const recipient = normalized;
-  // Username targets already own their direct-chat identity; phone coercion would digit-strip them.
   const sender = recipient.startsWith("username:")
     ? null
     : resolveSignalSender(
