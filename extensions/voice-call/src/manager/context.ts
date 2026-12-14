@@ -1,4 +1,4 @@
-import type { KeyedAsyncQueue } from "openclaw/plugin-sdk/keyed-async-queue";
+import type { KeyedAsyncQueue } from "astroclaw/plugin-sdk/keyed-async-queue";
 import type { VoiceCallConfig, VoiceCallCoreSessionConfig } from "../config.js";
 import type { VoiceCallProvider } from "../providers/base.js";
 import type { VoiceCallStateRuntime } from "../runtime-state.js";
@@ -17,7 +17,6 @@ export type CallManagerContext = {
   activeCalls: Map<CallId, CallRecord>;
   providerCallIdMap: Map<string, CallId>;
   processedEventIds: Set<string>;
-  /** Provider call IDs reserved for reject hangup; avoids duplicate hangup calls. */
   rejectedProviderCallIds: Set<string>;
   provider: VoiceCallProvider | null;
   config: VoiceCallConfig;
