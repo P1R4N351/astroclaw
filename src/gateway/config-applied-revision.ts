@@ -1,4 +1,4 @@
-import type { OpenClawConfig } from "../config/types.astroclaw.js";
+import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type { GatewayReloadPlan } from "./config-reload-plan.js";
 
 type AppliedCallback = (
@@ -17,7 +17,6 @@ export function createConfigAppliedRevisionTracker(options: {
       return;
     }
     await options.onConfigApplied?.(owner.plan, currentConfig);
-    // A superseding transaction runs later; this committed owner is runtime truth meanwhile.
     options.onRevisionApplied?.(owner.hash);
     if (pending === owner) {
       pending = null;
