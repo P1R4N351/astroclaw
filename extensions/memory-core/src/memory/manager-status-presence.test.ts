@@ -1,11 +1,11 @@
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { observeHostDataSql } from "openclaw/plugin-sdk/sqlite-runtime-testing";
+import { observeHostDataSql } from "astroclaw/plugin-sdk/sqlite-runtime-testing";
 import {
   openNodeSqliteDatabase,
   readSqliteDatabaseWriteTokenForPath,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it } from "vitest";
 import { inspectMemoryIndexPresenceInWorker } from "./manager-status-presence.js";
 
@@ -19,7 +19,6 @@ it.each(["memory_index_chunks", "chunks"])(
       using db = new DatabaseSync(filename);
       db.exec(`CREATE TABLE ${table} (id TEXT PRIMARY KEY)`);
     }
-    // Bind this live owner before each short-lived status reader admits and closes its catalog.
     expect(readSqliteDatabaseWriteTokenForPath(filename)).toBeDefined();
     using owner = openNodeSqliteDatabase(filename);
     const observed = observeHostDataSql();
