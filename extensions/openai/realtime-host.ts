@@ -1,31 +1,29 @@
-// Full registration composes the same host operations supplied to a cold capability catalog.
-import { resolveAgentDir } from "openclaw/plugin-sdk/agent-scope-runtime";
-import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
-import type { PluginCapabilityCatalogHostContext } from "openclaw/plugin-sdk/plugin-entry";
+import { resolveAgentDir } from "astroclaw/plugin-sdk/agent-scope-runtime";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/error-runtime";
+import type { PluginCapabilityCatalogHostContext } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   isProviderAuthProfileConfigured,
   isProviderAuthProfileConfiguredAsync,
   resolveProviderAuthProfileApiKey,
-} from "openclaw/plugin-sdk/provider-auth";
+} from "astroclaw/plugin-sdk/provider-auth";
 import {
   createProviderHttpError,
   readProviderJsonResponse,
   readProviderTextResponse,
   resolveProviderRequestHeaders,
-} from "openclaw/plugin-sdk/provider-http";
+} from "astroclaw/plugin-sdk/provider-http";
 import {
   captureWsEventAsync,
   createDebugProxyWebSocketAgent,
   resolveDebugProxySettings,
-} from "openclaw/plugin-sdk/proxy-capture";
-import { createRealtimeTranscriptionWebSocketSession } from "openclaw/plugin-sdk/realtime-transcription-session";
-import { warn } from "openclaw/plugin-sdk/runtime-env";
-import { redactSensitiveText } from "openclaw/plugin-sdk/security-runtime";
-import { fetchWithSsrFGuard } from "openclaw/plugin-sdk/ssrf-runtime";
+} from "astroclaw/plugin-sdk/proxy-capture";
+import { createRealtimeTranscriptionWebSocketSession } from "astroclaw/plugin-sdk/realtime-transcription-session";
+import { warn } from "astroclaw/plugin-sdk/runtime-env";
+import { redactSensitiveText } from "astroclaw/plugin-sdk/security-runtime";
+import { fetchWithSsrFGuard } from "astroclaw/plugin-sdk/ssrf-runtime";
 
 export const openAIRealtimeHost = {
   resolveAgentDir,
-  // Retained for public synchronous SDK calls through 2026-12-31.
   isProviderAuthProfileConfigured,
   isProviderAuthProfileConfiguredAsync,
   resolveProviderAuthProfileApiKey,
