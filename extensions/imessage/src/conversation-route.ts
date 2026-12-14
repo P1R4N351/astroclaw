@@ -1,11 +1,11 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   getSessionBindingService,
   inspectRuntimeConversationBindingRoute,
   resolveConfiguredBindingRoute,
   type ConfiguredBindingRouteResult,
-} from "openclaw/plugin-sdk/conversation-binding-runtime";
-import { resolveAgentRoute } from "openclaw/plugin-sdk/routing";
+} from "astroclaw/plugin-sdk/conversation-binding-runtime";
+import { resolveAgentRoute } from "astroclaw/plugin-sdk/routing";
 import { resolveIMessageInboundConversationId } from "./conversation-id.js";
 
 export async function resolveIMessageConversationRoute(params: {
@@ -70,8 +70,6 @@ export async function resolveIMessageConversationRoute(params: {
     },
   });
   if (runtimeRoute.bindingRecord) {
-    // Keep the captured selection through this await. The reply owner must reject a
-    // revoked/reassigned binding, rather than silently dispatching under another owner.
     await service.touchAsync(
       runtimeRoute.bindingRecord.bindingId,
       undefined,
