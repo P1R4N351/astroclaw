@@ -1,18 +1,18 @@
 import fs from "node:fs";
-import { resolveAgentConfig } from "openclaw/plugin-sdk/agent-scope-runtime";
+import { resolveAgentConfig } from "astroclaw/plugin-sdk/agent-scope-runtime";
 import {
   resolveAgentWorkspaceDir,
   resolveUserPath,
-} from "openclaw/plugin-sdk/memory-core-host-engine-foundation";
-import { getDatabaseEngineSelection } from "openclaw/plugin-sdk/memory-core-host-engine-storage";
-import { defaultRuntime } from "openclaw/plugin-sdk/memory-core-host-runtime-cli";
-import { captureRuntimeConfigAsyncReader } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { createClackPrompter } from "openclaw/plugin-sdk/setup-runtime";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-foundation";
+import { getDatabaseEngineSelection } from "astroclaw/plugin-sdk/memory-core-host-engine-storage";
+import { defaultRuntime } from "astroclaw/plugin-sdk/memory-core-host-runtime-cli";
+import { captureRuntimeConfigAsyncReader } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { createClackPrompter } from "astroclaw/plugin-sdk/setup-runtime";
 import {
   assertOpenClawAgentDatabaseForMaintenance,
   resolveOpenClawAgentSqlitePath,
-} from "openclaw/plugin-sdk/sqlite-runtime";
-import { terminalText } from "openclaw/plugin-sdk/terminal-safe-text";
+} from "astroclaw/plugin-sdk/sqlite-runtime";
+import { terminalText } from "astroclaw/plugin-sdk/terminal-safe-text";
 import { resolveForeignMemorySlotOwner } from "./cli-memory-slot.js";
 import { emitMemoryCoreSidecarNotice, resolveMemoryAgentIds } from "./cli-runtime-common.js";
 import type { MemoryResetCommandOptions } from "./cli.types.js";
@@ -24,7 +24,6 @@ import {
 } from "./memory/manager-db.js";
 
 export async function runMemoryReset(opts: MemoryResetCommandOptions): Promise<void> {
-  // Reset needs no embedding provider or credentials, including when search is disabled.
   const cfg = await captureRuntimeConfigAsyncReader({ skipPluginValidation: true })();
   const agentIds = resolveMemoryAgentIds(cfg, opts.agent);
   const slotOwner = resolveForeignMemorySlotOwner(cfg);
@@ -69,7 +68,6 @@ export async function runMemoryReset(opts: MemoryResetCommandOptions): Promise<v
     const extensionPath =
       resolveAgentConfig(cfg, agentId)?.memory?.search?.store?.vector?.extensionPath ??
       cfg.memory?.search?.store?.vector?.extensionPath;
-    // Validate only: normal manager opens may repair unrelated session schema.
     const db = openMemoryDatabaseAtPath(dbPath, true);
     try {
       assertOpenClawAgentDatabaseForMaintenance(db, { agentId, pathname: dbPath });
