@@ -1,13 +1,13 @@
 import {
   createPluginRuntimeProcessEntrypoint,
   resolveRuntimeWorkerUrl,
-} from "openclaw/plugin-sdk/process-runtime";
-import { logVerbose } from "openclaw/plugin-sdk/runtime-env";
+} from "astroclaw/plugin-sdk/process-runtime";
+import { logVerbose } from "astroclaw/plugin-sdk/runtime-env";
 import {
   openSqliteWorkerStore,
   type SqliteWorkerCommand,
   type SqliteWorkerStore,
-} from "openclaw/plugin-sdk/sqlite-runtime";
+} from "astroclaw/plugin-sdk/sqlite-runtime";
 import type { IMessageTarget } from "./targets.js";
 
 export type IMessageChatDbOperations = {
@@ -78,8 +78,6 @@ export async function withIMessageReceiptGuidReader<T>(
     closed = true;
     try {
       await store?.close();
-    } catch {
-      // Receipt recovery remains best effort after a successful native send.
-    }
+    } catch {}
   }
 }
