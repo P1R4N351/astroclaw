@@ -1,4 +1,3 @@
-/** Verifies host hook cleanup timeout behavior and cancellation reporting. */
 import { expectDefined } from "@astroclaw/normalization-core/expect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withPluginHostCleanupTimeout } from "./host-hook-cleanup-timeout.js";
