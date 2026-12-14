@@ -1,7 +1,7 @@
-import { resolveGlobalSingleton } from "openclaw/plugin-sdk/global-singleton";
-import type { MemoryEmbeddingProviderAdapter } from "openclaw/plugin-sdk/memory-core-host-engine-embeddings";
-import type { MemoryPluginRuntime } from "openclaw/plugin-sdk/memory-core-host-runtime-core";
-import { createPluginRuntimeStore } from "openclaw/plugin-sdk/runtime-store";
+import { resolveGlobalSingleton } from "astroclaw/plugin-sdk/global-singleton";
+import type { MemoryEmbeddingProviderAdapter } from "astroclaw/plugin-sdk/memory-core-host-engine-embeddings";
+import type { MemoryPluginRuntime } from "astroclaw/plugin-sdk/memory-core-host-runtime-core";
+import { createPluginRuntimeStore } from "astroclaw/plugin-sdk/runtime-store";
 
 type ReloadChange = Parameters<NonNullable<MemoryPluginRuntime["prepareReload"]>>[0];
 type ReloadHandle = ReturnType<NonNullable<MemoryPluginRuntime["prepareReload"]>>;
@@ -19,8 +19,6 @@ const lifecycleStore = createPluginRuntimeStore<MemoryManagerLifecycle>({
   errorMessage: "Memory manager lifecycle is not initialized",
 });
 
-// Process-wide: a replacement instance loads its own module graph but must see
-// which agents its predecessor watched. A Gateway restart starts cold again.
 const liveIndexing = resolveGlobalSingleton(
   Symbol.for("openclaw.memoryCore.liveIndexing"),
   () => new Set<string>(),
@@ -30,12 +28,10 @@ const liveIndexing = resolveGlobalSingleton(
   "close-and-restart",
 );
 
-/** Records that a watched index manager ran in this process. */
 export function markMemoryIndexingLive(agentId: string): void {
   liveIndexing.add(agentId);
 }
 
-/** Removed agents lose their demand; untouched roster additions stay lazy. */
 export function retainMemoryIndexingAgents(configuredAgentIds: readonly string[]): string[] {
   const configured = new Set(configuredAgentIds);
   for (const agentId of liveIndexing) {
@@ -61,7 +57,6 @@ export function getMemoryManagerLifecycle(): MemoryManagerLifecycle {
   return lifecycle;
 }
 
-/** Pause new acquisition while the plugin owner replaces its adapters. */
 export function prepareMemoryManagerReload(
   change: ReloadChange,
   lifecycle = getMemoryManagerLifecycle(),
