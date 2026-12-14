@@ -1,5 +1,5 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { PluginRuntime } from "openclaw/plugin-sdk/core";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/core";
 import { onTestFinished, vi } from "vitest";
 import { setDiscordRuntime } from "../runtime.js";
 import { createDiscordLivePolicyReader } from "./live-policy.js";
@@ -12,7 +12,6 @@ import {
   createThreadClient,
 } from "./message-handler.preflight.test-helpers.js";
 
-/** Real Discord preflight and ingress; only Discord's remote message/channel facts are fixtures. */
 export async function prepareDiscordQueuedAdmission(params: {
   runtime: PluginRuntime;
   cfg: OpenClawConfig;
