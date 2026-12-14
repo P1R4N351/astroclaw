@@ -1,11 +1,10 @@
 import { once } from "node:events";
-import { clearRuntimeConfigSnapshot } from "openclaw/plugin-sdk/runtime-config-snapshot";
+import { clearRuntimeConfigSnapshot } from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import { afterEach, expect, it, vi } from "vitest";
 import { withConnectedDaemon } from "./extension-relay/relay-coexistence.test-support.js";
 import { runBrowserExtensionSetup } from "./extension-setup.js";
 import { getFreePort } from "./test-port.js";
 
-// Installation inspection is outside this socket-boundary test and must not read personal Chrome profiles.
 vi.mock("./extension-install.js", () => ({
   browserExtensionStatus: async () => ({
     platform: "linux",
