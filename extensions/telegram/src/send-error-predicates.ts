@@ -1,10 +1,20 @@
-import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/error-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 function resolveTelegramErrorDescription(error: unknown): string {
   return isRecord(error) && typeof error.description === "string"
     ? error.description
     : formatErrorMessage(error);
+}
+
+export function isTelegramMessageTooLongError(error: unknown): boolean {
+  return (
+    isRecord(error) &&
+    error.error_code === 400 &&
+    (error.method === "sendMessage" || error.method === "editMessageText") &&
+    typeof error.description === "string" &&
+    /\b(?:message is too long|MESSAGE_TOO_LONG)\b/iu.test(error.description)
+  );
 }
 
 export function isTelegramCaptionTooLongError(error: unknown): boolean {
