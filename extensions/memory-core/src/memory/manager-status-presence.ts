@@ -1,15 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
-import { openNodeSqliteDatabase } from "openclaw/plugin-sdk/memory-core-host-engine-knn";
+import { openNodeSqliteDatabase } from "astroclaw/plugin-sdk/memory-core-host-engine-knn";
 import {
   MEMORY_INDEX_CHUNKS_TABLE,
   MEMORY_INDEX_META_TABLE,
   MEMORY_INDEX_SOURCES_TABLE,
-} from "openclaw/plugin-sdk/memory-core-host-engine-schema";
-import { admitSqliteSchema, tableExists } from "openclaw/plugin-sdk/sqlite-worker-runtime";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-schema";
+import { admitSqliteSchema, tableExists } from "astroclaw/plugin-sdk/sqlite-worker-runtime";
 
 const MEMORY_INDEX_META_KEY = "memory_index_meta_v1";
 
-/** Inspect existing memory tables without constructing or migrating a manager. */
 export function inspectMemoryIndexPresenceInWorker(databasePath: string): boolean {
   let db: DatabaseSync | undefined;
   try {
