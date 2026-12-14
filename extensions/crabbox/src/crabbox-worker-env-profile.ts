@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { WorkerProviderError } from "openclaw/plugin-sdk/plugin-entry";
-import { resolvePreferredOpenClawTmpDir } from "openclaw/plugin-sdk/temp-path";
+import { WorkerProviderError } from "astroclaw/plugin-sdk/plugin-entry";
+import { resolvePreferredAstroclawTmpDir } from "astroclaw/plugin-sdk/temp-path";
 
 export async function withCrabboxWorkerEnvProfile<Result>(
   values: Record<string, string> | undefined,
@@ -23,11 +23,10 @@ export async function withCrabboxWorkerEnvProfile<Result>(
           return `${name}="${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
         })
         .join("\n");
-      directory = await mkdtemp(join(resolvePreferredOpenClawTmpDir(), "openclaw-crabbox-env-"));
+      directory = await mkdtemp(join(resolvePreferredAstroclawTmpDir(), "openclaw-crabbox-env-"));
       profilePath = join(directory, "setup.env");
       await writeFile(profilePath, `${profile}\n`, { mode: 0o600, flag: "wx" });
     }
-    // Explicit deletion prevents profile-backed secrets from leaking through inherited SSH argv.
     return await run(names, profilePath, {
       ...Object.fromEntries(names.map((name) => [name, undefined])),
       CRABBOX_ENV_ALLOW: ",",
