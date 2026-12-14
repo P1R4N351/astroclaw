@@ -1,5 +1,5 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createNonExitingRuntimeEnv } from "openclaw/plugin-sdk/plugin-test-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createNonExitingRuntimeEnv } from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { describe, expect, it, vi } from "vitest";
 import { lookupTelegramChatId } from "./api-fetch.js";
 import { telegramPlugin } from "./channel.js";
@@ -32,7 +32,6 @@ describe("telegram target resolution", () => {
       cfg,
       accountId: "default",
       inputs: ["@testchannel"],
-      // Generic target detection classifies @names before Telegram resolves the chat type.
       kind: "user",
       runtime: createNonExitingRuntimeEnv(),
     });
