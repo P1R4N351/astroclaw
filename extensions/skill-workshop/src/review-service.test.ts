@@ -1,11 +1,11 @@
-import type { OpenClawPluginApi as Api } from "openclaw/plugin-sdk/plugin-entry";
+import type { OpenClawPluginApi as Api } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   createTestGatewayScheduler,
   createTestPluginApi,
   createTestPluginServiceScheduler,
-} from "openclaw/plugin-sdk/plugin-test-api";
-import { createPluginRuntimeMock } from "openclaw/plugin-sdk/plugin-test-runtime";
-import type { WorkshopChange } from "openclaw/plugin-sdk/skill-workshop-host-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-api";
+import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import type { WorkshopChange } from "astroclaw/plugin-sdk/skill-workshop-host-runtime";
 import { expect, it, vi } from "vitest";
 import { registerSkillWorkshopReview } from "./review-service.js";
 import { setWorkshopRuntime } from "./runtime.js";
@@ -50,7 +50,6 @@ it("runs daily maintenance once per agent as a service job that a stop waits for
   agentEnd?.({}, { agentId: "main" });
   await vi.waitFor(() => expect(mocks.archive).toHaveBeenCalledTimes(1));
 
-  // Graceful restart: stopping the service waits for the running archive, then skips the diet.
   await service?.stop?.(ctx);
   let stopped = false;
   const stopping = scheduler.stop().then(() => {
