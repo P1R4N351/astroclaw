@@ -2,12 +2,12 @@ import path from "node:path";
 import {
   resolveSessionTranscriptsDirForAgent,
   type OpenClawConfig,
-} from "openclaw/plugin-sdk/memory-core-host-engine-foundation";
-import { resetPluginStateStoreForTests } from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { setRuntimeConfigSnapshot } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { patchSessionEntry } from "openclaw/plugin-sdk/session-store-runtime";
-import { openOpenClawAgentDatabase } from "openclaw/plugin-sdk/sqlite-runtime";
-import { createOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-foundation";
+import { resetPluginStateStoreForTests } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { setRuntimeConfigSnapshot } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { patchSessionEntry } from "astroclaw/plugin-sdk/session-store-runtime";
+import { openOpenClawAgentDatabase } from "astroclaw/plugin-sdk/sqlite-runtime";
+import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { configureMemoryCoreDreamingStateForTests } from "./test-helpers.js";
 
 export async function createMemoryForgetFixture(prefix = "openclaw-memory-forget-") {
@@ -43,7 +43,6 @@ export async function seedMemoryForgetSession(
     update: () => entry,
     fallbackEntry: entry,
     replaceEntry: true,
-    // Retention workers must not race direct schema setup or reclaim fixture sessions.
     skipMaintenance: true,
   });
   if (hookSource) {
