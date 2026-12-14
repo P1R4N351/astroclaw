@@ -1,10 +1,10 @@
-import type { OpenKeyedStoreOptions } from "openclaw/plugin-sdk/plugin-state-runtime";
+import type { OpenKeyedStoreOptions } from "astroclaw/plugin-sdk/plugin-state-runtime";
 import {
   createPluginStateKeyedStoreForTests,
   createPluginStateSyncKeyedStoreForTests,
   resetPluginStateStoreForTests,
-} from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { withOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { withOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { describe, expect, it, vi } from "vitest";
 
 const openKeyedStore = vi.hoisted(() => vi.fn((_options: OpenKeyedStoreOptions) => ({})));
@@ -38,7 +38,6 @@ describe("openSlackPresenceCooldownStore", () => {
         if (!options) {
           throw new Error("expected the cooldown store options");
         }
-        // Publish a backdated row through the native owner, not an unobserved SQL update.
         const clock = vi.spyOn(Date, "now").mockReturnValue(1);
         try {
           createPluginStateSyncKeyedStoreForTests<number>("slack", options).register(
