@@ -1,7 +1,3 @@
-// Exercise the real guard: its timeout owns DNS/proxy preflight as well as fetch.
-// This suite owns real-guard DNS deadlines, including caller overrides; the
-// node inference deadline tests in node-inference.test.ts own the total HTTP
-// workflow.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchOllamaModels } from "./provider-models.js";
 
@@ -9,8 +5,8 @@ const { lookupMock, fetchMock } = vi.hoisted(() => ({
   lookupMock: vi.fn(),
   fetchMock: vi.fn(),
 }));
-vi.mock("openclaw/plugin-sdk/ssrf-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/ssrf-runtime")>();
+vi.mock("astroclaw/plugin-sdk/ssrf-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/ssrf-runtime")>();
   return {
     ...actual,
     fetchWithSsrFGuard: (params: Parameters<typeof actual.fetchWithSsrFGuard>[0]) =>
@@ -61,7 +57,6 @@ describe("fetchOllamaModels preflight timeout", () => {
       });
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
-      // Drain the default deadline even when a custom-budget assertion fails.
       await vi.advanceTimersByTimeAsync(TAGS_TIMEOUT_MS);
       await pending;
     }
