@@ -1,5 +1,5 @@
 import type { WorkboardMetadata } from "@openclaw/workboard-contract";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 const SUPPORTED_METADATA_KEYS: Record<keyof WorkboardMetadata, true> = {
   archivedAt: true,
@@ -21,7 +21,6 @@ const SUPPORTED_METADATA_KEYS: Record<keyof WorkboardMetadata, true> = {
   workerProtocol: true,
 };
 
-/** Validate client writes without changing normalization of persisted or server-owned metadata. */
 export function assertSupportedMetadataKeys(value: unknown): void {
   if (!isRecord(value)) {
     return;
