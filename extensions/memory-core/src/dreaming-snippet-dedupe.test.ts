@@ -1,10 +1,10 @@
-import * as stringCoerce from "openclaw/plugin-sdk/string-coerce-runtime";
+import * as stringCoerce from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { beforeEach, expect, it, vi } from "vitest";
 import { dedupeEntries, prioritizeLightEntriesByDiaryCoverage } from "./dreaming-snippet-dedupe.js";
 import type { ShortTermRecallEntry } from "./short-term-promotion.js";
 
-vi.mock("openclaw/plugin-sdk/string-coerce-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/string-coerce-runtime")>();
+vi.mock("astroclaw/plugin-sdk/string-coerce-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/string-coerce-runtime")>();
   return {
     ...actual,
     normalizeLowercaseStringOrEmpty: vi.fn(actual.normalizeLowercaseStringOrEmpty),
@@ -52,7 +52,6 @@ it("deduplicates within a path, preserving tokenless snippets and preparing each
     ["5"],
     ["6"],
   ]);
-  // Tokenless inputs lowercase twice; pairwise re-tokenization exceeds this budget.
   expect(tokenizations.mock.calls.length).toBeLessThanOrEqual(entries.length + 2);
 });
 
