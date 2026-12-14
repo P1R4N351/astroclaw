@@ -1,4 +1,3 @@
-/** The system prompt's allowlisted-sender line, bounded and optionally hashed. */
 import { createHmac } from "node:crypto";
 import { sha256Hex } from "@astroclaw/normalization-core/node-crypto";
 import { normalizeStringEntries } from "@astroclaw/normalization-core/string-normalization";
