@@ -1,8 +1,8 @@
-import { resolveAgentModelPrimaryValue } from "openclaw/plugin-sdk/provider-onboard";
+import { resolveAgentModelPrimaryValue } from "astroclaw/plugin-sdk/provider-onboard";
 import { describe, expect, it } from "vitest";
 import { buildDeepSeekProvider } from "./api.js";
-import manifest from "./astroclaw.plugin.json" with { type: "json" };
 import { applyDeepSeekConfig } from "./onboard.js";
+import manifest from "./astroclaw.plugin.json" with { type: "json" };
 
 const DEEPSEEK_DEFAULT_MODEL_REF = `deepseek/${manifest.modelCatalog.providers.deepseek.defaultModel}`;
 
@@ -30,7 +30,6 @@ describe("DeepSeek onboarding", () => {
     );
 
     const provider = buildDeepSeekProvider();
-    // Authored config rows cannot carry the catalog-only family.
     const authored = provider.models.map(({ family: _family, ...model }) =>
       Object.assign({}, model, { id: `operator-${model.id}` }),
     );
