@@ -1,9 +1,9 @@
 import type {
   ProviderDefaultThinkingPolicyContext,
   ProviderThinkingProfile,
-} from "openclaw/plugin-sdk/plugin-entry";
-import { normalizeProviderId } from "openclaw/plugin-sdk/provider-model-metadata";
-import { resolveEffortThinkingProfile } from "openclaw/plugin-sdk/provider-thinking-runtime";
+} from "astroclaw/plugin-sdk/plugin-entry";
+import { normalizeProviderId } from "astroclaw/plugin-sdk/provider-model-metadata";
+import { resolveEffortThinkingProfile } from "astroclaw/plugin-sdk/provider-thinking-runtime";
 
 export type VllmQwenThinkingFormat = "chat-template" | "top-level";
 
@@ -35,7 +35,6 @@ export function resolveVllmEffortProfile(
 export function resolveVllmQwenThinkingFormatFromCompat(
   compat?: ProviderDefaultThinkingPolicyContext["compat"],
 ): VllmQwenThinkingFormat | undefined {
-  // Doctor migrates legacy spellings before runtime consumes the canonical config.
   switch (compat?.thinkingFormat) {
     case "qwen-chat-template":
       return "chat-template";
