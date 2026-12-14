@@ -1,4 +1,3 @@
-// Telegram tests cover approval callback data plugin behavior.
 import { buildApprovalResolutionRef } from "astroclaw/plugin-sdk/approval-reference-runtime";
 import { describe, expect, it } from "vitest";
 import {
