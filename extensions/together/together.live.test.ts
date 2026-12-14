@@ -1,7 +1,6 @@
-// Together tests cover together plugin behavior.
-import { completeSimple, type Model } from "openclaw/plugin-sdk/llm";
-import { isTruthyEnvValue } from "openclaw/plugin-sdk/runtime-env";
-import { extractNonEmptyAssistantText as extractAssistantText } from "openclaw/plugin-sdk/test-live";
+import { completeSimple, type Model } from "astroclaw/plugin-sdk/llm";
+import { isTruthyEnvValue } from "astroclaw/plugin-sdk/runtime-env";
+import { extractNonEmptyAssistantText as extractAssistantText } from "astroclaw/plugin-sdk/test-live";
 import { describe, expect, it } from "vitest";
 import { makeUserMessage } from "../test-support/message-fixtures.test-support.js";
 import { TOGETHER_BASE_URL, TOGETHER_MODEL_CATALOG } from "./models.js";
