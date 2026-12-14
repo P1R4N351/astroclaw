@@ -1,11 +1,10 @@
 import type {
   MemoryEmbeddingProviderCreateOptions,
   MemoryEmbeddingProvider,
-} from "openclaw/plugin-sdk/memory-core-host-engine-embeddings";
-import { withServer } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-embeddings";
+import { withServer } from "astroclaw/plugin-sdk/test-env";
 import { expect, it } from "vitest";
 
-// Real factories and guarded HTTP share the same loopback probe contract.
 export function testEmbeddingNetworkPolicy(params: {
   id: string;
   configId?: string;
