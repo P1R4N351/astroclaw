@@ -1,8 +1,8 @@
 import {
   resolveGatewayPublicOrigin,
   type OpenClawConfig,
-} from "openclaw/plugin-sdk/config-contracts";
-import { resolveGatewayPort } from "openclaw/plugin-sdk/gateway-config-runtime";
+} from "astroclaw/plugin-sdk/config-contracts";
+import { resolveGatewayPort } from "astroclaw/plugin-sdk/gateway-config-runtime";
 
 type ViewerBaseUrlFieldName = "baseUrl" | "viewerBaseUrl";
 
@@ -58,7 +58,5 @@ function resolveGatewayBaseUrl(config: OpenClawConfig): string {
     return `${scheme}://${customHost}:${port}`;
   }
 
-  // Viewer links are used by local canvas/clients; default to loopback to avoid
-  // container/bridge interfaces that are often unreachable from the caller.
   return `${scheme}://127.0.0.1:${port}`;
 }
