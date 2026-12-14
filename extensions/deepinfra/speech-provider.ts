@@ -1,8 +1,8 @@
 import {
   createOpenAiCompatibleSpeechProvider,
   type SpeechProviderPlugin,
-} from "openclaw/plugin-sdk/speech-provider";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/speech-provider";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   DEEPINFRA_BASE_URL,
   DEEPINFRA_TTS_FALLBACK_MODELS,
@@ -13,7 +13,6 @@ import type { DeepInfraSurfaceModel } from "./media-models.js";
 
 const DEEPINFRA_TTS_RESPONSE_FORMATS = ["mp3", "opus", "flac", "wav", "pcm"] as const;
 
-// First entry of ttsModels is the default; rest fill the allowlist.
 export function buildDeepInfraSpeechProvider(options?: {
   ttsModels?: readonly DeepInfraSurfaceModel[];
 }): SpeechProviderPlugin {
@@ -31,7 +30,6 @@ export function buildDeepInfraSpeechProvider(options?: {
     defaultModel,
     defaultVoice: DEFAULT_DEEPINFRA_TTS_VOICE,
     defaultBaseUrl: DEEPINFRA_BASE_URL,
-    // Hosted Kokoro synthesis can exceed the standard 30-second timeout.
     defaultTimeoutMs: 120_000,
     envKey: "DEEPINFRA_API_KEY",
     responseFormats: DEEPINFRA_TTS_RESPONSE_FORMATS,
