@@ -1,4 +1,4 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { describe, expect, it } from "vitest";
 import { legacyConfigRules, normalizeCompatibilityConfig } from "./doctor-contract-api.js";
 
@@ -31,7 +31,6 @@ describe("irc doctor compatibility contract", () => {
       }),
     });
 
-    // Account merge replaces streaming wholesale; migration must carry root block settings.
     expect(result.config.channels?.irc).toEqual({
       streaming: { block: { enabled: true } },
       accounts: { libera: { streaming: { chunkMode: "newline", block: { enabled: true } } } },
