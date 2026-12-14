@@ -1,11 +1,10 @@
 import {
   embeddedAgentLog,
   type EmbeddedRunAttemptParamsV2,
-} from "openclaw/plugin-sdk/agent-harness-runtime";
-import { createStageTimingTracker, formatStageTimings } from "openclaw/plugin-sdk/time-runtime";
+} from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { createStageTimingTracker, formatStageTimings } from "astroclaw/plugin-sdk/time-runtime";
 import { isCodexAppServerProfilerEnabled } from "./profiler-flag.js";
 
-/** Records startup before the native turn owns inference and tool execution. */
 export function createCodexAttemptPreparationTiming(
   params: Pick<EmbeddedRunAttemptParamsV2, "runId" | "sessionId" | "sessionKey" | "config">,
 ) {
@@ -43,8 +42,6 @@ export function createCodexAttemptPreparationTiming(
         return result;
       } finally {
         tracker.mark(stage);
-        // Emit completed slow stages immediately: a later stalled stage must
-        // not erase the work already spent before the native turn starts.
         log(stage, outcome);
       }
     },
