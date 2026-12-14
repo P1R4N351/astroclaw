@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { render } from "@solidjs/web";
-import type { ControlUiChannelSettingsView } from "openclaw/plugin-sdk/control-ui";
+import type { ControlUiChannelSettingsView } from "astroclaw/plugin-sdk/control-ui";
 import { createSignal } from "solid-js";
 import { loadMessages } from "./i18n/locales.ts";
 import { WhatsAppCard } from "./settings.tsx";
@@ -23,7 +23,6 @@ export const settingsViews: readonly ControlUiChannelSettingsView[] = [
             setSnapshot(next);
           }
         },
-        // The application login owner also serves setup; detaching this view never resets it.
         dispose: stop,
       };
     },
