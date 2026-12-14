@@ -1,4 +1,4 @@
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export type CrabboxWarmImagePolicy = {
   refreshAfterMs: number;
@@ -8,7 +8,6 @@ export type CrabboxWarmImagePolicy = {
 
 function duration(value: unknown, key: string, fallback: string, minimumMs: number): number {
   const raw = value === undefined ? fallback : value;
-  // Eight digits keep even days within safe integer milliseconds.
   if (typeof raw !== "string" || !/^[1-9][0-9]{0,7}[mhd](?![\s\S])/u.test(raw)) {
     throw new Error(`Crabbox warmImages.${key} must use 1–8 whole digits followed by m, h, or d.`);
   }
