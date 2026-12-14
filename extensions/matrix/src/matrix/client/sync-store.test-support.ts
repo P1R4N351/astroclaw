@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { IMinimalEvent, IRoomEvent, ISyncResponse } from "matrix-js-sdk/lib/matrix.js";
-import { resetPluginStateStoreForTests } from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { closeOpenClawStateDatabaseAsync } from "openclaw/plugin-sdk/sqlite-runtime-testing";
+import { resetPluginStateStoreForTests } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { closeOpenClawStateDatabaseAsync } from "astroclaw/plugin-sdk/sqlite-runtime-testing";
 import { afterEach, beforeEach, vi } from "vitest";
 import { installMatrixTestRuntime } from "../../test-runtime.js";
 
@@ -18,7 +18,6 @@ export function useSyncStoreFixture(prefix: string, sdkDeadlines = false) {
     }
   });
   afterEach(async () => {
-    // SDK HTTP deadlines outlive completed requests; drain only after sync stops.
     if (sdkDeadlines) {
       await vi.runOnlyPendingTimersAsync();
     }
