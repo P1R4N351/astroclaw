@@ -1,6 +1,6 @@
 import path from "node:path";
-import { root } from "openclaw/plugin-sdk/file-access-runtime";
-import { hasNodeErrorCode } from "openclaw/plugin-sdk/path-existence-runtime";
+import { root } from "astroclaw/plugin-sdk/file-access-runtime";
+import { hasNodeErrorCode } from "astroclaw/plugin-sdk/path-existence-runtime";
 import {
   listVersions,
   nextSkillVersionId,
@@ -9,14 +9,12 @@ import {
 } from "./skill-versions.js";
 import { WorkshopWriteError } from "./workshop-write-error.js";
 
-/** Put the claimed files back without overwriting anything that has since appeared at the live name. */
 export async function recoverDetachedRestore(paths: MutationPaths, name: string, detached: string) {
   const workshop = await root(paths.root);
   const claimed = path.relative(paths.root, detached);
   try {
     await workshop.move(claimed, name, { overwrite: false });
   } catch (rollbackError) {
-    // Rollback is compensation. Publishing a History version requires a still-live request.
     for (;;) {
       const id = await nextSkillVersionId(paths.versionsDir, "archive");
       try {
