@@ -1,5 +1,4 @@
-import type { OpenClawPluginToolContext } from "openclaw/plugin-sdk/plugin-entry";
-// Feishu plugin module implements tool factory test harness behavior.
+import type { OpenClawPluginToolContext } from "astroclaw/plugin-sdk/plugin-entry";
 import type { OpenClawPluginApi } from "../runtime-api.js";
 
 type ToolContextLike = Pick<
