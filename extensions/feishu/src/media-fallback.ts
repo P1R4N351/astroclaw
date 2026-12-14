@@ -1,8 +1,8 @@
 import {
   isBlockedHostnameOrIp,
   resolvePinnedHostnameWithPolicy,
-} from "openclaw/plugin-sdk/ssrf-runtime";
-import { containsAsciiControlCharacter } from "openclaw/plugin-sdk/string-normalization-runtime";
+} from "astroclaw/plugin-sdk/ssrf-runtime";
+import { containsAsciiControlCharacter } from "astroclaw/plugin-sdk/string-normalization-runtime";
 
 const FEISHU_MEDIA_UPLOAD_FAILURE_FALLBACK_TEXT = "Media upload failed. Please try again.";
 
@@ -21,8 +21,6 @@ async function resolvePublicFeishuMediaReference(
     if (parsed.username || parsed.password || isBlockedHostnameOrIp(parsed.hostname)) {
       return undefined;
     }
-    // A proxy route cannot prove its destination is public. Fail closed unless
-    // local pinned DNS validates the URL without private or special-use answers.
     await resolvePinnedHostnameWithPolicy(parsed.hostname);
     return parsed.href;
   } catch {
