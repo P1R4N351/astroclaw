@@ -1,4 +1,4 @@
-import * as ssrf from "openclaw/plugin-sdk/ssrf-runtime";
+import * as ssrf from "astroclaw/plugin-sdk/ssrf-runtime";
 import { afterAll, beforeEach, vi } from "vitest";
 
 export type XFetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -8,10 +8,9 @@ const fetchWithSsrFGuard = ssrf.fetchWithSsrFGuard;
 
 beforeEach(async () => {
   network.clear();
-  // The budget suite reloads modules to prove shared ledger ownership.
   const [ssrfRuntime, runtimeFetch] = await Promise.all([
-    import("openclaw/plugin-sdk/ssrf-runtime"),
-    import("openclaw/plugin-sdk/runtime-fetch"),
+    import("astroclaw/plugin-sdk/ssrf-runtime"),
+    import("astroclaw/plugin-sdk/runtime-fetch"),
   ]);
   vi.spyOn(ssrfRuntime, "fetchWithSsrFGuard").mockImplementation((params) =>
     fetchWithSsrFGuard({ ...params, fetchImpl: vi.fn(params.fetchImpl) }),
