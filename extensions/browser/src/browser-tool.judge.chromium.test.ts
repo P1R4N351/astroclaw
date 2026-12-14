@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import type { DecisionRuntimeV2 } from "openclaw/plugin-sdk/decisions";
+import type { DecisionRuntimeV2 } from "astroclaw/plugin-sdk/decisions";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBrowserTool } from "./browser-tool.js";
 import { startBrowserBridgeServer, stopBrowserBridgeServer } from "./browser/bridge-server.js";
@@ -11,8 +11,6 @@ import { resolveBrowserConfig } from "./browser/config.js";
 import { withChromiumPage } from "./browser/routes/chromium.test-support.js";
 import { registerBrowserRoutes } from "./browser/routes/index.js";
 
-// This opt-in test crosses the real Chromium, authenticated Browser HTTP and tool boundaries.
-// The fixture Decision capability checks the observed DOM; unit tests cover inference failure.
 afterEach(clearRuntimeConfigSnapshot);
 describe.runIf(process.env.OPENCLAW_BROWSER_CONTENT_E2E === "1")("Chromium page judgment", () => {
   it("classifies the actual tab including a consent wall outside its article", async () => {
