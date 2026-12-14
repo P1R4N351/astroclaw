@@ -1,4 +1,4 @@
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { ChannelPlugin } from "../runtime-api.js";
 import { normalizeFeishuTarget } from "./targets.js";
 import { normalizeFeishuNativeMessageId, resolveFeishuReplyTransport } from "./threading-reply.js";
@@ -25,8 +25,6 @@ export const feishuThreading: NonNullable<ChannelPlugin["threading"]> = {
         : undefined,
     currentMessagingTarget: normalizeOptionalString(context.To),
     currentThreadTs: context.MessageThreadId != null ? String(context.MessageThreadId) : undefined,
-    // Explicit undefined tells the shared threading owner to reject the
-    // generic trigger-ID fallback (internal UUIDs are not Feishu messages).
     currentMessageId: normalizeFeishuNativeMessageId(context.CurrentMessageId),
     hasRepliedRef,
   }),
