@@ -1,11 +1,10 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createResolverContext } from "openclaw/plugin-sdk/secret-ref-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createResolverContext } from "astroclaw/plugin-sdk/secret-ref-runtime";
 import { describe, expect, it } from "vitest";
 import { collectRuntimeConfigAssignments } from "./secret-contract.js";
 
 describe("Zalo secret contract", () => {
   it.each([
-    // The root botToken also starts the implicit default account, which inherits it.
     { label: "only a file-backed account", inherited: false, owners: ["zalo:default"] },
     {
       label: "another eligible account",
