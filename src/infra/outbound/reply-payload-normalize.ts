@@ -3,7 +3,6 @@ import { hasNonEmptyString, readStringValue } from "@astroclaw/normalization-cor
 import type { ReplyPayload as InternalReplyPayload } from "../../auto-reply/reply-payload.js";
 import { normalizeOutboundLocation } from "../../channels/location.js";
 
-/** Outbound fields accepted from loose producers. */
 export type OutboundReplyPayload = Pick<
   InternalReplyPayload,
   | "text"
@@ -19,7 +18,6 @@ export type OutboundReplyPayload = Pick<
   | "videoAsNote"
 >;
 
-/** Extract the supported outbound reply fields from loose tool or agent payload objects. */
 export function normalizeOutboundReplyPayloadCore(
   payload: Record<string, unknown>,
 ): OutboundReplyPayload {
