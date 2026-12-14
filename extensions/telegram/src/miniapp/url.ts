@@ -1,12 +1,12 @@
 import {
   type OpenClawConfig,
   resolveGatewayPublicOrigin,
-} from "openclaw/plugin-sdk/config-contracts";
+} from "astroclaw/plugin-sdk/config-contracts";
 import {
   resolveTailnetHostWithRunner,
   type TailscaleStatusCommandRunner,
-} from "openclaw/plugin-sdk/core";
-import { runCommandWithTimeout } from "openclaw/plugin-sdk/process-runtime";
+} from "astroclaw/plugin-sdk/core";
+import { runCommandWithTimeout } from "astroclaw/plugin-sdk/process-runtime";
 import { normalizeControlUiBasePath } from "../control-ui-base-path.js";
 
 export const TELEGRAM_MINIAPP_PATH_PREFIX = "/__openclaw_tg_miniapp/";
@@ -45,9 +45,6 @@ export async function resolveTelegramMiniAppUrls(params: {
   return {
     pageUrl: `${origin}${TELEGRAM_MINIAPP_PATH_PREFIX}`,
     controlUiUrl: `${origin}${controlUiPath}`,
-    // The Control UI serves its WebSocket endpoint under the same base path as
-    // the HTTP app (ui/src/app/settings.ts deriveDefaultGatewayUrl); a bare
-    // host URL breaks gateway.controlUi.basePath installs.
     gatewayUrl: `${origin.replace(/^https:/, "wss:")}${controlUiPath}`,
   };
 }
