@@ -1,6 +1,6 @@
-import type { PluginRuntime } from "openclaw/plugin-sdk/plugin-runtime";
-import { asFiniteNumber, isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
-import { clampNumber } from "openclaw/plugin-sdk/text-utility-runtime";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/plugin-runtime";
+import { asFiniteNumber, isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
+import { clampNumber } from "astroclaw/plugin-sdk/text-utility-runtime";
 
 export const MIRROR_CONFIG_PATH = "plugins.entries.beam.config.mirror";
 export const MIRROR_TOKEN_PATH = `${MIRROR_CONFIG_PATH}.token`;
@@ -20,7 +20,6 @@ const MIRROR_KEYS = new Set([
   "activeWindowMinutes",
 ]);
 
-/** Returns the mirror config, undefined when mirroring is not configured, or an error string. */
 export function parseBeamMirrorConfig(config: ReturnType<PluginRuntime["config"]["current"]>) {
   const mirror = config.plugins?.entries?.beam?.config?.mirror;
   if (mirror === undefined) {
@@ -34,8 +33,6 @@ export function parseBeamMirrorConfig(config: ReturnType<PluginRuntime["config"]
   if (!parsedEndpoint) {
     return `${MIRROR_CONFIG_PATH}.endpoint must be an absolute URL`;
   }
-  // Bearer credentials and transcripts must never cross the network in the
-  // clear; plaintext HTTP is a loopback-development affordance only.
   if (parsedEndpoint.protocol === "http:") {
     if (!isLoopbackHostname(parsedEndpoint.hostname)) {
       return `${MIRROR_CONFIG_PATH}.endpoint must use https for non-loopback hosts`;
@@ -43,8 +40,6 @@ export function parseBeamMirrorConfig(config: ReturnType<PluginRuntime["config"]
   } else if (parsedEndpoint.protocol !== "https:") {
     return `${MIRROR_CONFIG_PATH}.endpoint must use http(s)`;
   }
-  // Explicit per-catalog consent: an omitted or empty list mirrors nothing,
-  // so one Beam setting can never silently export third-party catalogs.
   if (
     !Array.isArray(mirror.catalogs) ||
     mirror.catalogs.length === 0 ||
@@ -65,8 +60,6 @@ export function parseBeamMirrorConfig(config: ReturnType<PluginRuntime["config"]
     }
     parsedEndpoint.pathname = normalizedPath;
   }
-  // The Gateway materializes refs to strings and leaves unavailable refs as objects.
-  // null means configured but unavailable; undefined keeps tokenless receivers supported.
   const token =
     mirror.token === undefined
       ? undefined
