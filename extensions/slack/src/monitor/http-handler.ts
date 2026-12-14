@@ -1,12 +1,11 @@
-// Slack HTTP ingress bounds the body before passing it to Bolt's void listener.
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import { finished } from "node:stream/promises";
 import {
   beginWebhookRequestPipelineOrReject,
   createWebhookInFlightLimiter,
   readWebhookBodyOrReject,
-} from "openclaw/plugin-sdk/webhook-request-guards";
-import { registerPluginHttpRoute } from "openclaw/plugin-sdk/webhook-targets";
+} from "astroclaw/plugin-sdk/webhook-request-guards";
+import { registerPluginHttpRoute } from "astroclaw/plugin-sdk/webhook-targets";
 
 const SLACK_WEBHOOK_MAX_BODY_BYTES = 1024 * 1024;
 const SLACK_WEBHOOK_BODY_TIMEOUT_MS = 30_000;
@@ -23,7 +22,6 @@ export function registerSlackHttpHandler(params: {
     pluginId: "slack",
     source: "slack-webhook",
     handler: async (req, res) => {
-      // Slack's configured Request URL remains exact, not a canonical alias.
       if (new URL(req.url ?? "/", "http://localhost").pathname !== params.path) {
         return false;
       }
