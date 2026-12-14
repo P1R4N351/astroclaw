@@ -25,7 +25,6 @@ describe("Scheduled Task port settlement", () => {
   ] as const)(
     "settles a delayed $answer after $delay ms as $expected",
     async ({ answer, delay, expected }) => {
-      // Simulate OS bind success and Windows TCP completion timing at the socket boundary.
       vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
       vi.spyOn(net.Server.prototype, "listen").mockImplementation(function (this: net.Server) {
         queueMicrotask(() => this.emit("listening"));
@@ -36,12 +35,13 @@ describe("Scheduled Task port settlement", () => {
         family: "IPv4",
         port: 18789,
       });
-      vi.spyOn(net.Server.prototype, "close").mockImplementation(
-        function (this: net.Server, callback) {
-          queueMicrotask(() => callback?.());
-          return this;
-        },
-      );
+      vi.spyOn(net.Server.prototype, "close").mockImplementation(function (
+        this: net.Server,
+        callback,
+      ) {
+        queueMicrotask(() => callback?.());
+        return this;
+      });
       const entered = createDeferred();
       const sockets: net.Socket[] = [];
       const closed = new Set<net.Socket>();
