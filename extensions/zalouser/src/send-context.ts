@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { captureEffectAuthority, resolveFetch } from "openclaw/plugin-sdk/fetch-runtime";
+import { captureEffectAuthority, resolveFetch } from "astroclaw/plugin-sdk/fetch-runtime";
 import {
   fetchWithRuntimeDispatcher,
   type DispatcherAwareRequestInit,
-} from "openclaw/plugin-sdk/runtime-fetch";
+} from "astroclaw/plugin-sdk/runtime-fetch";
 import type { ZaloSendHandoff } from "./types.js";
 
 type SendContext = ZaloSendHandoff & { active: boolean };
@@ -36,7 +36,6 @@ export async function withZaloSendContext<T>(
       return operation();
     });
   } finally {
-    // The SDK can reject Promise.all while another request is still preparing.
     context.active = false;
   }
 }
@@ -53,7 +52,6 @@ export const fetchWithZaloSendContext: typeof fetch = async (input, init) => {
     if (context.onPlatformSendDispatch) {
       const method = init?.method ?? (input instanceof Request ? input.method : "GET");
       const url = new URL(input instanceof Request ? input.url : input);
-      // zca-js shares this hook with uploads, voice HEAD requests, and lookups.
       if (method === "POST" && MESSAGE_REQUEST_PATH.test(url.pathname)) {
         await context.onPlatformSendDispatch();
       }
@@ -75,6 +73,5 @@ export function fetchMediaWithZaloSendContext(
   if (context) {
     assertCurrent(context);
   }
-  // The shared media guard supplies a pinned dispatcher that ambient fetch may ignore.
   return fetchWithRuntimeDispatcher(input, init);
 }
