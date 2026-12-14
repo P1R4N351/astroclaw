@@ -1,19 +1,18 @@
-import { resetPluginStateStoreForTests } from "openclaw/plugin-sdk/plugin-state-test-runtime";
+import { resetPluginStateStoreForTests } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
 import {
   deleteSessionEntry,
   resolveStorePath,
   patchSessionEntry,
-} from "openclaw/plugin-sdk/session-store-runtime";
+} from "astroclaw/plugin-sdk/session-store-runtime";
 import {
   closeOpenClawAgentDatabasesAsync,
   closeOpenClawAgentDatabasesForTest,
   closeOpenClawStateDatabaseAsync,
   withSessionHistoryBudgetSweepsForTest,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
 
 const seededSessionOwnersForTest: Array<Parameters<typeof deleteSessionEntry>[0]> = [];
 
-/** Models the core owner required for a reusable stable-key Codex binding. */
 export async function seedRunSessionOwnerForTest(
   sessionId: string,
   sessionKey: string,
@@ -27,7 +26,6 @@ export async function seedRunSessionOwnerForTest(
   };
   await withSessionHistoryBudgetSweepsForTest(async () => {
     const entry = { sessionId, updatedAt: Date.now(), ...options };
-    // Seeding ownership must not start retention work in a later test's fake-clock window.
     await patchSessionEntry({
       ...scope,
       fallbackEntry: entry,
@@ -42,7 +40,6 @@ export async function seedRunSessionOwnerForTest(
 export async function cleanupRunSessionOwnersForTest({
   closeDatabases = false,
 }: { closeDatabases?: boolean } = {}): Promise<void> {
-  // Each test deletes its rows; the suite retains their database and filesystem owners.
   await withSessionHistoryBudgetSweepsForTest(async () => {
     for (const owner of seededSessionOwnersForTest) {
       await deleteSessionEntry(owner);
