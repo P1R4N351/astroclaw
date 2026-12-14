@@ -1,6 +1,6 @@
-import { OPENCLAW_VERSION } from "openclaw/plugin-sdk/agent-harness-registration";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
-import { safeParseJson } from "openclaw/plugin-sdk/text-utility-runtime";
+import { OPENCLAW_VERSION } from "astroclaw/plugin-sdk/agent-harness-registration";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
+import { safeParseJson } from "astroclaw/plugin-sdk/text-utility-runtime";
 import { parse as parseSemver } from "semver";
 import { buildCodexAppServerRuntimeFingerprint } from "./plugin-app-cache-key.js";
 import type { CodexAppServerThreadBinding } from "./session-binding.js";
@@ -13,7 +13,6 @@ export function matchCodexRemoteResumeRuntimeFingerprint(
   const { appServer, appServerRuntimeFingerprint: current, client } = params;
   const saved = binding.appServerRuntimeFingerprint;
   const { start } = appServer;
-  // Config admission already requires authentication for a remote connection.
   if (
     !saved ||
     !current ||
@@ -43,7 +42,6 @@ export function matchCodexRemoteResumeRuntimeFingerprint(
     return undefined;
   }
 
-  // Codex appends the initializing client's name and version to its user agent.
   const echoStart = " (openclaw; ";
   const liveEcho = `${echoStart}${OPENCLAW_VERSION})`;
   const userAgentPrefix = runtimeIdentity.userAgent.slice(0, -liveEcho.length);
@@ -66,7 +64,6 @@ export function matchCodexRemoteResumeRuntimeFingerprint(
     return undefined;
   }
 
-  // Reconstruct the whole fingerprint with only the saved version substituted.
   const expectedSaved = buildCodexAppServerRuntimeFingerprint({
     appServer,
     runtimeIdentity: {
