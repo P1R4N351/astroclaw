@@ -1,4 +1,3 @@
-// Bundled channel catalog fail-soft tests cover catalog read failures and fallback behavior.
 import { importFreshModule } from "astroclaw/plugin-sdk/test-fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +8,7 @@ afterEach(() => {
 
 describe("listBundledChannelCatalogEntries discovery failures", () => {
   it("falls back to bundled official metadata when package metadata is unavailable", async () => {
-    vi.doMock("../infra/astroclaw-root.js", () => ({
+    vi.doMock("../infra/openclaw-root.js", () => ({
       resolveOpenClawPackageRootSync: () => null,
       resolveOpenClawPackageRoot: async () => null,
     }));
