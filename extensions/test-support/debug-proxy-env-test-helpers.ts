@@ -1,4 +1,3 @@
-// Test Support helper module supports debug proxy env test helpers behavior.
 import { afterEach, vi } from "vitest";
 
 const DEBUG_PROXY_ENV_KEYS = [
@@ -34,9 +33,9 @@ export function installDebugProxyTestResetHooks() {
 
   afterEach(async () => {
     const { closeDebugProxyCaptureStore, finalizeDebugProxyCaptureAsync } =
-      await import("openclaw/plugin-sdk/proxy-capture");
+      await import("astroclaw/plugin-sdk/proxy-capture");
     const { closeOpenClawStateDatabaseAsync, closeOpenClawStateDatabaseForTest } =
-      await import("openclaw/plugin-sdk/sqlite-runtime-testing");
+      await import("astroclaw/plugin-sdk/sqlite-runtime-testing");
     const errors: unknown[] = [];
     for (const cleanup of [
       finalizeDebugProxyCaptureAsync,
