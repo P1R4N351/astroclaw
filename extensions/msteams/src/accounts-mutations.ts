@@ -1,4 +1,4 @@
-import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "openclaw/plugin-sdk/account-id";
+import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "astroclaw/plugin-sdk/account-id";
 import type { MSTeamsConfig, OpenClawConfig } from "../runtime-api.js";
 import { resolveMSTeamsAccountEntryKey } from "./accounts.js";
 import { hasConfiguredMSTeamsCredentials } from "./token-config.js";
@@ -41,7 +41,6 @@ export function patchMSTeamsAccountConfig(params: {
     ...(appId !== undefined ? { appId } : {}),
     ...(appPassword !== undefined ? { appPassword } : {}),
   };
-  // Opening the channel gate must not re-enable accounts the old gate kept disabled.
   const baseAccounts =
     ensureEnabled && msteams.enabled === false
       ? Object.fromEntries(
@@ -64,7 +63,6 @@ export function patchMSTeamsAccountConfig(params: {
           },
         }
       : baseAccounts;
-  // Preserve the authored key when an existing account normalizes to this ID.
   const rawAccountKey = resolveMSTeamsAccountEntryKey(accounts, accountId) ?? accountId;
   const existing =
     accountId === DEFAULT_ACCOUNT_ID
