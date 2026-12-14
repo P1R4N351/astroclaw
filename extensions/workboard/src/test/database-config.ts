@@ -1,14 +1,14 @@
 import { getEnvironmentData } from "node:worker_threads";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { DatabaseEngineInput } from "openclaw/plugin-sdk/database-engine-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { DatabaseEngineInput } from "astroclaw/plugin-sdk/database-engine-runtime";
 import { vi } from "vitest";
 import { createWorkboardSqliteKernel as createKernel } from "../sqlite-store-kernel.js";
 import { createWorkboardSqliteStores as createStores } from "../sqlite-store.js";
 
 // mock-isolation: Persistence tests receive a host-selected engine; core conformance proves boot resolution.
-vi.mock("openclaw/plugin-sdk/database-engine-runtime", async (importOriginal) => {
+vi.mock("astroclaw/plugin-sdk/database-engine-runtime", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("openclaw/plugin-sdk/database-engine-runtime")>();
+    await importOriginal<typeof import("astroclaw/plugin-sdk/database-engine-runtime")>();
   const { getEnvironmentData: readEnvironmentData } = await import("node:worker_threads");
   const connection = readEnvironmentData("openclaw.test.workboard.connection");
   if (connection !== undefined && typeof connection !== "string") {
@@ -22,7 +22,6 @@ vi.mock("openclaw/plugin-sdk/database-engine-runtime", async (importOriginal) =>
   };
 });
 
-// The conformance runner supplies config through worker environment data, never a DSN env var.
 export function workboardTestConfig(): OpenClawConfig {
   const connection = getEnvironmentData("openclaw.test.workboard.connection");
   if (connection === undefined) {
