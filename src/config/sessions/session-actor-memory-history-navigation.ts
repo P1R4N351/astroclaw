@@ -1,5 +1,13 @@
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { selectResetKeptEntries } from "../../../packages/agent-core/src/harness/session/tool-result-pairing.js";
+import {
+  resolveTranscriptStandInThresholdBytes,
+  SOURCE_PAGE_MAX_BYTES,
+} from "../../gateway/session-transcript-source-pages.js";
+import {
+  MAX_OVERSIZED_TRANSCRIPT_RECORD_BYTES,
+  oversizedTranscriptStandIn,
+} from "../../sessions/transcript-display-row.js";
 import type { SessionActorMemoryWindow } from "./session-actor-memory-state.js";
 import { isIndexedSessionEntry } from "./session-entry-codec.js";
 import { isVisibleHistoryNonMessageEvent } from "./session-history-visibility.js";
@@ -20,7 +28,26 @@ export type SessionActorMemoryHistoryRow = SessionActorMemoryWindow["events"][nu
   serializedBytes: number;
 };
 
-/** Derived selections borrow immutable event payloads from the actor's current command. */
+export function memoryHistoryDisplayRowBytes(row: SessionActorMemoryHistoryRow, threshold: number) {
+  return row.serializedBytes > threshold
+    ? MAX_OVERSIZED_TRANSCRIPT_RECORD_BYTES
+    : row.serializedBytes;
+}
+
+export function memoryHistoryDisplayEvent(row: SessionActorMemoryHistoryRow, threshold: number) {
+  if (row.serializedBytes <= threshold) {
+    return row.event;
+  }
+  const record = isRecord(row.event) ? row.event : undefined;
+  const payload = isRecord(record?.message) ? record.message : undefined;
+  return oversizedTranscriptStandIn({
+    id: row.node?.id,
+    parentId: row.node?.parentId,
+    type: record?.type === "message" ? "message" : undefined,
+    role: typeof payload?.role === "string" ? payload.role : undefined,
+  });
+}
+
 export function createSessionActorMemoryHistoryNavigation(window: SessionActorMemoryWindow) {
   const tree = scanSessionTranscriptTree(window.events.map((row) => row.event));
   const nodes = new Map(tree.nodes.map((node) => [window.events[node.index], node]));
@@ -32,17 +59,17 @@ export function createSessionActorMemoryHistoryNavigation(window: SessionActorMe
     failClosedOnInvalidLeafControl: true,
   })
     .filter((row) => shouldProjectActiveEvent(row.event))
-    .map(
-      (row, activePosition): SessionActorMemoryHistoryRow => ({
-        rawSeq: row.rawSeq,
-        event: row.event,
-        eventJson: row.eventJson,
-        node: nodes.get(row),
-        activePosition,
-        messagePosition: hasTranscriptMessage(row.event) ? messagePosition++ : null,
-        serializedBytes: Buffer.byteLength(row.eventJson) + 1,
-      }),
-    );
+    .map((row, activePosition): SessionActorMemoryHistoryRow => ({
+      rawSeq: row.rawSeq,
+      event: row.event,
+      eventJson: row.eventJson,
+      createdAt: row.createdAt,
+      searchOrder: row.searchOrder,
+      node: nodes.get(row),
+      activePosition,
+      messagePosition: hasTranscriptMessage(row.event) ? messagePosition++ : null,
+      serializedBytes: Buffer.byteLength(row.eventJson) + 1,
+    }));
   const reset = active.findLast((row) => isRecord(row.event) && row.event.type === "reset");
   const firstKeptId = reset && isRecord(reset.event) ? reset.event.firstKeptEntryId : undefined;
   const firstKept =
@@ -65,6 +92,9 @@ export function createSessionActorMemoryHistoryNavigation(window: SessionActorMe
       ? [row]
       : [],
   );
+  const retainedMessages = candidates.flatMap(({ row, event }) =>
+    retained.has(event) && row.messagePosition !== null ? [row] : [],
+  );
   const afterReset = reset ? active.slice(reset.activePosition + 1) : active;
   const visibleMessages = [
     ...keptMessages,
@@ -85,7 +115,42 @@ export function createSessionActorMemoryHistoryNavigation(window: SessionActorMe
     visibleMessages,
     visibleHistory,
     latestResetRawSeq: reset?.rawSeq ?? null,
+    latestResetId:
+      reset && isRecord(reset.event) && typeof reset.event.id === "string"
+        ? reset.event.id
+        : undefined,
     keptMessages,
+    retainedMessages,
     boundaryActivePosition: reset?.activePosition,
   };
+}
+
+export function resolveSessionActorMemoryHistoryStart(
+  rows: SessionActorMemoryHistoryRow[],
+  start: number,
+  end: number,
+  maxBytes: number,
+  maxMessages: number,
+  allowOversized: boolean,
+  initialBytes = 0,
+  requireComplete = false,
+): number {
+  let selected = end;
+  let bytes = initialBytes;
+  const standInAboveBytes = resolveTranscriptStandInThresholdBytes(maxBytes);
+  while (selected > start && end - selected < maxMessages) {
+    const row = rows[selected - 1]!;
+    const rowBytes = memoryHistoryDisplayRowBytes(row, standInAboveBytes);
+    if ((!allowOversized || selected < end) && bytes + rowBytes > maxBytes) {
+      break;
+    }
+    bytes += rowBytes;
+    selected--;
+  }
+  if (requireComplete && selected !== start) {
+    throw new Error(
+      `Transcript history page exceeds the ${SOURCE_PAGE_MAX_BYTES}-byte limit; request a smaller limit`,
+    );
+  }
+  return selected;
 }
