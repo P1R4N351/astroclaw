@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { resolveTestNodeExecPath } from "openclaw/plugin-sdk/test-fixtures";
+import { resolveTestNodeExecPath } from "astroclaw/plugin-sdk/test-fixtures";
 import { describe, expect, it } from "vitest";
 
 const fixture = fileURLToPath(new URL("./transport-owner-exit.test-helper.ts", import.meta.url));
@@ -45,9 +45,7 @@ describe.skipIf(process.platform === "win32")("Codex transport owner exit", () =
         for (const row of await ownedProcesses(marker)) {
           try {
             process.kill(Number(row.trim().split(/\s+/)[0]), "SIGKILL");
-          } catch {
-            // The test-owned process may have exited between the census and signal.
-          }
+          } catch {}
         }
         await closed;
         await fs.rm(root, { recursive: true, force: true });
