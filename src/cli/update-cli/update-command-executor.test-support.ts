@@ -6,7 +6,7 @@ import {
   type FixtureReceiptChannel,
 } from "../../../test/helpers/fixture-receipts.js";
 import { useAutoCleanupTempDirTracker } from "../../../test/helpers/temp-dir.js";
-import * as tempRoot from "../../infra/tmp-openclaw-dir.js";
+import * as tempRoot from "../../infra/tmp-astroclaw-dir.js";
 
 export function useExecutorFixture(
   prefix: string,
@@ -39,8 +39,7 @@ export function useExecutorFixture(
         mode: directory === control ? (options.controlMode ?? 0o700) : 0o700,
       });
     }
-    // Only the database location is mocked; lease custody remains production-owned.
-    vi.spyOn(tempRoot, "resolvePreferredOpenClawTmpDir").mockReturnValue(control);
+    vi.spyOn(tempRoot, "resolvePreferredAstroclawTmpDir").mockReturnValue(control);
     return { root, serviceRoot, control };
   };
 }
@@ -58,7 +57,6 @@ export function useExecutorReceipts() {
       return channel;
     },
     ready(marker: string, operation: PromiseLike<unknown>) {
-      // The marker precedes the receipt; command settlement can beat socket delivery.
       const settled = Promise.resolve(operation).then(
         () => {
           expect(fs.existsSync(marker)).toBe(true);
