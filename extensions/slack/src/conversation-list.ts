@@ -1,5 +1,5 @@
 import type { WebClient } from "@slack/web-api";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { fetchSlackChannelListPage, type SlackConversationListType } from "./cursor-pages.js";
 import { enrichSlackWebApiError } from "./errors.js";
 
@@ -40,7 +40,6 @@ export async function listSlackConversationsWithClient(
     excludeArchived: !opts.includeArchived,
     limit: opts.limit,
   }).catch((err: unknown) => {
-    // Name a missing *:read scope instead of Slack's bare error code.
     throw enrichSlackWebApiError(err);
   });
   const conversations = (result.channels ?? []).flatMap((channel): SlackConversationSummary[] => {
@@ -64,7 +63,6 @@ export async function listSlackConversationsWithClient(
         id,
         ...(name ? { name } : {}),
         type,
-        // Slack lists DMs and group DMs only for participants and omits is_member on DMs.
         isMember: type === "im" || type === "mpim" || channel.is_member === true,
         isArchived: channel.is_archived === true,
         ...(userId ? { userId } : {}),
