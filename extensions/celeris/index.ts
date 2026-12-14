@@ -1,6 +1,6 @@
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { createProviderApiKeyAuthMethod } from "openclaw/plugin-sdk/provider-auth-api-key";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { createProviderApiKeyAuthMethod } from "astroclaw/plugin-sdk/provider-auth-api-key";
 
 const loadRuntime = createLazyRuntimeModule(() => import("./decision-provider.runtime.js"));
 
@@ -14,7 +14,6 @@ export default definePluginEntry({
       label: "Celeris",
       docsPath: "/providers/celeris",
       envVars: ["CELERIS_API_KEY"],
-      // Connecting credentials never changes either model selection.
       auth: [
         createProviderApiKeyAuthMethod({
           providerId: "celeris",
