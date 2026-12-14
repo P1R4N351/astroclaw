@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { MigrationProviderContext } from "openclaw/plugin-sdk/plugin-entry";
+import type { MigrationProviderContext } from "astroclaw/plugin-sdk/plugin-entry";
 import { expect, it } from "vitest";
 import { buildCodexMigrationProvider } from "./provider.js";
 import { createCodexFixture, findItem, makeContext, writeFile } from "./provider.test-support.js";
@@ -22,10 +22,6 @@ export function registerCodexMemoryProbeTests(params: {
     ).rejects.toThrow("must be a regular file");
   });
 
-  // chmod(0o000) only denies traversal on non-root POSIX; Windows has no such
-  // permission model and POSIX root can still traverse, so lstat would succeed
-  // and the item would be planned, making the "error" assertion wrong despite
-  // correct production behavior. Gate the EACCES case off those environments.
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "keeps other Codex migration items when memory probing fails with EACCES",
     async () => {
