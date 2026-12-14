@@ -1,7 +1,6 @@
-// Runtime proof: real CLI + resident Gateway + SQLite; only platform/model I/O is synthetic.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { readSessionTranscriptRawDelta } from "openclaw/plugin-sdk/session-transcript-runtime";
+import { readSessionTranscriptRawDelta } from "astroclaw/plugin-sdk/session-transcript-runtime";
 import { expect, it } from "vitest";
 import { loadSessionEntry } from "../src/config/sessions/session-accessor.js";
 import { disconnectGatewayClient } from "../src/gateway/test-helpers.e2e.js";
@@ -33,7 +32,6 @@ it(
       bindError: "synthetic model did not bind",
       onRequest: async (request, response) => {
         const raw = await readRequestText(request);
-        // The same loopback server also represents the fake external channel transport.
         if (raw.includes('"syntheticPlatformSend":true')) {
           platformSends += 1;
           idempotencyKey = JSON.parse(raw).params.idempotencyKey;
@@ -219,7 +217,6 @@ it(
       expect(JSON.parse(cli.stdout)).toMatchObject({ handledBy: "plugin" });
       expect(platformSenderPid).toBe(instance.child?.pid);
       expect(await sentRows()).toHaveLength(1);
-      // Inspect durable rows from this separate reader without refreshing the resident owner.
       expect(
         loadSessionEntry({ agentId: "main", sessionKey, storePath, readConsistency: "latest" }),
       ).toMatchObject({
