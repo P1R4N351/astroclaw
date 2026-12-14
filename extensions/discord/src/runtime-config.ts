@@ -1,10 +1,9 @@
-import type { DiscordAccountConfig, OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-// Discord helper module supports runtime config behavior.
+import type { DiscordAccountConfig, OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   getRuntimeConfigSourceSnapshot,
   getRuntimeConfigSnapshot,
   selectApplicableRuntimeConfig,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
 
 export function selectDiscordRuntimeConfig(inputConfig: OpenClawConfig): OpenClawConfig {
   return (
@@ -27,7 +26,6 @@ function withSourceActivities(
   };
 }
 
-/** Restores plugin-owned sensitive Activity config onto the resolved runtime shape. */
 export function selectDiscordActivitiesRuntimeConfig(inputConfig: OpenClawConfig): OpenClawConfig {
   const runtimeConfig = selectDiscordRuntimeConfig(inputConfig);
   const sourceDiscord = getRuntimeConfigSourceSnapshot()?.channels?.discord;
