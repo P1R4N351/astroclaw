@@ -1,6 +1,6 @@
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { createProviderApiKeyAuthMethod } from "openclaw/plugin-sdk/provider-entry";
-import { buildDashscopeVideoGenerationProvider } from "openclaw/plugin-sdk/video-generation";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { createProviderApiKeyAuthMethod } from "astroclaw/plugin-sdk/provider-entry";
+import { buildDashscopeVideoGenerationProvider } from "astroclaw/plugin-sdk/video-generation";
 
 const DEFAULT_ALIBABA_VIDEO_BASE_URL = "https://dashscope-intl.aliyuncs.com";
 
@@ -41,7 +41,6 @@ export default definePluginEntry({
         taskLabel: "Alibaba Wan",
         defaultBaseUrl: DEFAULT_ALIBABA_VIDEO_BASE_URL,
         credentialPolicy: {
-          // Coding/Token Plan keys share Alibaba's env aliases but cannot authenticate Wan requests.
           acceptsApiKey: (apiKey) => !apiKey.trim().startsWith("sk-sp-"),
           acceptsBaseUrl: (baseUrl) => {
             const hostname = URL.parse(baseUrl ?? DEFAULT_ALIBABA_VIDEO_BASE_URL)?.hostname ?? "";
