@@ -1,4 +1,4 @@
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { XAI_BASE_URL } from "./model-definitions.js";
 import { isXaiProviderId } from "./provider-id.js";
 
@@ -12,7 +12,6 @@ function isXaiNativeEndpoint(baseUrl: unknown): boolean {
 
 export function supportsXaiPromptCacheKey(params: { api?: unknown; baseUrl?: unknown }): boolean {
   const baseUrl = normalizeOptionalString(params.baseUrl) ?? XAI_BASE_URL;
-  // Native Chat Completions routes are normalized to Responses after model compat.
   return (
     (params.api === "openai-responses" || params.api === "openai-completions") &&
     (isXaiNativeEndpoint(baseUrl) ||
