@@ -2,7 +2,7 @@ import {
   createPluginRuntimeProcessEntrypoint,
   resolveRuntimeWorkerUrl,
   WorkerTaskPool,
-} from "openclaw/plugin-sdk/process-runtime";
+} from "astroclaw/plugin-sdk/process-runtime";
 import type {
   ProfileFilesystemCommand,
   ProfileFilesystemReply,
@@ -11,7 +11,6 @@ import type {
 const workerUrl = resolveRuntimeWorkerUrl(
   createPluginRuntimeProcessEntrypoint("browserProfileFilesystem", import.meta.url),
 );
-// Locks stay borrowed while the host launches Chrome; preparation must have its own slots.
 const locks = new WorkerTaskPool<ProfileFilesystemCommand, ProfileFilesystemReply>({ workerUrl });
 const preparation = new WorkerTaskPool<ProfileFilesystemCommand, ProfileFilesystemReply>({
   workerUrl,
