@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { expectDefined } from "@astroclaw/normalization-core";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import { McpServer } from "@modelcontextprotocol/server";
+import { expectDefined } from "@astroclaw/normalization-core";
 import { expect, it, vi } from "vitest";
 import { awaitGateBeforeSettlement, createDeferred } from "../../test/helpers/promise.js";
 import { startMcpHttpFixture } from "../agents/agent-bundle-mcp-lifecycle.test-support.js";
@@ -42,8 +42,6 @@ it("rejects ambiguous MCP prompts and cancels a pending question when its turn e
   );
   try {
     const tool = { server: "docs", tool: "ask", elicitationId: "admitted-tool-id" };
-    // An unbound call also occupies this client. Its prompt cannot be safely
-    // attributed to a concurrent tool carrying a grant.
     const unbound = manager.callMcpTool({ server: "docs", tool: "hold" });
     await awaitGateBeforeSettlement(
       held.promise,
