@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createAssistantMessageEventStream } from "openclaw/plugin-sdk/llm";
+import { createAssistantMessageEventStream } from "astroclaw/plugin-sdk/llm";
 import { vi } from "vitest";
 import * as embeddedRuns from "../../../agents/embedded-agent-runner/runs.js";
 import {
@@ -48,7 +48,6 @@ export async function prepareMissingRegistrationFixture() {
   };
 }
 
-/** Lease setup and teardown separately from a parked task's readiness deadline. */
 async function prepareParkedNativeTask(
   run: Parameters<typeof withParkedNativeTask>[0],
   prompt: string,
@@ -73,7 +72,6 @@ async function prepareParkedNativeTask(
   return {
     start,
     async close() {
-      // A timed-out assertion still joins its callback before the next test restores globals.
       finish();
       try {
         await running?.catch(() => {});
