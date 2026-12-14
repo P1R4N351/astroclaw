@@ -1,5 +1,5 @@
-import type { DocumentExtractorPlugin } from "openclaw/plugin-sdk/document-extractor";
-import { resolveRuntimeWorkerUrl, WorkerTaskPool } from "openclaw/plugin-sdk/process-runtime";
+import type { DocumentExtractorPlugin } from "astroclaw/plugin-sdk/document-extractor";
+import { resolveRuntimeWorkerUrl, WorkerTaskPool } from "astroclaw/plugin-sdk/process-runtime";
 import { documentExtractorWorkerEntrypoint } from "./document-extractor-worker-entrypoint.js";
 import type {
   DocumentExtractorWorkerReply,
@@ -8,7 +8,6 @@ import type {
 
 const pool = new WorkerTaskPool<DocumentExtractorWorkerRequest, DocumentExtractorWorkerReply>({
   workerUrl: resolveRuntimeWorkerUrl(documentExtractorWorkerEntrypoint),
-  // One reusable PDFium heap bounds simultaneous document rendering memory.
   workerClass: "singleton",
   sharedCompute: true,
 });
