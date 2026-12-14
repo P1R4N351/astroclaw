@@ -1,9 +1,9 @@
-import { createActionGate } from "openclaw/plugin-sdk/channel-actions";
+import { createActionGate } from "astroclaw/plugin-sdk/channel-actions";
 import type {
   ChannelMessageActionAdapter,
   ChannelMessageActionName,
   ChannelMessageToolDiscovery,
-} from "openclaw/plugin-sdk/channel-contract";
+} from "astroclaw/plugin-sdk/channel-contract";
 import {
   inspectFeishuCredentials,
   listEnabledFeishuAccounts,
@@ -73,7 +73,6 @@ export function describeFeishuMessageTool({
   return {
     actions: Array.from(actions),
     capabilities: enabled ? ["presentation"] : [],
-    // Feishu member id aliases; all-configured keeps them for bound or scheduled turns.
     schema: {
       actions: ["member-info", "channel-info"],
       visibility: "all-configured",
