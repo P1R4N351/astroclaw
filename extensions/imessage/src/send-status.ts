@@ -1,4 +1,4 @@
-import type { ChannelGatewayContextV2 } from "openclaw/plugin-sdk/channel-contract";
+import type { ChannelGatewayContextV2 } from "astroclaw/plugin-sdk/channel-contract";
 import { normalizeIMessageAutomationError } from "./process-diagnostics.js";
 import { getOptionalIMessageRuntime } from "./runtime.js";
 
@@ -47,8 +47,6 @@ export async function withIMessageSendFailureStatus<T>(
 
 export function clearIMessageSendFailure(accountId: string): void {
   const status = getSendStatus(accountId);
-  // Reading chats proves inbound access, not outbound Automation. Only a real
-  // successful send clears our warning; leave unrelated monitor errors alone.
   if (status && normalizeIMessageAutomationError(status.getStatus().lastError ?? "")) {
     status.setStatus({ accountId, lastError: null });
   }
