@@ -1,6 +1,3 @@
-/**
- * Shared Chrome module mocks for Browser server-context tests.
- */
 import { vi } from "vitest";
 import { installChromeUserDataDirHooks } from "./chrome-user-data-dir.test-harness.js";
 
@@ -15,10 +12,11 @@ vi.mock("./chrome.diagnostics.js", () => ({
     message: "mock CDP diagnostic",
     elapsedMs: 1,
   })),
-  formatChromeCdpDiagnostic: vi.fn((diagnostic: { ok: boolean; code?: string; message?: string }) =>
-    diagnostic.ok
-      ? "CDP diagnostic: ready."
-      : `CDP diagnostic: ${diagnostic.code}; ${diagnostic.message}.`,
+  formatChromeCdpDiagnostic: vi.fn(
+    (diagnostic: { ok: boolean; code?: string; message?: string }) =>
+      diagnostic.ok
+        ? "CDP diagnostic: ready."
+        : `CDP diagnostic: ${diagnostic.code}; ${diagnostic.message}.`,
   ),
 }));
 
