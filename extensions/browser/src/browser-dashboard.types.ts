@@ -1,4 +1,4 @@
-import type { GatewayRequestHandlers } from "openclaw/plugin-sdk/gateway-runtime";
+import type { GatewayRequestHandlers } from "astroclaw/plugin-sdk/gateway-runtime";
 import type { PlaywrightOwnedPage } from "./browser/pw-session-page.types.js";
 
 export type BrowserDashboardRequest = {
@@ -31,7 +31,6 @@ export type BrowserDashboardResponse = Omit<BrowserDashboardDefinition, "agentId
 export type SessionBrowserAuthority = NonNullable<
   Parameters<GatewayRequestHandlers[string]>[0]["sessionAccessAuthority"]
 >;
-/** One isolated context belongs to one exact session incarnation and board instance. */
 export type SessionBrowserDashboard = {
   definition: BrowserDashboardDefinition;
   session: SessionBrowserAuthority["target"];
