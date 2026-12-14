@@ -15,6 +15,36 @@ type AuthProfileRuntimeMode =
 
 export const authProfileRuntimeMode = new AsyncLocalStorage<AuthProfileRuntimeMode>();
 
+export function getScopedAuthProfileEnv(): NodeJS.ProcessEnv | undefined {
+  const mode = authProfileRuntimeMode.getStore();
+  return mode?.kind === "agent-dir" ? mode.env : undefined;
+}
+
+export function getScopedSharedAuthStore(): AuthProfileStore | undefined {
+  const mode = authProfileRuntimeMode.getStore();
+  return mode?.kind === "agent-dir" ? mode.sharedStore : undefined;
+}
+
+export function isEnvOnlyAuthProfileRuntime(): boolean {
+  return authProfileRuntimeMode.getStore()?.kind === "env-only";
+}
+
+export function resolveRuntimeAuthProfileAgentDir(agentDir?: string): string | undefined {
+  const mode = authProfileRuntimeMode.getStore();
+  return mode?.kind === "agent-dir" ? mode.agentDir : agentDir;
+}
+
+export function captureAuthProfileStoreScope() {
+  const mode = authProfileRuntimeMode.getStore();
+  return {
+    isolated: Boolean(mode),
+    run: <T>(agentDir: string | undefined, env: NodeJS.ProcessEnv, run: () => T): T =>
+      mode?.kind === "agent-dir"
+        ? authProfileRuntimeMode.run({ ...mode, agentDir: agentDir!, env }, run)
+        : run(),
+  };
+}
+
 type WorkerAuthProfileWrites = {
   env: NodeJS.ProcessEnv;
   assertOwner: (env: NodeJS.ProcessEnv) => void;
@@ -27,7 +57,6 @@ const workerAuthProfileWrites = resolveGlobalSingleton(
   () => new AsyncLocalStorage<WorkerAuthProfileWrites>(),
 );
 
-/** The request's work owner admits writes and closes this adapter after settlement. */
 export function withWorkerAuthProfileWrites<T>(
   env: NodeJS.ProcessEnv,
   work: AsyncWorkScope,
@@ -48,8 +77,6 @@ export function withWorkerAuthProfileWrites<T>(
           throw new Error("Native auth write differs from its worker state owner");
         }
       },
-      // Closing still admits an OAuth claim's settlement; closed work rejects retained callers.
-      // The refresh owner separately retains its native section before publishing the claim.
       run: (operation) => work.track(operation),
       runSync: (currentPath, operation) => {
         if (currentPath !== databasePath && currentPath !== canonicalPath) {
