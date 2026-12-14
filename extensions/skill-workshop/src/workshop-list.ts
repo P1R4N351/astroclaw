@@ -1,14 +1,13 @@
 import path from "node:path";
 import type { SkillsWorkshopListResult } from "@astroclaw/gateway-protocol";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { canonicalizePath } from "openclaw/plugin-sdk/skill-workshop-host-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { canonicalizePath } from "astroclaw/plugin-sdk/skill-workshop-host-runtime";
 import { resolveSkillWorkshopConfig } from "./config.js";
 import { listWorkshopDrafts } from "./drafts.js";
 import { listWorkshopArchive, listWorkshopSkills } from "./library.js";
 import { getWorkshopRuntime } from "./runtime.js";
 import { resolveWorkshopSkillsDir } from "./skills-root.js";
 
-/** Workshop inventory shared by `skills.workshop.list` and the local CLI fallback. */
 export async function buildSkillsWorkshopListResult(params: {
   config: OpenClawConfig;
   agentId: string;
