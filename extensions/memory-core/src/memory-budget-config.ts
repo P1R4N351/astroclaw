@@ -1,12 +1,7 @@
-import { resolveAgentConfig } from "openclaw/plugin-sdk/agent-scope-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import { resolveAgentConfig } from "astroclaw/plugin-sdk/agent-scope-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { DEFAULT_MEMORY_FILE_MAX_CHARS } from "./memory-budget.js";
 
-/**
- * Keep promotion output within every consuming agent's per-file bootstrap
- * budget. An unconfigured bootstrap limit stays above the promotion writer's
- * own ceiling, so only explicit lower limits need to reduce the budget here.
- */
 export function resolveMemoryPromotionFileMaxChars(params: {
   cfg?: OpenClawConfig;
   agentIds: readonly string[];
