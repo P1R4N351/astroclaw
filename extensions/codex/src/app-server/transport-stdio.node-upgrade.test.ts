@@ -1,12 +1,12 @@
 import { once } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { withTempDir } from "openclaw/plugin-sdk/test-env";
+import { withTempDir } from "astroclaw/plugin-sdk/test-env";
 import { expect, it, vi } from "vitest";
 import { createStdioTransport } from "./transport-stdio.js";
 
 // openclaw-test-isolation: Process registration has separate lifecycle coverage;
-// this regression runs the real child and observes its spawn errors and output.
+
 vi.mock(import("./transport-process-registration.js"), async (importOriginal) => ({
   ...(await importOriginal()),
   prepareCodexAppServerProcessRegistration: async () => async (child: NodeJS.EventEmitter) => {
@@ -53,7 +53,6 @@ it.runIf(process.platform !== "win32")(
           undefined,
           (child) => {
             child.stdout.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
-            // Observe close without turning a spawn error into an unhandled rejection.
             closed = new Promise((resolve) => {
               child.once("close", (...args) => resolve(args));
             });
