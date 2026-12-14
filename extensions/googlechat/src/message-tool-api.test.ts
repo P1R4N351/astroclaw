@@ -1,5 +1,4 @@
-// Google Chat tests cover account-isolated message-tool discovery.
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectGoogleChatAccount, resolveGoogleChatAccount } from "./accounts.js";
 import { googlechatMessageActions } from "./message-tool-api.js";
