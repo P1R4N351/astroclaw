@@ -1,11 +1,10 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   normalizePluginsConfig,
   resolveEffectiveEnableState,
-} from "openclaw/plugin-sdk/plugin-config-runtime";
+} from "astroclaw/plugin-sdk/plugin-config-runtime";
 import { loadBrowserConfigForRuntimeRefresh } from "./browser/config-refresh-source.js";
 
-/** Retains the policy owner's refusal reason alongside browser enablement. */
 export function resolveBrowserPluginEnableState(cfg: OpenClawConfig) {
   return resolveEffectiveEnableState({
     id: "browser",
@@ -16,7 +15,6 @@ export function resolveBrowserPluginEnableState(cfg: OpenClawConfig) {
   });
 }
 
-/** Explain a refused control-service start using existing policy and runtime facts. */
 export async function describeBrowserControlUnavailable(
   cfg = loadBrowserConfigForRuntimeRefresh(),
 ): Promise<string> {
@@ -27,7 +25,7 @@ export async function describeBrowserControlUnavailable(
       return "browser control disabled: browser.enabled=false. Set browser.enabled=true.";
     }
     const { getPluginRuntimeGatewayRequestScope } =
-      await import("openclaw/plugin-sdk/plugin-runtime");
+      await import("astroclaw/plugin-sdk/plugin-runtime");
     const record = getPluginRuntimeGatewayRequestScope()?.pluginRegistry?.plugins.find(
       (plugin) => plugin.id === "browser",
     );
