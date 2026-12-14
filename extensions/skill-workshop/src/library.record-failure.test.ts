@@ -5,15 +5,15 @@ import {
   initializeGlobalHookRunner,
   registerSkillsChangeListener,
   resetGlobalHookRunner,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
-import { createOpenClawTestState, type OpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { createOpenClawTestState, type OpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as libraryModule from "./library.js";
 import * as skillsRootModule from "./skills-root.js";
 import { useWorkshopPluginScope } from "./test-support.js";
 
-vi.mock("openclaw/plugin-sdk/skill-workshop-host-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/skill-workshop-host-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/skill-workshop-host-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/skill-workshop-host-runtime")>()),
   recordWorkshopChange: vi.fn(async () => {
     throw new Error("change log unavailable");
   }),
@@ -56,6 +56,5 @@ it("refreshes discovery for a committed write even when the change log fails", a
     fs.readFile(path.join(resolveWorkshopSkillsDir({}, "main"), "deploy", "SKILL.md"), "utf8"),
   ).resolves.toContain("name: deploy");
   expect(reasons).toContain("workshop");
-  // As before: an unrecorded change is not announced.
   expect(hook).not.toHaveBeenCalled();
 });
