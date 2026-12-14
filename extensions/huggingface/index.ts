@@ -1,15 +1,15 @@
-import { runLiveProviderCatalog } from "openclaw/plugin-sdk/provider-catalog-live-runtime";
-import { defineSingleProviderPluginEntry } from "openclaw/plugin-sdk/provider-entry";
-import manifest from "./astroclaw.plugin.json" with { type: "json" };
+import { runLiveProviderCatalog } from "astroclaw/plugin-sdk/provider-catalog-live-runtime";
+import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
 import { applyHuggingfaceConnectionConfig, HUGGINGFACE_DEFAULT_MODEL_REF } from "./onboard.js";
+import manifest from "./astroclaw.plugin.json" with { type: "json" };
 import { buildHuggingfaceProvider } from "./provider-catalog.js";
 
 const PROVIDER_ID = "huggingface";
 
 export default defineSingleProviderPluginEntry({
   id: PROVIDER_ID,
-  name: "Hugging Face Provider",
-  description: "Bundled Hugging Face provider plugin",
+  name: "Hugging Face",
+  description: "Hugging Face Inference Providers and optional Hub tools",
   manifest,
   provider: {
     label: "Hugging Face",
@@ -45,7 +45,6 @@ export default defineSingleProviderPluginEntry({
           ? await runLiveProviderCatalog({ providerId: PROVIDER_ID, profileId, run })
           : await run();
       },
-      // Startup and unauthenticated catalog reads must not depend on live discovery.
       staticRun: async () => ({ provider: await buildHuggingfaceProvider() }),
     },
   },
