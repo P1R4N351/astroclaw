@@ -3,7 +3,6 @@ import { normalizeOptionalString } from "@astroclaw/normalization-core/string-co
 import type { PluginManifestRecord } from "./manifest-registry.types.js";
 import type { PluginManifestProviderRequestProvider } from "./manifest-types.js";
 
-/** Manifest parsing and prepared metadata use the same provider request policy. */
 export function normalizeManifestProviderRequestProvider(
   value: unknown,
 ): PluginManifestProviderRequestProvider | undefined {
@@ -27,7 +26,6 @@ export function normalizeManifestProviderRequestProvider(
   return Object.keys(providerRequest).length > 0 ? providerRequest : undefined;
 }
 
-/** Preserve request metadata's last-declaration ownership for validation and presentation. */
 export function collectPluginProviderRequestOwners(plugins: readonly PluginManifestRecord[]) {
   const owners = new Map<
     string,
