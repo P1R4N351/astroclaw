@@ -1,6 +1,6 @@
 import { FsSafeError } from "@openclaw/fs-safe/errors";
 import { __setFsSafeTestHooksForTest } from "@openclaw/fs-safe/test-hooks";
-import { writeFileWithinRoot } from "openclaw/plugin-sdk/file-access-runtime";
+import { writeFileWithinRoot } from "astroclaw/plugin-sdk/file-access-runtime";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { captureEnv, setTestEnvValue } from "../test-utils/env.js";
 import { createTrackedTempDirs } from "../test-utils/tracked-temp-dirs.js";
@@ -25,7 +25,6 @@ const writeRoutes = {
 
 beforeEach(() => {
   nativeModeEnv = captureEnv(["FS_SAFE_NATIVE_MODE"]);
-  // This fault hook exercises JavaScript preparation, which remains supported in off mode.
   setTestEnvValue("FS_SAFE_NATIVE_MODE", "off");
 });
 
@@ -36,7 +35,6 @@ afterEach(async () => {
 });
 
 function failPinnedWriteWith(error: Error): void {
-  // Fail inside the dependency's commit boundary before it publishes any file.
   __setFsSafeTestHooksForTest({
     beforeRootFallbackMutation: () => {
       throw error;
@@ -55,7 +53,6 @@ async function captureWriteError(write: () => Promise<void>): Promise<FsSafeErro
   return caught;
 }
 
-// fs-safe's Windows write fallback does not invoke this fault hook.
 describe.skipIf(process.platform === "win32")("pinned write errno reporting", () => {
   it.each([
     ["write", "EACCES", "permission denied (EACCES)"],
