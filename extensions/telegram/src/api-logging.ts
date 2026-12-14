@@ -1,11 +1,11 @@
-import { HttpError } from "grammy";
+import { GrammyError, HttpError } from "grammy";
 import {
   collectErrorGraphCandidates,
   extractErrorCode,
   formatErrorMessage,
-} from "openclaw/plugin-sdk/error-runtime";
-import { createSubsystemLogger, type RuntimeEnv } from "openclaw/plugin-sdk/runtime-env";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/error-runtime";
+import { createSubsystemLogger, type RuntimeEnv } from "astroclaw/plugin-sdk/runtime-env";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 type TelegramApiLoggingParams<T> = {
   operation: string;
@@ -15,6 +15,16 @@ type TelegramApiLoggingParams<T> = {
 };
 
 const fallbackLogger = createSubsystemLogger("telegram/api");
+
+export const TELEGRAM_SKIPPED_UPDATE_SUFFIX = "; replaceable update not sent)";
+
+export function isTelegramSkippedUpdateError(err: unknown): boolean {
+  return (
+    err instanceof GrammyError &&
+    err.error_code === 429 &&
+    err.description.endsWith(TELEGRAM_SKIPPED_UPDATE_SUFFIX)
+  );
+}
 
 export function formatTelegramTransportDiagnostics(error: unknown): string {
   const fields: { code?: string; syscall?: string } = {};
@@ -47,7 +57,7 @@ export async function withTelegramApiErrorLogging<T>(
   try {
     return await fn();
   } catch (err) {
-    if (!shouldLog || shouldLog(err)) {
+    if (!isTelegramSkippedUpdateError(err) && (!shouldLog || shouldLog(err))) {
       const transport = formatTelegramTransportDiagnostics(err);
       const errText =
         err instanceof HttpError || transport
