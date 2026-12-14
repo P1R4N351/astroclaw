@@ -1,4 +1,3 @@
-// Discord tests cover channel actions.contract plugin behavior.
 import { installChannelActionsContractSuite } from "astroclaw/plugin-sdk/channel-test-helpers";
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { describe, expect, it } from "vitest";
