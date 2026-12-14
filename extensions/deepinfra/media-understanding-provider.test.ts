@@ -1,4 +1,3 @@
-// Deepinfra tests cover media understanding provider plugin behavior.
 import {
   describeImagesWithModel,
   describeImageWithModel,
@@ -10,10 +9,8 @@ const { transcribeOpenAiCompatibleAudioMock } = vi.hoisted(() => ({
   transcribeOpenAiCompatibleAudioMock: vi.fn(async () => ({ text: "hello", model: "whisper" })),
 }));
 
-vi.mock("astroclaw/plugin-sdk/media-understanding", async () => {
-  const actual = await vi.importActual<typeof import("astroclaw/plugin-sdk/media-understanding")>(
-    "astroclaw/plugin-sdk/media-understanding",
-  );
+vi.mock("astroclaw/plugin-sdk/provider-http", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/provider-http")>();
   return {
     ...actual,
     transcribeOpenAiCompatibleAudio: transcribeOpenAiCompatibleAudioMock,
@@ -21,7 +18,7 @@ vi.mock("astroclaw/plugin-sdk/media-understanding", async () => {
 });
 
 afterAll(() => {
-  vi.doUnmock("astroclaw/plugin-sdk/media-understanding");
+  vi.doUnmock("astroclaw/plugin-sdk/provider-http");
   vi.resetModules();
 });
 
