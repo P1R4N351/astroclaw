@@ -1,7 +1,6 @@
-// Discord owns the disposable ingress/media projection; REST owns recent history.
-import type { ContextVisibilityMode } from "openclaw/plugin-sdk/config-contracts";
-import type { HistoryEntry } from "openclaw/plugin-sdk/reply-history";
-import { filterSupplementalContextItems } from "openclaw/plugin-sdk/security-runtime";
+import type { ContextVisibilityMode } from "astroclaw/plugin-sdk/config-contracts";
+import type { HistoryEntry } from "astroclaw/plugin-sdk/reply-history";
+import { filterSupplementalContextItems } from "astroclaw/plugin-sdk/security-runtime";
 import type { Message } from "../internal/discord.js";
 import { resolveDiscordMessageStickers } from "./message-forwarded.js";
 import type { DiscordSenderIdentity } from "./sender-identity.js";
@@ -22,8 +21,6 @@ export function createDiscordHistorySenderProvenance(params: {
   sender: Pick<DiscordSenderIdentity, "id" | "name" | "tag">;
   memberRoleIds: readonly string[];
 }): DiscordHistorySenderProvenance {
-  // Snapshot admission-time identity instead of later re-parsing an ambiguous display label.
-  // Freezing keeps context filtering tied to the sender facts that produced the history entry.
   return Object.freeze({
     id: params.sender.id,
     name: params.sender.name,
