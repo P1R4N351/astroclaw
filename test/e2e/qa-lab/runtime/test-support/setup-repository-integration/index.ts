@@ -1,4 +1,4 @@
-import type { OpenClawPluginApi, RepositoryIntegration } from "openclaw/plugin-sdk/plugin-entry";
+import type { OpenClawPluginApi, RepositoryIntegration } from "astroclaw/plugin-sdk/plugin-entry";
 import { SETUP_PROOF_GITHUB_TOKEN } from "./api.js";
 
 export default {
@@ -12,14 +12,10 @@ export default {
       version: 1,
       preparedCapacity,
       resolveConnectionIdentity(context) {
-        // Keep the native trusted-proxy email identity. Public GitHub does not
-        // accept an invented Enterprise principal as a profile hint.
         context.assertCurrent();
         return undefined;
       },
       async withIdentity(context, run) {
-        // The adapter supplies external credential data, never setup policy or an admission grant.
-        // Native callbacks continue to own the original actor and operation authority.
         const assertCurrent = context.assertCurrent;
         assertCurrent();
         if (context.host !== "github.com") {
