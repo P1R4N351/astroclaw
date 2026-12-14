@@ -24,7 +24,7 @@ async function createProject() {
   });
   fs.writeFileSync(
     filePath("index.ts"),
-    `import { defineToolPlugin } from "openclaw/plugin-sdk/tool-plugin";
+    `import { defineToolPlugin } from "astroclaw/plugin-sdk/tool-plugin";
 export default defineToolPlugin({
   id: "utf8-test", name: "UTF-8 test", description: "Synthetic test plugin.",
   tools: () => [],
@@ -60,7 +60,6 @@ it.skipIf(process.platform === "win32").each([
 
 it.each(files)("rejects malformed %s unchanged, then preserves repaired Unicode", async (file) => {
   const { root, filePath, read, snapshot } = await createProject();
-  // Keep otherwise-valid metadata so decoding, not JSON parsing, rejects the file.
   const raw = JSON.stringify(JSON.parse(read(file).toString("utf8")));
   fs.writeFileSync(
     filePath(file),
