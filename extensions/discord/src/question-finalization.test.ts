@@ -1,4 +1,3 @@
-// Covers Discord question delivery capture and component final edit.
 import { describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
@@ -7,9 +6,9 @@ const hoisted = vi.hoisted(() => ({
     | { finalize: (statusLine: string) => void | Promise<void>; deliveryId: string }
     | undefined,
 }));
-vi.mock("openclaw/plugin-sdk/question-gateway-runtime", async (importOriginal) => {
+vi.mock("astroclaw/plugin-sdk/question-gateway-runtime", async (importOriginal) => {
   const original =
-    await importOriginal<typeof import("openclaw/plugin-sdk/question-gateway-runtime")>();
+    await importOriginal<typeof import("astroclaw/plugin-sdk/question-gateway-runtime")>();
   return {
     ...original,
     questionGatewayRuntime: {
