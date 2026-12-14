@@ -2,8 +2,8 @@ import {
   buildChannelConfigSchema,
   GroupPolicySchema,
   MarkdownConfigSchema,
-} from "openclaw/plugin-sdk/channel-config-schema";
-import { buildSecretInputSchema } from "openclaw/plugin-sdk/secret-input";
+} from "astroclaw/plugin-sdk/channel-config-schema";
+import { buildSecretInputSchema } from "astroclaw/plugin-sdk/secret-input";
 import { z } from "zod";
 import { BUZZ_CHANNEL_ID_PATTERN } from "./target.js";
 
@@ -65,6 +65,8 @@ const botThreadMentionHint = {
 
 export const BuzzConfigSchema = buildChannelConfigSchema(RawBuzzConfigSchema, {
   uiHints: {
+    authTag: { sensitive: true },
+    "accounts.*.authTag": { sensitive: true },
     "groups.*.requireMentionInBotThreads": botThreadMentionHint,
     "accounts.*.groups.*.requireMentionInBotThreads": botThreadMentionHint,
   },
