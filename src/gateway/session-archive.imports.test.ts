@@ -1,7 +1,4 @@
-/**
- * Session archive import-boundary tests.
- */
-import { importFreshModule } from "openclaw/plugin-sdk/test-fixtures";
+import { importFreshModule } from "astroclaw/plugin-sdk/test-fixtures";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const importCases = [
