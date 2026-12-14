@@ -1,5 +1,5 @@
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { createProviderApiKeyAuthMethod } from "openclaw/plugin-sdk/provider-auth-api-key";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { createProviderApiKeyAuthMethod } from "astroclaw/plugin-sdk/provider-auth-api-key";
 import { buildLiquidDecisionProvider } from "./decision-provider.js";
 
 export default definePluginEntry({
@@ -12,7 +12,6 @@ export default definePluginEntry({
       label: "Liquid AI",
       docsPath: "/providers/liquid-ai",
       envVars: ["LIQUIDAI_API_KEY"],
-      // Decision-only credentials must never select or replace a chat model.
       auth: [
         createProviderApiKeyAuthMethod({
           providerId: "liquid-ai",
