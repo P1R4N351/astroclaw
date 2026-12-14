@@ -12,8 +12,8 @@ const AGENT_HARNESS_TOOL_CONSTRUCTION_COMPAT_RECORD = {
   docsPath: "/plugins/sdk-migration/compatibility-policy#harness-tool-construction",
   surfaces: [
     "AgentHarnessHostCapabilities.createToolSurface",
-    "openclaw/plugin-sdk/agent-harness.createOpenClawCodingTools",
-    "openclaw/plugin-sdk/agent-harness-tool-runtime.createAgentHarnessToolSurfaceRuntime",
+    "astroclaw/plugin-sdk/agent-harness.createOpenClawCodingTools",
+    "astroclaw/plugin-sdk/agent-harness-tool-runtime.createAgentHarnessToolSurfaceRuntime",
   ],
   diagnostics: [
     "TypeScript @deprecated annotations and migration documentation; bounded capability-family warnings on legacy preparation",
@@ -26,7 +26,6 @@ export const AGENT_HARNESS_COMPAT_RECORDS = [
     code: "plugin-unused-registration-capabilities",
     status: "removed",
     owner: "sdk",
-    // Immediate removal approved on October 19; no earlier warning window is claimed.
     removeAfter: "2026-10-18",
     replacement:
       "Use directly loadable media references, provider/backend-owned textTransforms, or externally managed AgentsAPI self_hosted environments. There is no replacement global overlay or controller registrar; migrate controller-owned sessions on the previous host first.",
@@ -49,13 +48,13 @@ export const AGENT_HARNESS_COMPAT_RECORDS = [
       "Register transforms with api.registerAgentToolResultMiddleware and contracts.agentToolResultMiddleware. Retain the standalone runner and its types until supported published Codex packages no longer import it; @openclaw/codex@2026.10.4 still calls the default empty runner.",
     docsPath: "/plugins/sdk-migration/removed-surfaces#codex-app-server-extension-factories",
     surfaces: [
-      "openclaw/plugin-sdk/agent-harness.createCodexAppServerToolResultExtensionRunner",
-      "openclaw/plugin-sdk/agent-harness-runtime.createCodexAppServerToolResultExtensionRunner",
-      "openclaw/plugin-sdk/agent-harness-runtime.CodexAppServerExtensionContext",
-      "openclaw/plugin-sdk/agent-harness-runtime.CodexAppServerExtensionFactory",
-      "openclaw/plugin-sdk/agent-harness-runtime.CodexAppServerExtensionRuntime",
-      "openclaw/plugin-sdk/agent-harness-runtime.CodexAppServerToolResultEvent",
-      "openclaw/plugin-sdk/agent-harness-runtime.CodexAppServerToolResultHandlerResult",
+      "astroclaw/plugin-sdk/agent-harness.createCodexAppServerToolResultExtensionRunner",
+      "astroclaw/plugin-sdk/agent-harness-runtime.createCodexAppServerToolResultExtensionRunner",
+      "astroclaw/plugin-sdk/agent-harness-runtime.CodexAppServerExtensionContext",
+      "astroclaw/plugin-sdk/agent-harness-runtime.CodexAppServerExtensionFactory",
+      "astroclaw/plugin-sdk/agent-harness-runtime.CodexAppServerExtensionRuntime",
+      "astroclaw/plugin-sdk/agent-harness-runtime.CodexAppServerToolResultEvent",
+      "astroclaw/plugin-sdk/agent-harness-runtime.CodexAppServerToolResultHandlerResult",
     ],
     diagnostics: ["plugin SDK compatibility registry and migration guide"],
   },
@@ -63,11 +62,10 @@ export const AGENT_HARNESS_COMPAT_RECORDS = [
     code: "agent-harness-tool-argument-redaction",
     status: "removed",
     owner: "agent-runtime",
-    // Exclusive boundary: immediate removal was approved for October 11.
     removeAfter: "2026-10-10",
     replacement: "None; pass tool arguments unchanged. Secret masking belongs in diagnostics.",
     docsPath: "/plugins/sdk-migration/removed-surfaces#tool-argument-redaction",
-    surfaces: ["openclaw/plugin-sdk/agent-harness-runtime.sanitizeToolArgs"],
+    surfaces: ["astroclaw/plugin-sdk/agent-harness-runtime.sanitizeToolArgs"],
     diagnostics: ["plugin SDK shipped-surface guard and migration guide"],
   },
   {
@@ -78,7 +76,7 @@ export const AGENT_HARNESS_COMPAT_RECORDS = [
     warningStarts: "2026-04-25",
     replacement: "none yet; retain until a harness subpath ships and external migration is proven",
     docsPath: "/plugins/sdk-agent-harness",
-    surfaces: ["openclaw/plugin-sdk/agent-harness", "openclaw/plugin-sdk/agent-harness-runtime"],
+    surfaces: ["astroclaw/plugin-sdk/agent-harness", "astroclaw/plugin-sdk/agent-harness-runtime"],
     diagnostics: ["plugin SDK compatibility warning"],
   },
 ] as const satisfies readonly PluginCompatRecord[];
