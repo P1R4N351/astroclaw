@@ -6,8 +6,8 @@ import {
   type DecisionBatchV2,
   type DecisionProviderContextV2,
   type ProviderDecisionOutcomeV2,
-} from "openclaw/plugin-sdk/decisions";
-import { evaluateDecisionHttp } from "openclaw/plugin-sdk/decisions-http-runtime";
+} from "astroclaw/plugin-sdk/decisions";
+import { evaluateDecisionHttp } from "astroclaw/plugin-sdk/decisions-http-runtime";
 
 export async function evaluatePerplexityDecision(
   batch: DecisionBatchV2,
@@ -37,7 +37,6 @@ export async function evaluatePerplexityDecision(
     endpointPath: "decisions",
     body: JSON.stringify({
       model: context.model.id,
-      // Serialize JSON as evidence; do not interpret nested objects as native image parts.
       state: batch.state.type === "text" ? batch.state.text : JSON.stringify(batch.state.value),
       questions: encodeSystemOneQuestions(batch),
     }),
