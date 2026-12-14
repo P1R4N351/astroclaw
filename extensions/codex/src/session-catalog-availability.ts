@@ -1,5 +1,5 @@
-import { materializeErrorStack } from "openclaw/plugin-sdk/error-runtime";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { materializeErrorStack } from "astroclaw/plugin-sdk/error-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { withTimeout } from "./app-server/timeout.js";
 import {
   compareCodexCatalogRows,
@@ -23,7 +23,6 @@ export function withCodexCatalogLoadingTimeout<T>(promise: Promise<T>, timeoutMs
   );
 }
 
-/** One generation promise wakes cold callers; native pages remain owned by the index. */
 export class CodexCatalogAvailability {
   complete = false;
   frontier: CodexCatalogOrderKey | undefined;
