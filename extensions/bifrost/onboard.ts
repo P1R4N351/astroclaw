@@ -1,9 +1,9 @@
-import { resolveMergedModelProviderConfig } from "openclaw/plugin-sdk/provider-catalog-shared";
+import { resolveMergedModelProviderConfig } from "astroclaw/plugin-sdk/provider-catalog-shared";
 import {
   applyProviderConfigWithModelCatalogPreset,
   type ModelDefinitionConfig,
   type OpenClawConfig,
-} from "openclaw/plugin-sdk/provider-onboard";
+} from "astroclaw/plugin-sdk/provider-onboard";
 import { BIFROST_BASE_URL, normalizeBifrostBaseUrl } from "./defaults.js";
 
 export function buildBifrostConnectionConfig(
@@ -13,7 +13,6 @@ export function buildBifrostConnectionConfig(
 ): OpenClawConfig {
   const existing = resolveMergedModelProviderConfig(config, "bifrost");
   const sameEndpoint = existing && normalizeBifrostBaseUrl(existing.baseUrl) === baseUrl;
-  // Keep deletion instructions intact until the host applies the returned auth patch.
   return {
     ...config,
     models: {
@@ -28,8 +27,6 @@ export function buildBifrostConnectionConfig(
           auth: anonymous ? "none" : undefined,
           apiKey: undefined,
           authHeader: undefined,
-          // Setup replaces authentication. Old header credentials must not override
-          // the new key or follow anonymous discovery to another endpoint.
           headers: undefined,
           request: sameEndpoint
             ? { ...existing.request, auth: undefined, headers: undefined }
