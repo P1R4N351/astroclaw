@@ -1,10 +1,9 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   hasConfiguredSecretInput,
   normalizeSecretInputString,
-} from "openclaw/plugin-sdk/secret-input";
+} from "astroclaw/plugin-sdk/secret-input";
 
-/** Mirror Teams auth-mode requirements without loading the Azure SDK or full channel. */
 export function hasConfiguredMSTeamsChannelState(params: {
   cfg: OpenClawConfig;
   env?: NodeJS.ProcessEnv;
