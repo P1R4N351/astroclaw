@@ -1,9 +1,9 @@
 import {
   createMessageReceiptFromOutboundResults,
   type MessageReceipt,
-} from "openclaw/plugin-sdk/channel-outbound";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { stripMarkdown } from "openclaw/plugin-sdk/text-chunking";
+} from "astroclaw/plugin-sdk/channel-outbound";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { stripMarkdown } from "astroclaw/plugin-sdk/text-chunking";
 import type { TwitchClientManager } from "./twitch-client.js";
 import type { TwitchAccountConfig } from "./types.js";
 
@@ -14,7 +14,6 @@ function createTwitchSendReceipt(messageId?: string, channel?: string): MessageR
   });
 }
 
-// Callers retain their account and manager lifecycle; strip Markdown once before chunking.
 export async function sendMessageTwitchInternal(params: {
   channel: string;
   text: string;
@@ -50,7 +49,6 @@ export async function sendMessageTwitchInternal(params: {
     params.accountId,
   );
   if (!result.ok) {
-    // The public boundary keeps the formatted message and omits the raw SDK cause.
     throw new Error(result.error);
   }
   const { messageId } = result;
