@@ -1,7 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { closeOpenClawAgentDatabasesAsync } from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { withTempDir } from "openclaw/plugin-sdk/test-env";
+import {
+  closeOpenClawAgentDatabasesAsync,
+  closeOpenClawAgentDatabasesForTest,
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { withTempDir } from "astroclaw/plugin-sdk/test-env";
 import type { Mock } from "vitest";
 import { ensureCodexAppServerClientRuntime } from "./app-server/client-runtime.js";
 import type { CodexAppServerClient } from "./app-server/client.js";
@@ -65,7 +68,8 @@ export async function withCodexNativeThreadToolFixture(
       await run({ root, sessionFile, client });
     } finally {
       client.close();
-      await closeOpenClawAgentDatabasesAsync();
+      await closeOpenClawAgentDatabasesAsync(root);
+      closeOpenClawAgentDatabasesForTest(root);
     }
   });
 }
