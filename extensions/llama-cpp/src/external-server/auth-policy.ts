@@ -3,9 +3,9 @@ import {
   hasConfiguredSecretInput,
   isNonSecretApiKeyMarker,
   normalizeOptionalSecretInput,
-} from "openclaw/plugin-sdk/provider-auth";
-import type { ModelProviderConfig } from "openclaw/plugin-sdk/provider-model-shared";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/provider-auth";
+import type { ModelProviderConfig } from "astroclaw/plugin-sdk/provider-model-shared";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { LLAMA_APP_SERVER, LLAMA_CPP_SERVER, type LlamaServerIdentity } from "./defaults.js";
 
 export function hasLlamaServerAuthorizationHeader(headers: unknown): boolean {
@@ -19,7 +19,6 @@ export function hasLlamaServerAuthorizationHeader(headers: unknown): boolean {
   );
 }
 
-/** The host recognizes bundled markers; this external plugin owns its discovery marker. */
 export function resolveLlamaServerRequestApiKey(
   server: LlamaServerIdentity,
   resolved: string | undefined,
