@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { fetchWithSsrFGuard } from "openclaw/plugin-sdk/ssrf-runtime";
+import { fetchWithSsrFGuard } from "astroclaw/plugin-sdk/ssrf-runtime";
 import { discardIgnoredResponseBody } from "./ignored-response-body.js";
 
 export async function waitForQaHttpReady(
@@ -26,9 +26,7 @@ export async function waitForQaHttpReady(
       } finally {
         await release();
       }
-    } catch {
-      // A release failure also retries, even after a healthy response.
-    }
+    } catch {}
     const remainingMs = deadline - Date.now();
     if (remainingMs > 0) {
       await sleep(Math.min(pollIntervalMs, remainingMs));
