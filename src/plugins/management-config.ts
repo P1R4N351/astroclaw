@@ -1,4 +1,3 @@
-// Captures validated source config and write ownership for plugin lifecycle operations.
 import { asRecord } from "@astroclaw/normalization-core/record-coerce";
 import {
   assertConfigWriteAllowedInCurrentMode,
