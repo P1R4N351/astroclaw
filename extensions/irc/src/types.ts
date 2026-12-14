@@ -1,5 +1,5 @@
-import type { BaseProbeResult } from "openclaw/plugin-sdk/channel-contract";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { BaseProbeResult } from "astroclaw/plugin-sdk/channel-contract";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import type { IrcAccountConfigInput } from "./config-schema.js";
 
 export type IrcChannelConfig = NonNullable<NonNullable<IrcAccountConfigInput["groups"]>[string]>;
@@ -22,9 +22,7 @@ export type CoreConfig = OpenClawConfig & {
 
 export type IrcInboundMessage = {
   messageId: string;
-  /** Conversation peer id: channel name for groups, sender nick for DMs. */
   target: string;
-  /** Raw IRC PRIVMSG target (bot nick for DMs, channel for groups). */
   rawTarget?: string;
   senderNick: string;
   senderUser?: string;
