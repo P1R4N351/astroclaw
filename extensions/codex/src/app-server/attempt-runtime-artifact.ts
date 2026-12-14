@@ -1,5 +1,5 @@
-import type { AgentHarnessRuntimeArtifactBinding } from "openclaw/plugin-sdk/agent-harness-runtime";
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
+import type { AgentHarnessRuntimeArtifactBinding } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
 import type { CodexAppServerClient } from "./client.js";
 import type { CodexAppServerStartOptions } from "./config.js";
 import { retireSharedCodexAppServerClientIfCurrent } from "./shared-client.js";
@@ -31,8 +31,6 @@ export async function verifyStartupArtifact(params: {
       params.startOptions,
     ))
   ) {
-    // Never let an unattested physical generation reach Computer Use,
-    // plugin discovery, or a native thread request.
     retireSharedCodexAppServerClientIfCurrent(params.client);
     throw new Error(
       expected
