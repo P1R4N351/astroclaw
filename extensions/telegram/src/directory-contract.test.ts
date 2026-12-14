@@ -1,4 +1,3 @@
-// Telegram tests cover directory contract plugin behavior.
 import { expectDirectoryIds } from "astroclaw/plugin-sdk/channel-test-helpers";
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { withEnvAsync } from "astroclaw/plugin-sdk/test-env";
