@@ -1,5 +1,5 @@
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-import { registerSandboxBackend } from "openclaw/plugin-sdk/sandbox";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
+import { registerSandboxBackend } from "astroclaw/plugin-sdk/sandbox";
 import { resolveMxcBinaryPath } from "./binary-resolver.js";
 import { resolveConfig } from "./config.js";
 import { createMxcSandboxBackendFactory } from "./mxc-backend-factory.js";
@@ -37,7 +37,6 @@ export function registerMxcPlugin(api: OpenClawPluginApi): void {
     manager: mxcSandboxBackendManager,
   });
 
-  // Eager CLI registrations must retire even if Gateway services never start.
   api.lifecycle.registerRuntimeLifecycle({
     id: "mxc-sandbox-cleanup",
     cleanup: ({ reason, sessionKey, runId }) => {
