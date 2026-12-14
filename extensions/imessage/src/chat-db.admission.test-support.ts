@@ -2,7 +2,7 @@ import { getEnvironmentData } from "node:worker_threads";
 import {
   openNodeSqliteDatabase,
   type SqliteWorkerBackend,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
 import type { IMessageChatDbOperations } from "./chat-db.js";
 
 export const CHAT_DB_ADMISSION_GATE = "openclaw.test.imessageChatDbAdmission";
@@ -35,7 +35,6 @@ export function createSqliteWorkerBackend(
 export function openExistingSqliteWorkerBackend(): SqliteWorkerBackend<
   Pick<IMessageChatDbOperations, "startupWatermark">
 > {
-  // The test host publishes this exact structured-cloned gate before creating workers.
   const fixture = getEnvironmentData(CHAT_DB_ADMISSION_GATE) as AdmissionGate;
   const gate = new Int32Array(fixture.gate);
   const block = () => {
