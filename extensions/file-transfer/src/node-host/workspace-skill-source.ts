@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { extractArchive } from "openclaw/plugin-sdk/archive";
-import { readFileWithinRoot, removePathWithinRoot } from "openclaw/plugin-sdk/file-access-runtime";
+import { extractArchive } from "astroclaw/plugin-sdk/archive";
+import { readFileWithinRoot, removePathWithinRoot } from "astroclaw/plugin-sdk/file-access-runtime";
 import { DIR_FETCH_ARCHIVE_POLICY } from "../shared/dir-fetch-archive.js";
 import { skillSourceArchive } from "../shared/workspace-skill-source.js";
 
@@ -15,7 +15,6 @@ export async function retireSkillSource(workspace: string, source: unknown) {
   });
 }
 
-/** Extract a private, bounded copy; the native worker never opens a caller-selected source. */
 export async function prepareSkillSource(workspace: string, source: unknown) {
   const archive = skillSourceArchive(workspace, source);
   const uploadRoot = path.join(os.homedir(), ".cache/openclaw/skill-installs");
