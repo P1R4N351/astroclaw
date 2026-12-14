@@ -1,5 +1,5 @@
-import type { WorkerProvider } from "openclaw/plugin-sdk/plugin-entry";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import type { WorkerProvider } from "astroclaw/plugin-sdk/plugin-entry";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 type PreparedProject = Awaited<
   ReturnType<
@@ -58,7 +58,6 @@ export function normalizeRecipePreparation(value: unknown): RecipePreparation | 
     recipe.failure = { reason: value.failure.reason.slice(0, 1024) };
     if (typeof value.failure.outputTail === "string") {
       let tail = Buffer.from(value.failure.outputTail).subarray(-16_384).toString("utf8");
-      // A byte cut through UTF-8 can decode to a larger replacement character.
       while (Buffer.byteLength(tail) > 16_384) {
         tail = tail.slice(1);
       }
