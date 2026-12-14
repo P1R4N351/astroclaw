@@ -1,16 +1,13 @@
-import type { ChannelDoctorLegacyConfigRule } from "openclaw/plugin-sdk/channel-contract";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { defineStrayPluginEntryConfigMigration } from "openclaw/plugin-sdk/runtime-doctor-migrations";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import type { ChannelDoctorLegacyConfigRule } from "astroclaw/plugin-sdk/channel-contract";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { defineStrayPluginEntryConfigMigration } from "astroclaw/plugin-sdk/runtime-doctor-migrations";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { ReefChannelConfigSchema } from "./src/config-schema.js";
 
 function hasRetiredReefPolicyConfig(value: unknown): boolean {
   return isRecord(value) && ["dmPolicy", "allowFrom"].some((key) => Object.hasOwn(value, key));
 }
 
-// Reef reads channels.reef only. Older manifests advertised the full channel
-// schema as plugin-entry config, so a Control UI plugin form could park values
-// under plugins.entries.reef.config where the runtime never saw them.
 const reefStrayEntryConfigMigration = defineStrayPluginEntryConfigMigration({
   pluginId: "reef",
   channelId: "reef",
