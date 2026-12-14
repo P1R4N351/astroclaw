@@ -1,4 +1,3 @@
-// Handles fast version output before the full CLI graph loads.
 import { formatErrorStackWithMessage } from "@astroclaw/normalization-core/error-coercion";
 import { isRootVersionInvocation } from "./cli/argv.js";
 import { resolveCliContainerTarget } from "./cli/container-target.js";
