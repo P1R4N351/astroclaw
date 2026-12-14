@@ -1,5 +1,4 @@
 import { toErrorObject } from "astroclaw/plugin-sdk/error-runtime";
-// Browser tests cover dispatcher.abort plugin behavior.
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { BrowserRouteContext } from "../server-context.js";
 
