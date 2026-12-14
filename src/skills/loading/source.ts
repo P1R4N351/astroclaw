@@ -2,7 +2,6 @@ import { normalizeOptionalString } from "@astroclaw/normalization-core/string-co
 import type { SkillTelemetrySource } from "../types.js";
 import type { Skill } from "./skill-contract.js";
 
-/** Returns the stable source label attached to a loaded skill. */
 export function resolveSkillSource(skill: Partial<Pick<Skill, "source" | "sourceInfo">>): string {
   return (
     normalizeOptionalString(skill.source) ??
