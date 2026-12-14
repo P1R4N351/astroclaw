@@ -1,5 +1,5 @@
-import { createOpenClawCodingTools } from "openclaw/plugin-sdk/agent-harness";
-import type { EmbeddedRunAttemptParamsV2 as EmbeddedRunAttemptParams } from "openclaw/plugin-sdk/agent-harness-runtime";
+import { createOpenClawCodingTools } from "astroclaw/plugin-sdk/agent-harness";
+import type { EmbeddedRunAttemptParamsV2 as EmbeddedRunAttemptParams } from "astroclaw/plugin-sdk/agent-harness-runtime";
 
 type ToolsFactory = typeof createOpenClawCodingTools;
 type HostCapabilities = EmbeddedRunAttemptParams["hostCapabilities"];
@@ -24,7 +24,6 @@ export function getCodexTestToolFactory(
   return toolFactories.get(params) ?? toolFactories.get(params.hostCapabilities);
 }
 
-/** Minimal host authority for tests that do not exercise host policy or approvals. */
 export function createCodexTestHostCapabilities(
   overrides: Partial<Omit<HostCapabilities, "createToolSurfaceAsync">> = {},
 ): HostCapabilities {
