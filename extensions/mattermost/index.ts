@@ -1,8 +1,8 @@
 import {
   defineBundledChannelEntry,
   loadBundledEntryExportSync,
-} from "openclaw/plugin-sdk/channel-entry-contract";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/channel-entry-contract";
+} from "astroclaw/plugin-sdk/channel-entry-contract";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/channel-entry-contract";
 
 function registerSlashCommandRoute(api: OpenClawPluginApi): void {
   const register = loadBundledEntryExportSync<(api: OpenClawPluginApi) => void>(import.meta.url, {
@@ -30,8 +30,6 @@ export default defineBundledChannelEntry({
     exportName: "setMattermostRuntime",
   },
   registerFull(api) {
-    // Actual slash-command registration happens after the monitor connects and
-    // knows the team id; the route itself can be wired here.
     registerSlashCommandRoute(api);
   },
 });
