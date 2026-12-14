@@ -1,23 +1,22 @@
 import { setImmediate } from "node:timers/promises";
-import { createDeferred } from "openclaw/plugin-sdk/concurrency-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/concurrency-runtime";
 import {
   createPluginRecord,
   createPluginRegistry,
   createPluginRuntimeMock,
   disposePluginRegistryInstances,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
-import { withinTest } from "openclaw/plugin-sdk/test-fixtures";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { withinTest } from "astroclaw/plugin-sdk/test-fixtures";
 import { assert, expect, it, onTestFinished, vi } from "vitest";
 import { makeTelegramKeyedStoreTestMock } from "./bot.test-helpers.js";
 import { setTelegramRuntime } from "./runtime.js";
 import { createTelegramIngressWorker } from "./telegram-ingress-worker.js";
 import { writeTelegramUpdateOffset } from "./update-offset-store.js";
 
-vi.mock("openclaw/plugin-sdk/process-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/process-runtime")>();
+vi.mock("astroclaw/plugin-sdk/process-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/process-runtime")>();
   return {
     ...actual,
-    // Keep the real native Worker and adapter; replace only the network sidecar.
     resolveRuntimeWorkerUrl: () =>
       new URL("./telegram-ingress-worker.context.test-support.mjs", import.meta.url),
   };
