@@ -1,9 +1,9 @@
-import { PlatformMessageNotDispatchedError } from "openclaw/plugin-sdk/error-runtime";
+import { PlatformMessageNotDispatchedError } from "astroclaw/plugin-sdk/error-runtime";
 import {
   captureChannelReadAuthority,
   captureEffectAuthority,
-} from "openclaw/plugin-sdk/fetch-runtime";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/fetch-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { runIMessageCliJsonCommand } from "./cli-output.js";
 import { IMessageRpcRequestError, type IMessageRpcClient } from "./client.js";
 
@@ -20,7 +20,6 @@ export function bindIMessageCliSend(
   const assertReadAuthority = captureChannelReadAuthority();
   return (args: readonly string[]) =>
     effect.initiate(() => {
-      // Lookup commands retain authority without recording visible dispatch.
       assertReadAuthority?.();
       handoff.assertDirectAdapterHandoff?.();
       return runIMessageCliJsonCommand({ ...options, args });
