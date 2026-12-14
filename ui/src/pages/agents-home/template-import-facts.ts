@@ -1,7 +1,6 @@
 import { isRecord } from "@astroclaw/normalization-core";
 import type { TemplateAddReviewPlan } from "./templates-catalog-client.ts";
 
-// These are package declarations from the Gateway, not effective permission decisions.
 function declaration(json: string | undefined): Record<string, unknown> {
   if (!json) {
     return {};
