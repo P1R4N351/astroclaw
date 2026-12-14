@@ -1,8 +1,6 @@
-// The real host JSON boundary, reached through the public feature-plugin SDK:
-// a probe operation returns a value and the host's output validation decides.
-import { defineFeatureContract } from "openclaw/plugin-sdk/feature-contract";
-import { defineFeaturePlugin } from "openclaw/plugin-sdk/feature-plugin";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
+import { defineFeatureContract } from "astroclaw/plugin-sdk/feature-contract";
+import { defineFeaturePlugin } from "astroclaw/plugin-sdk/feature-plugin";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
 import { Type } from "typebox";
 
 type ProbeHandler = (action: { payload: unknown }) => Promise<{ ok: boolean; code?: string }>;
@@ -20,7 +18,6 @@ const probeContract = defineFeatureContract({
   events: {},
 });
 
-/** Build a checker that reports whether the host accepts `value` as bounded plugin JSON. */
 export function hostJsonBoundary(): (value: unknown) => Promise<boolean> {
   let probed: unknown;
   let handler: ProbeHandler | undefined;
