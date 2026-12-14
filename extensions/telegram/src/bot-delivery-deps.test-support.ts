@@ -1,6 +1,6 @@
-import { recordChannelActivity } from "openclaw/plugin-sdk/channel-activity-runtime";
-import { createChannelMessageReplyPipeline } from "openclaw/plugin-sdk/channel-outbound";
-import { loadWebMedia } from "openclaw/plugin-sdk/web-media";
+import { recordChannelActivity } from "astroclaw/plugin-sdk/channel-activity-runtime";
+import { createChannelMessageReplyPipeline } from "astroclaw/plugin-sdk/channel-outbound";
+import { loadWebMedia } from "astroclaw/plugin-sdk/web-media";
 import type { TelegramBotFixtureMocks } from "./bot-module-mocks.test-support.js";
 import { syncTelegramMenuCommands } from "./bot-native-command-menu.js";
 import {
@@ -12,7 +12,6 @@ import { createTelegramDraftStream } from "./draft-stream.js";
 import { recordOutboundMessageForPromptContext } from "./outbound-message-context.js";
 import { editMessageTelegram } from "./send.js";
 
-// These fixtures exercise direct delivery; durable-owner proof has its own fixture.
 export const telegramDirectDeliveryDepsForTest = {
   recordChannelActivity,
   loadWebMedia,
