@@ -1,5 +1,5 @@
-import type { PluginRuntime } from "openclaw/plugin-sdk/core";
-import { createPluginRuntimeStore } from "openclaw/plugin-sdk/runtime-store";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/core";
+import { createPluginRuntimeStore } from "astroclaw/plugin-sdk/runtime-store";
 import type { ReefMessageFlow } from "./flow.js";
 import type { ReefFriendManager } from "./friends.js";
 import type { ReviewApprovalStore } from "./state.js";
@@ -47,7 +47,6 @@ export function createReefRuntimeAuthority(parentSignal?: AbortSignal) {
     },
     release(): void {
       controller.abort();
-      // A stopped generation must never clear its replacement, even across module instances.
       if (activeReefStore.tryGetRuntime() === registration) {
         activeReefStore.clearRuntime();
       }
