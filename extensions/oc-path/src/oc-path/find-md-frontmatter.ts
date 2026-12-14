@@ -1,4 +1,4 @@
-import { expectDefined } from "openclaw/plugin-sdk/expect-runtime";
+import { expectDefined } from "astroclaw/plugin-sdk/expect-runtime";
 import type { MdAst } from "./ast.js";
 import type { SlotSub, WalkContext } from "./find-types.js";
 import {
@@ -10,7 +10,6 @@ import {
   unquoteSeg,
 } from "./oc-path.js";
 
-/** Match terminal keys after a root Markdown frontmatter sentinel. */
 export function walkMdFrontmatter(
   ast: MdAst,
   subs: readonly SlotSub[],
@@ -24,7 +23,6 @@ export function walkMdFrontmatter(
     return;
   }
   context.visited.set(ast, visited.add(visitKey));
-  // Frontmatter keys are leaves; recursive wildcards may consume zero segments.
   let key: SlotSub | undefined;
   for (let j = i + 1; j < subs.length; j++) {
     const sub = expectDefined(subs[j], "Frontmatter key index checked above");
