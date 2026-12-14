@@ -1,8 +1,8 @@
-import { normalizeSessionKeyForComparison } from "openclaw/plugin-sdk/session-key-runtime";
+import { normalizeSessionKeyForComparison } from "astroclaw/plugin-sdk/session-key-runtime";
 import {
   getNodeSqliteKysely,
   iterateSqliteQuerySync,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
 import type { WorkboardCardReadScope } from "./persistence-types.js";
 import { requiredString, stringValue, type WorkboardCardDatabase } from "./sqlite-store-records.js";
 import type { WorkboardSqlConnection } from "./sqlite-store-schema.js";
@@ -18,8 +18,6 @@ export function readSessionLinkedCardIds(
   const query = getNodeSqliteKysely<WorkboardCardDatabase>(db);
   const key = normalizeSessionKeyForComparison(scope.sessionKey);
   const folded = key.toLowerCase();
-  // Avoid sending ordinary historical links to JavaScript. SQLite only folds ASCII,
-  // so retain non-ASCII and whitespace candidates for exact shared comparison.
   const ascii = /^[\x20-\x7e]*$/.test(key);
   const selected = new Set<string>();
   let cards = query
