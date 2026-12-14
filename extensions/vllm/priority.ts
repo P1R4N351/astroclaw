@@ -1,8 +1,8 @@
-import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
-import type { ProviderWrapStreamFnContext } from "openclaw/plugin-sdk/plugin-entry";
-import { normalizeProviderId } from "openclaw/plugin-sdk/provider-model-metadata";
-import { wrapProviderPayloadHook } from "openclaw/plugin-sdk/provider-stream-shared";
-import { asOptionalObjectRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import type { StreamFn } from "astroclaw/plugin-sdk/agent-core";
+import type { ProviderWrapStreamFnContext } from "astroclaw/plugin-sdk/plugin-entry";
+import { normalizeProviderId } from "astroclaw/plugin-sdk/provider-model-metadata";
+import { wrapProviderPayloadHook } from "astroclaw/plugin-sdk/provider-stream-shared";
+import { asOptionalObjectRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export function wrapVllmPriorityStream(ctx: ProviderWrapStreamFnContext): StreamFn | undefined {
   const underlying = ctx.streamFn;
@@ -26,8 +26,6 @@ export function wrapVllmPriorityStream(ctx: ProviderWrapStreamFnContext): Stream
     return underlying(model, context, {
       ...options,
       onPayload: wrapProviderPayloadHook(options?.onPayload, (payload, replacement) => {
-        // Explicit dynamic scheduling owns priority after ordinary payload overrides.
-        // Mutate only this request; fallback models keep their own configured fields.
         const result = replacement ?? payload;
         const body = asOptionalObjectRecord(result);
         if (body) {
