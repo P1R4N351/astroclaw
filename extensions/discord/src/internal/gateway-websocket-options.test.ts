@@ -1,4 +1,3 @@
-// Discord tests cover gateway websocket transport options.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GatewayPlugin } from "./gateway.js";
 
@@ -8,7 +7,7 @@ const { webSocketCtorCalls, mockOwner } = vi.hoisted(() => {
   return { webSocketCtorCalls: calls, mockOwner: owner };
 });
 
-vi.mock("openclaw/plugin-sdk/websocket-runtime", async (importOriginal) => {
+vi.mock("astroclaw/plugin-sdk/websocket-runtime", async (importOriginal) => {
   const { EventEmitter } = await import("node:events");
   class MockWebSocket extends EventEmitter {
     readyState = 1;
@@ -22,12 +21,12 @@ vi.mock("openclaw/plugin-sdk/websocket-runtime", async (importOriginal) => {
   }
   mockOwner.constructor = MockWebSocket;
   return {
-    ...(await importOriginal<typeof import("openclaw/plugin-sdk/websocket-runtime")>()),
+    ...(await importOriginal<typeof import("astroclaw/plugin-sdk/websocket-runtime")>()),
     WebSocket: MockWebSocket,
   };
 });
 
-import { WebSocket } from "openclaw/plugin-sdk/websocket-runtime";
+import { WebSocket } from "astroclaw/plugin-sdk/websocket-runtime";
 
 describe("GatewayPlugin websocket options", () => {
   beforeEach(() => {
