@@ -8,7 +8,6 @@ import type {
 import * as maintenance from "./session-accessor.sqlite-maintenance.js";
 import * as reclamationRun from "./session-accessor.sqlite-reclamation-run.js";
 
-/** Join archive publication for changes, or the settled verified deadline for empty plans. */
 export function observeSessionMaintenanceCompletion(
   databasePath: string,
   options: {
@@ -36,8 +35,7 @@ export function observeSessionMaintenanceCompletion(
         "Session reclamation observer",
       )
     : reclamationRun.runSqliteSessionReclamation;
-  let emptyPlan: SessionEntryMaintenancePlan | undefined;
-  const ageObserver = vi
+  const planningObserver = vi
     .spyOn(reclamationRun, "runSqliteSessionReclamation")
     .mockImplementation(async (params) => {
       const result = await reclaim(params);
@@ -46,20 +44,13 @@ export function observeSessionMaintenanceCompletion(
       }
       if (result.kind === "maintenance-plan") {
         const plan = result.value;
-        emptyPlan =
+        const empty =
           plan.archived === 0 &&
           plan.entryRemovals.length === 0 &&
-          plan.stateDeletePlans.length === 0
-            ? plan
-            : undefined;
-      } else if (
-        params.plan.kind === "maintenance-age" &&
-        params.plan.expected &&
-        result.kind === "maintenance-age" &&
-        emptyPlan &&
-        accept(emptyPlan)
-      ) {
-        completed.resolve(emptyPlan);
+          plan.stateDeletePlans.length === 0;
+        if (empty && accept(plan)) {
+          completed.resolve(plan);
+        }
       }
       return result;
     });
@@ -78,7 +69,7 @@ export function observeSessionMaintenanceCompletion(
     });
   onTestFinished(() => {
     observer.mockRestore();
-    ageObserver.mockRestore();
+    planningObserver.mockRestore();
   });
   return completed.promise;
 }
