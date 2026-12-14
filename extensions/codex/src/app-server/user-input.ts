@@ -1,10 +1,9 @@
-import type { EmbeddedRunAttemptParamsV2 as EmbeddedRunAttemptParams } from "openclaw/plugin-sdk/agent-harness-runtime";
-import { sanitizeInlineImageDataUrl } from "openclaw/plugin-sdk/inline-image-data-url-runtime";
+import type { EmbeddedRunAttemptParamsV2 as EmbeddedRunAttemptParams } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { sanitizeInlineImageDataUrl } from "astroclaw/plugin-sdk/inline-image-data-url-runtime";
 import type { CodexProjectedImageGroup } from "./context-engine-projection.js";
 import { invalidInlineImageText } from "./image-payload-sanitizer.js";
 import type { CodexUserInput } from "./protocol.js";
 
-/** Builds ordered Codex user input for both new turns and same-turn steering. */
 export function buildCodexUserInput(
   text: string | undefined,
   images?: EmbeddedRunAttemptParams["images"],
