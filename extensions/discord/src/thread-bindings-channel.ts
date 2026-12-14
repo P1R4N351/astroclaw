@@ -1,4 +1,4 @@
-import type { ChannelPlugin } from "openclaw/plugin-sdk/channel-core";
+import type { ChannelPlugin } from "astroclaw/plugin-sdk/channel-core";
 import type { ResolvedDiscordAccount } from "./accounts.js";
 import {
   loadDiscordConversationForkModule,
@@ -41,7 +41,6 @@ export const discordConversationBindings: NonNullable<
       persist: false,
       enableSweeper: false,
     }),
-  // Released synchronous runtime setters dispatch here through 2026-12-31.
   setIdleTimeoutBySessionKey: (params) =>
     setThreadBindingIdleTimeoutBySessionKey({
       ...params,
