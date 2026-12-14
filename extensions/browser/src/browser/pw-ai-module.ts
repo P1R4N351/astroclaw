@@ -1,8 +1,4 @@
-/**
- * Lazily imports the Playwright-backed browser helpers while allowing routes to
- * soft-fail when the dependency is unavailable in a gateway build.
- */
-import { extractErrorCode, formatErrorMessage } from "openclaw/plugin-sdk/security-runtime";
+import { extractErrorCode, formatErrorMessage } from "astroclaw/plugin-sdk/security-runtime";
 
 export type PwAiModule = (typeof import("./pw-ai.js"))["pwAi"];
 
@@ -41,7 +37,6 @@ async function loadPwAiModule(mode: PwAiLoadMode): Promise<PwAiModule | null> {
   }
 }
 
-/** Return the already-resolved module without yielding during lifecycle invalidation. */
 export function getLoadedPwAiModule(): PwAiModule | null | undefined {
   return loadedPwAiModule;
 }
