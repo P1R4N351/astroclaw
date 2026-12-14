@@ -1,7 +1,9 @@
-import { defineBundledChannelEntry } from "openclaw/plugin-sdk/channel-entry-contract";
-import { registerDiscordActivities } from "./activities-api.js";
+import {
+  defineBundledChannelEntry,
+  loadBundledEntryExportSync,
+  type OpenClawPluginApi,
+} from "astroclaw/plugin-sdk/channel-entry-contract";
 import { registerDiscordSubagentHooks } from "./subagent-hooks-api.js";
-import { registerDiscordTranscriptSourceProvider } from "./transcripts-source-api.js";
 
 export default defineBundledChannelEntry({
   id: "discord",
@@ -21,10 +23,16 @@ export default defineBundledChannelEntry({
     exportName: "inspectDiscordReadOnlyAccount",
   },
   registerFull(api) {
-    registerDiscordActivities(api);
+    loadBundledEntryExportSync<(api: OpenClawPluginApi) => void>(import.meta.url, {
+      specifier: "./activities-api.js",
+      exportName: "registerDiscordActivities",
+    })(api);
     registerDiscordSubagentHooks(api);
   },
   registerCapabilities(api) {
-    registerDiscordTranscriptSourceProvider(api);
+    loadBundledEntryExportSync<(api: OpenClawPluginApi) => void>(import.meta.url, {
+      specifier: "./transcripts-source-api.js",
+      exportName: "registerDiscordTranscriptSourceProvider",
+    })(api);
   },
 });
