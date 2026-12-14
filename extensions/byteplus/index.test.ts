@@ -1,14 +1,13 @@
-// Byteplus tests cover index plugin behavior.
 import { expectDefined } from "@astroclaw/normalization-core";
 import { registerSingleProviderPlugin } from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { describe, expect, it } from "vitest";
-import manifest from "./astroclaw.plugin.json" with { type: "json" };
 import plugin from "./index.js";
 import {
   BYTEPLUS_CODING_MODEL_CATALOG,
   BYTEPLUS_MODEL_CATALOG,
   BYTEPLUS_PROVIDER_CATALOG,
 } from "./models.js";
+import manifest from "./astroclaw.plugin.json" with { type: "json" };
 
 describe("byteplus plugin", () => {
   it("preserves both provider-owned static catalogs and paired ordering", async () => {
