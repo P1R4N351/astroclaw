@@ -1,4 +1,4 @@
-import { fetchWithSsrFGuard, type SsrFPolicy } from "openclaw/plugin-sdk/ssrf-runtime";
+import { fetchWithSsrFGuard, type SsrFPolicy } from "astroclaw/plugin-sdk/ssrf-runtime";
 import { validateUrbitBaseUrl } from "./base-url.js";
 import { UrbitUrlError } from "./errors.js";
 
@@ -33,8 +33,6 @@ export async function urbitFetch(params: {
   return {
     ...guarded,
     release: async () => {
-      // Guard cleanup only closes the dispatcher; captured response clones can
-      // keep cancellation pending, so start it without delaying the release.
       if (!guarded.response.bodyUsed) {
         void guarded.response.body?.cancel().catch(() => undefined);
       }
