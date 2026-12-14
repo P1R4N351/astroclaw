@@ -1,13 +1,10 @@
-/**
- * Contract tests for schema normalization runtime behavior exposed to plugins.
- */
 import {
   createNativeOpenAICodexResponsesModel,
   createParameterFreeTool,
   createPermissiveTool,
   createProxyOpenAIResponsesModel,
   normalizedParameterFreeSchema,
-} from "openclaw/plugin-sdk/agent-runtime-test-contracts";
+} from "astroclaw/plugin-sdk/agent-runtime-test-contracts";
 import { describe, expect, it } from "vitest";
 import { buildProviderToolCompatFamilyHooks } from "./provider-tools.js";
 
