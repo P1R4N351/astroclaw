@@ -1,11 +1,10 @@
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export type CodexAsyncQuestion = {
   title: string;
   options?: string[];
 };
 
-/** Keep unsupported question payloads on Codex's complete plain-text fallback. */
 export function readCodexAsyncQuestions(value: unknown): CodexAsyncQuestion[] | undefined {
   if (!Array.isArray(value) || value.length === 0 || value.length > 12) {
     return undefined;
