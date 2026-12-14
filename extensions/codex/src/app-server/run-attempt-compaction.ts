@@ -1,9 +1,8 @@
-import { embeddedAgentLog, formatErrorMessage } from "openclaw/plugin-sdk/agent-harness-runtime";
+import { embeddedAgentLog, formatErrorMessage } from "astroclaw/plugin-sdk/agent-harness-runtime";
 import { invalidateCodexComputerFrame } from "./computer-context.js";
 import type { StartedCodexAttemptResources } from "./run-attempt-start.js";
 import { restoreCodexThreadInstructionsAfterCompaction } from "./thread-policy.js";
 
-/** Restore host-owned context after native compaction rebuilds a live thread. */
 export async function restoreCodexAttemptCompactionContext(
   resources: StartedCodexAttemptResources,
 ): Promise<void> {
