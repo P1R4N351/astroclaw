@@ -1,11 +1,10 @@
-import { CODEX_APP_SERVER_AUTH_MARKER } from "openclaw/plugin-sdk/agent-runtime";
-import type { ProviderFetchUsageSnapshotContext } from "openclaw/plugin-sdk/plugin-entry";
-import type { ProviderUsageSnapshot } from "openclaw/plugin-sdk/provider-usage";
+import { CODEX_APP_SERVER_AUTH_MARKER } from "astroclaw/plugin-sdk/agent-runtime";
+import type { ProviderFetchUsageSnapshotContext } from "astroclaw/plugin-sdk/plugin-entry";
+import type { ProviderUsageSnapshot } from "astroclaw/plugin-sdk/provider-usage";
 import { readCodexPluginConfig, resolveCodexAppServerRuntimeOptions } from "./config.js";
 import { buildCodexAppServerUsageSnapshot } from "./rate-limits.js";
 import { readCodexAppServerUsage } from "./request.js";
 
-/** Handles the synthetic usage credential for a Codex-backed OpenAI route. */
 export async function fetchCodexAppServerUsageSnapshot(
   ctx: ProviderFetchUsageSnapshotContext,
   options: {
