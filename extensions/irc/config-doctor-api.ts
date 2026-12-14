@@ -1,29 +1,20 @@
 import type {
   ChannelDoctorConfigMutation,
   ChannelDoctorLegacyConfigRule,
-} from "openclaw/plugin-sdk/channel-contract";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+} from "astroclaw/plugin-sdk/channel-contract";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   asObjectRecord,
   defineChannelAliasMigration,
   stripRetiredChannelKeys,
-} from "openclaw/plugin-sdk/runtime-doctor-migrations";
+} from "astroclaw/plugin-sdk/runtime-doctor-migrations";
 
-// IRC's nested streaming schema is delivery-only ({chunkMode, block}); it has
-// no preview mode, so only the delivery flat aliases are legal legacy input.
-// Account merge replaces the root streaming object wholesale
-// (resolveMergedAccountConfig without a streaming deep-merge), so migration
-// seeds materialized account objects with the inherited root settings.
 const streamingAliasMigration = defineChannelAliasMigration({
   channelId: "irc",
   streaming: { defaultMode: "partial", deliveryOnly: true },
   accountStreamingReplacesRoot: true,
 });
 
-// channels.irc.mentionPatterns was declared by the schema but never read by any
-// IRC or core code path, and its string-array shape collided with the core
-// mentionPatterns policy object. Mention patterns come from
-// messages.groupChat.mentionPatterns, so the key is stripped rather than wired.
 const RETIRED_IRC_KEYS = new Set(["mentionPatterns"]);
 
 export const legacyConfigRules: ChannelDoctorLegacyConfigRule[] = [
