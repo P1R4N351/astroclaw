@@ -1,4 +1,4 @@
-import { getRootOptionAwareCommandPath } from "openclaw/plugin-sdk/cli-argv";
+import { getRootOptionAwareCommandPath } from "astroclaw/plugin-sdk/cli-argv";
 
 const DEFAULT_JSON_COMMANDS = new Set(["join", "status", "test-listen", "test-speech"]);
 
@@ -18,7 +18,6 @@ export const GOOGLE_MEET_CLI_DESCRIPTOR = {
   name: "googlemeet",
   description: "Join and manage Google Meet calls",
   hasSubcommands: true,
-  /** Runtime probe commands emit JSON without requiring the shared `--json` option. */
   machineOutput: (params: { argv: readonly string[] }): boolean => {
     const [, command] = getRootOptionAwareCommandPath(params.argv, 2);
     return (
