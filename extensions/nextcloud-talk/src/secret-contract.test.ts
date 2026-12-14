@@ -1,12 +1,11 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createResolverContext } from "openclaw/plugin-sdk/secret-ref-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createResolverContext } from "astroclaw/plugin-sdk/secret-ref-runtime";
 import { describe, expect, it } from "vitest";
 import { collectRuntimeConfigAssignments } from "./secret-contract.js";
 
 describe("Nextcloud Talk secret contract", () => {
   it.each([
     { label: "a root baseUrl", baseUrl: "https://cloud.example.invalid", owners: ["default"] },
-    // Without a root baseUrl, account listing starts no implicit default account.
     { label: "no root baseUrl", baseUrl: undefined, owners: [] },
   ])(
     "gives the root botSecret to the implicit default account only with $label",
