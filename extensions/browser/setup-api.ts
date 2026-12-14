@@ -1,14 +1,10 @@
-import { listAgentIds, resolveAgentConfig } from "openclaw/plugin-sdk/agent-scope-runtime";
-/**
- * Browser setup entry. It auto-enables the Browser plugin when config or tool
- * policies reference browser control.
- */
-import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
+import { listAgentIds, resolveAgentConfig } from "astroclaw/plugin-sdk/agent-scope-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/plugin-entry";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   isRecord,
   normalizeOptionalLowercaseString,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 function listContainsBrowser(value: unknown): boolean {
   return (
@@ -45,7 +41,6 @@ export default definePluginEntry({
         return null;
       }
       const browser = config.browser;
-      // Disabling legacy relay auth alone is hardening, not a request to activate browser.
       const hardeningOnly =
         browser?.extensionRelay?.allowLegacyAuth === false &&
         Object.keys(browser).length === 1 &&
