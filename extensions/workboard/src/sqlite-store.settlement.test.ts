@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it, vi } from "vitest";
 import { createWorkboardSqliteKernel } from "./sqlite-store-kernel.js";
 import { createSqliteWorkerBackend } from "./sqlite-store.worker.js";
 
 const captured = vi.hoisted(() => ({ databases: [] as DatabaseSync[] }));
-// Keep real schema setup, queries, rollback, and close while retaining the native handle.
-vi.mock("openclaw/plugin-sdk/sqlite-worker-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/sqlite-worker-runtime")>();
+vi.mock("astroclaw/plugin-sdk/sqlite-worker-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/sqlite-worker-runtime")>();
   return {
     ...actual,
     openNodeSqliteDatabase: (...args: Parameters<typeof actual.openNodeSqliteDatabase>) => {
@@ -66,7 +65,6 @@ it("keeps the owner usable after an operation failure rolls back", () => {
         args: ["board", { version: 1, board: { id: "board", createdAt, updatedAt: 1 } }],
       },
     });
-  // STRICT integer storage rejects this value after the transaction has started.
   expect(register(0.5)).toMatchObject({ ok: false });
   expect(() => backend.assertSettled!()).not.toThrow();
   expect(register(1)).toEqual({ ok: true, value: undefined });
