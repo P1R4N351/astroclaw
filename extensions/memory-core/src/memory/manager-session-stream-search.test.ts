@@ -1,4 +1,4 @@
-import { sessionPathForSessionIdentity } from "openclaw/plugin-sdk/memory-core-host-engine-sessions";
+import { sessionPathForSessionIdentity } from "astroclaw/plugin-sdk/memory-core-host-engine-sessions";
 import { expect, it } from "vitest";
 import { createManagerIndexFixture } from "./manager-index.test-support.js";
 
@@ -34,7 +34,6 @@ it.each([false, true])(
         minScore: 0,
         sources: ["sessions"],
       });
-      // Snippets are prefix-capped; a tail match need not appear in its excerpt.
       expect(hits, marker).toContainEqual(
         expect.objectContaining({
           source: "sessions",
