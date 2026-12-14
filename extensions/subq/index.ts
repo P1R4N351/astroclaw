@@ -1,6 +1,6 @@
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { getPreparedPluginSecretInput } from "openclaw/plugin-sdk/secret-input-runtime";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { getPreparedPluginSecretInput } from "astroclaw/plugin-sdk/secret-input-runtime";
 import manifest from "./openclaw.plugin.json" with { type: "json" };
 
 const loadRuntime = createLazyRuntimeModule(() => import("./src/runtime.js"));
@@ -20,7 +20,6 @@ export default definePluginEntry({
         context.signal.throwIfAborted();
         const { evaluate } = await loadRuntime();
         context.signal.throwIfAborted();
-        // Read the host-prepared credential after loading; never cache or resolve SecretRefs here.
         const apiKey = credential();
         if (!apiKey) {
           return { status: "unavailable", reason: "credentials-unavailable" };
