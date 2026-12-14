@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { getEnvironmentData, setEnvironmentData } from "node:worker_threads";
-import * as processRuntime from "openclaw/plugin-sdk/process-runtime";
-import { openSqliteWorkerStore, type SqliteWorkerStore } from "openclaw/plugin-sdk/sqlite-runtime";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
-import { withinTest } from "openclaw/plugin-sdk/test-fixtures";
+import * as processRuntime from "astroclaw/plugin-sdk/process-runtime";
+import { openSqliteWorkerStore, type SqliteWorkerStore } from "astroclaw/plugin-sdk/sqlite-runtime";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
+import { withinTest } from "astroclaw/plugin-sdk/test-fixtures";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   CHAT_DB_ADMISSION_GATE,
@@ -48,7 +48,6 @@ it.for(["open", "read"] as const)(
     } satisfies AdmissionGate);
     onTestFinished(() => setEnvironmentData(CHAT_DB_ADMISSION_GATE, undefined));
     const storage = await open(databasePath());
-    // Fill the ordinary pool so a foreign read would share a storage carrier.
     const sibling = await open(databasePath());
     const chatPath = databasePath();
     writeFileSync(chatPath, "");
