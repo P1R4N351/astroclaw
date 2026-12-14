@@ -1,4 +1,3 @@
-// Verifies generated base config schema snapshots and sensitive redaction.
 import { expectDefined } from "@astroclaw/normalization-core";
 import { describe, expect, it } from "vitest";
 import { computeBaseConfigSchemaResponse } from "./schema-base.js";
