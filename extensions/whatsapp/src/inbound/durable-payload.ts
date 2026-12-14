@@ -1,5 +1,5 @@
 import type { WAMessage } from "baileys";
-import type { PluginJsonValue } from "openclaw/plugin-sdk/plugin-entry";
+import type { PluginJsonValue } from "astroclaw/plugin-sdk/plugin-entry";
 import { BufferJSON } from "../session.runtime.js";
 
 export type SerializedWhatsAppDurableInboundMessage = PluginJsonValue;
@@ -24,13 +24,9 @@ export function serializeWhatsAppDurableInboundMessage(
     try {
       const numericTimestamp = Number(timestamp);
       if (Number.isFinite(numericTimestamp)) {
-        // Protobuf Long methods do not survive JSON. Persist the exact seconds
-        // value so append-age admission sees the same timestamp after replay.
         serializedMessage = { ...message, messageTimestamp: numericTimestamp };
       }
-    } catch {
-      // Leave malformed timestamp handling to the normal inbound admission path.
-    }
+    } catch {}
   }
   return JSON.parse(JSON.stringify(serializedMessage, BufferJSON.replacer)) as PluginJsonValue;
 }
