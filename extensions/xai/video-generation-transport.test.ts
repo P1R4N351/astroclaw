@@ -1,4 +1,4 @@
-import { withServer } from "openclaw/plugin-sdk/test-env";
+import { withServer } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModelProviderConfig } from "../test-support/model-provider-config.test-support.js";
 import { buildXaiVideoGenerationProvider } from "./video-generation-provider.js";
@@ -63,7 +63,6 @@ describe("xAI generated video download", () => {
       (request, response) => {
         request.socket.once("close", () => notifySocketClosed?.(true));
         response.writeHead(200, { "content-type": "application/json" });
-        // Headers land, then the body never ends: only an explicit cancel closes this.
         response.write('{"error":"still streaming');
       },
       async (baseUrl) => {
