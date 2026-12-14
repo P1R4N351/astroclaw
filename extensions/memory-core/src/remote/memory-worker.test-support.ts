@@ -1,6 +1,6 @@
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import type { MemoryWorkspaceWatchRequest } from "openclaw/plugin-sdk/memory-core-host-engine-storage";
-import { createOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import type { MemoryWorkspaceWatchRequest } from "astroclaw/plugin-sdk/memory-core-host-engine-storage";
+import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, beforeEach, vi } from "vitest";
 
 export const request: MemoryWorkspaceWatchRequest = {
@@ -22,7 +22,6 @@ export function memoryWatchFixture(reset: () => void, label: string) {
     vi.useFakeTimers();
   });
   afterEach(async () => {
-    // Unblock discovery/retirement before joining workers and removing their state.
     releases.splice(0).forEach((release) => release());
     for (const close of cleanup.splice(0)) {
       await close();
