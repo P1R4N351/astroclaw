@@ -1,4 +1,4 @@
-import { resolveThreadSessionKeys } from "openclaw/plugin-sdk/routing";
+import { resolveThreadSessionKeys } from "astroclaw/plugin-sdk/routing";
 
 type MatrixThreadReplies = "off" | "inbound" | "always";
 
@@ -13,7 +13,6 @@ export function resolveMatrixThreadSessionKeys(params: {
 }): { sessionKey: string; parentSessionKey?: string } {
   return resolveThreadSessionKeys({
     ...params,
-    // Matrix event IDs are opaque and case-sensitive; keep the exact thread root.
     normalizeThreadId: (threadId) => threadId,
   });
 }
