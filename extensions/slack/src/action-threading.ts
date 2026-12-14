@@ -1,4 +1,4 @@
-import { isSingleUseReplyToMode } from "openclaw/plugin-sdk/reply-reference";
+import { isSingleUseReplyToMode } from "astroclaw/plugin-sdk/reply-reference";
 import type { SlackActionContext } from "./action-context.js";
 import { slackContextTargetsMatch } from "./targets.js";
 
@@ -30,4 +30,23 @@ export function resolveSlackAutoThreadId(params: {
     return undefined;
   }
   return context.currentThreadTs;
+}
+
+export function resolveSlackThreadTsFromContext(
+  explicitThreadTs: string | undefined,
+  targetChannel: string,
+  context: SlackActionContext | undefined,
+  opts?: { suppressImplicitThread?: boolean },
+): string | undefined {
+  if (explicitThreadTs) {
+    return explicitThreadTs;
+  }
+  if (opts?.suppressImplicitThread) {
+    return undefined;
+  }
+  const threadTs = resolveSlackAutoThreadId({ to: targetChannel, toolContext: context });
+  if (isSingleUseReplyToMode(context?.replyToMode ?? "off") && !context?.hasRepliedRef) {
+    return undefined;
+  }
+  return threadTs;
 }
