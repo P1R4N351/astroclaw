@@ -10,8 +10,8 @@ const { close, configureSqliteConnectionPragmas } = vi.hoisted(() => ({
 }));
 
 // mock-isolation: Inject filesystem-policy rejection while retaining real schema admission.
-vi.mock("openclaw/plugin-sdk/sqlite-worker-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/sqlite-worker-runtime")>();
+vi.mock("astroclaw/plugin-sdk/sqlite-worker-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/sqlite-worker-runtime")>();
   return {
     ...actual,
     openNodeSqliteDatabase: (...args: Parameters<typeof actual.openNodeSqliteDatabase>) => {
@@ -25,7 +25,7 @@ vi.mock("openclaw/plugin-sdk/sqlite-worker-runtime", async (importOriginal) => {
     },
   };
 });
-vi.mock("openclaw/plugin-sdk/plugin-state-runtime", () => ({
+vi.mock("astroclaw/plugin-sdk/plugin-state-runtime", () => ({
   configureSqliteConnectionPragmas,
 }));
 
@@ -37,7 +37,6 @@ describe("Workboard SQLite policy", () => {
     configureSqliteConnectionPragmas.mockReset();
   });
 
-  // Injects rejection through the SQLite filesystem-policy and open boundary.
   test("closes a newly opened database when filesystem policy refuses it", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "openclaw-workboard-policy-"));
     const dbPath = path.join(dir, "workboard.sqlite");
