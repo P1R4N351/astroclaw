@@ -3,13 +3,11 @@ import {
   createEmptyPluginRegistry,
   initializeGlobalHookRunner,
   resetGlobalHookRunner,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTelegramHttpFixture } from "../send.telegram-http.test-support.js";
 import { deliverReplies } from "./delivery.js";
 
-// Telegram message hooks carry the canonical runtime session key, like the core
-// outbound path, so plugins can correlate sends with agent_end/llm_* events.
 describe("telegram message hook session key", () => {
   const fixture = useTelegramHttpFixture();
 
