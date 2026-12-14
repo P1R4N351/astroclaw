@@ -4,7 +4,7 @@ import { GatewayOpcodes } from "discord-api-types/v10";
 import {
   resolveRuntimeWorkerArgv,
   resolveRuntimeWorkerUrl,
-} from "openclaw/plugin-sdk/process-runtime";
+} from "astroclaw/plugin-sdk/process-runtime";
 import { expect, it } from "vitest";
 import { discordAudioTestEntrypoints } from "./audio-worker-entrypoints.test-support.js";
 import type { DiscordAudioEvent, DiscordAudioWorkerOptions } from "./audio-worker-protocol.js";
@@ -45,7 +45,6 @@ it("exits cooperatively when stopped during the real SDK connection wait", async
   const exited = once(worker, "exit");
   try {
     await joined;
-    // Node Worker has no browser targetOrigin.
     // oxlint-disable-next-line unicorn/require-post-message-target-origin
     worker.postMessage({ type: "stop" });
     expect(await exited).toEqual([0]);
