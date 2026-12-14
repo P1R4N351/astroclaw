@@ -1,6 +1,6 @@
-import { dispatchGatewayMethod } from "openclaw/plugin-sdk/gateway-method-runtime";
-import type { GatewayRequestAuthorityV1 } from "openclaw/plugin-sdk/gateway-request-authority";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { dispatchGatewayMethod } from "astroclaw/plugin-sdk/gateway-method-runtime";
+import type { GatewayRequestAuthorityV1 } from "astroclaw/plugin-sdk/gateway-request-authority";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { BeamHandoff } from "./types.js";
 
 export type BeamDestination =
@@ -33,8 +33,6 @@ export async function readBeamDestination(
     return { state: hasSnapshot ? "released_unbound" : "needs_reconciliation" };
   }
   if (!binding.ready && !binding.creating) {
-    // Reserving a key is reversible until creation starts. With no retained transcript,
-    // a reserved or rolled-back binding cannot start a destination.
     return { state: hasSnapshot ? "creating" : "needs_reconciliation" };
   }
   const result = await dispatch(shared ? "sessions.catalog.resolve" : "beam.owned.resolve", {
@@ -51,8 +49,6 @@ export async function readBeamDestination(
     return { state: binding.ready || !hasSnapshot ? "needs_reconciliation" : "creating" };
   }
   const verified = result.payload;
-  // The host returns the actual session incarnation from the same row it checked for
-  // this catalog's provenance. A second lookup by key alone could select a replacement.
   if (
     !isRecord(verified) ||
     verified.sessionKey !== binding.sessionKey ||
