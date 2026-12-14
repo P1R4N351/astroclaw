@@ -1,7 +1,6 @@
-// Imessage plugin tests cover CLI path tilde expansion.
 import { symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { withTempDir } from "openclaw/plugin-sdk/test-env";
+import { withTempDir } from "astroclaw/plugin-sdk/test-env";
 import { describe, expect, it } from "vitest";
 import { expandIMessageUserPath, resolveLocalIMessageChatDbPath } from "./cli-path.js";
 
