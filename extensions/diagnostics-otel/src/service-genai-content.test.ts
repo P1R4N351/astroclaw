@@ -1,11 +1,11 @@
-import { redactSensitiveText } from "openclaw/plugin-sdk/security-runtime";
+import { redactSensitiveText } from "astroclaw/plugin-sdk/security-runtime";
 import { expect, test, vi } from "vitest";
 import { assignOtelModelContentAttributes } from "./service-genai-content.js";
 
 const MAX = 128 * 1024;
 
-vi.mock("openclaw/plugin-sdk/security-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/security-runtime")>();
+vi.mock("astroclaw/plugin-sdk/security-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/security-runtime")>();
   return { ...actual, redactSensitiveText: vi.fn(actual.redactSensitiveText) };
 });
 
@@ -20,7 +20,7 @@ const text = (role: string, value: string) => ({ role, content: [{ type: "text",
 
 test("redacts each string of a large transcript once and masks it in every attribute (#158116)", () => {
   const secret = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123"; // pragma: allowlist secret
-  // Past 4x the budget, so every attribute walks several truncation budgets.
+
   const outputs = Array.from({ length: 40 }, (_, i) => `tool output ${i} ${"z".repeat(20_000)}`);
   const attr = capture([
     text("user", `deploy with key ${secret}`),
