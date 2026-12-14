@@ -2,8 +2,8 @@ import path from "node:path";
 import {
   createPluginRuntimeProcessEntrypoint,
   resolveRuntimeWorkerUrl,
-} from "openclaw/plugin-sdk/process-runtime";
-import { openSqliteWorkerStore } from "openclaw/plugin-sdk/sqlite-runtime";
+} from "astroclaw/plugin-sdk/process-runtime";
+import { openSqliteWorkerStore } from "astroclaw/plugin-sdk/sqlite-runtime";
 import type { QaSuiteRuntimeEnv } from "./suite-runtime-types.js";
 
 export type QaExecutionIdentityStorageOperations = {
@@ -17,7 +17,6 @@ export type QaExecutionIdentityStorageOperations = {
   };
 };
 
-/** Native persistence facts only; channel/history RPCs still prove public delivery and access. */
 export type QaNativeSubagentRun = {
   runId: string;
   childSessionKey: string;
@@ -28,7 +27,6 @@ export type QaNativeSubagentRun = {
   delivery?: { status: string; disposition?: string };
 };
 
-/** Return only bounded row counts for deterministic no-synthetic-run proof. */
 export async function inspectQaExecutionIdentityStorage(
   env: Pick<QaSuiteRuntimeEnv, "gateway">,
   decisionFilter?: QaExecutionIdentityStorageOperations["counts"]["input"],
