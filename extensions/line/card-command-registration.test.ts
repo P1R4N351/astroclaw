@@ -1,7 +1,6 @@
-// Line tests cover which channels the bundled /card registration is offered on.
-import "openclaw/plugin-sdk/compiled-subprocess-testing";
-import type { OpenClawPluginCommandDefinition } from "openclaw/plugin-sdk/plugin-entry";
-import { createTestPluginApi } from "openclaw/plugin-sdk/plugin-test-api";
+import "astroclaw/plugin-sdk/compiled-subprocess-testing";
+import type { OpenClawPluginCommandDefinition } from "astroclaw/plugin-sdk/plugin-entry";
+import { createTestPluginApi } from "astroclaw/plugin-sdk/plugin-test-api";
 import { describe, expect, it } from "vitest";
 import lineEntry from "./index.js";
 
@@ -9,7 +8,6 @@ function registeredCardCommand(): OpenClawPluginCommandDefinition {
   const commands: OpenClawPluginCommandDefinition[] = [];
   lineEntry.register(
     createTestPluginApi({
-      // Exercise the shipped registration without loading the full channel runtime.
       registrationMode: "tool-discovery",
       registerCommand(command) {
         commands.push(command);
