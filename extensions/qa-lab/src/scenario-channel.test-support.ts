@@ -1,15 +1,14 @@
-import { buildChannelInboundEventContext } from "openclaw/plugin-sdk/channel-inbound";
+import { buildChannelInboundEventContext } from "astroclaw/plugin-sdk/channel-inbound";
 import {
   createPluginRuntimeMock,
   createStartAccountContext,
-} from "openclaw/plugin-sdk/channel-test-helpers";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import { createReplyDispatcher, settleReplyDispatcher } from "openclaw/plugin-sdk/reply-runtime";
+} from "astroclaw/plugin-sdk/channel-test-helpers";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import { createReplyDispatcher, settleReplyDispatcher } from "astroclaw/plugin-sdk/reply-runtime";
 import { qaChannelPlugin } from "../../qa-channel/api.js";
 import { createQaBusState } from "./bus-state.js";
 import { createQaChannelTransport } from "./qa-channel-transport.js";
 
-// Both completion scenarios use the real channel/poller with only model execution injected.
 export function createScenarioChannel() {
   const state = createQaBusState();
   const transport = createQaChannelTransport(state);
