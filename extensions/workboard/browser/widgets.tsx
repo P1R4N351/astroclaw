@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { render } from "@solidjs/web";
-import type { ControlUiHost, ControlUiWidget } from "openclaw/plugin-sdk/control-ui";
+import type { ControlUiHost, ControlUiWidget } from "astroclaw/plugin-sdk/control-ui";
 import { createSignal, Show } from "solid-js";
 import {
   WorkboardBoardWidget,
@@ -40,7 +40,6 @@ export function createWorkboardWidget(
       setRevision((value) => value + 1);
     };
     const sync = () => {
-      // The activation owns shared reads; each mount retains its own presentation.
       if (context.presented && !lease) {
         lease = acquireWidgetRuntime(activationHost, draw);
       }
