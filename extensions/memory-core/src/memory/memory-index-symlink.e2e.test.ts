@@ -1,8 +1,7 @@
-// E2E coverage for memory indexing through the built OpenClaw CLI.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, describe, expect, it } from "vitest";
 
 const tempDirs = useAutoCleanupTempDirTracker(afterEach);
