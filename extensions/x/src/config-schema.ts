@@ -1,5 +1,5 @@
-import { buildMultiAccountChannelSchema } from "openclaw/plugin-sdk/channel-config-schema";
-import { buildSecretInputSchema } from "openclaw/plugin-sdk/secret-input";
+import { buildMultiAccountChannelSchema } from "astroclaw/plugin-sdk/channel-config-schema";
+import { buildSecretInputSchema } from "astroclaw/plugin-sdk/secret-input";
 import { z } from "zod";
 import { X_GUEST_TOOLS } from "./guest-tools.js";
 import { MAX_X_GUEST_MENTIONS_PER_AUTHOR_PER_DAY } from "./guest-usage.js";
@@ -75,7 +75,6 @@ const XAccountSchema = z.object({
   replySignature: z.string().max(140).optional(),
   failureRoute: z
     .object({
-      // Failures must never be routed back to X.
       channel: z
         .string()
         .min(1)
