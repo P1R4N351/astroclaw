@@ -1,23 +1,24 @@
-import { readManifestProviderDefaultModelRef } from "openclaw/plugin-sdk/provider-catalog-shared";
+import { readManifestProviderDefaultModelRef } from "astroclaw/plugin-sdk/provider-catalog-shared";
 import {
   applyAgentDefaultModelPrimary,
   createModelCatalogPresetAppliers,
   type OpenClawConfig,
-} from "openclaw/plugin-sdk/provider-onboard";
-import manifest from "./astroclaw.plugin.json" with { type: "json" };
+} from "astroclaw/plugin-sdk/provider-onboard";
 import { CHUTES_BASE_URL, CHUTES_MODEL_CATALOG } from "./models.js";
+import manifest from "./astroclaw.plugin.json" with { type: "json" };
 
 export const CHUTES_DEFAULT_MODEL_ID = manifest.modelCatalog.providers.chutes.defaultModel;
 export const CHUTES_DEFAULT_MODEL_REF = readManifestProviderDefaultModelRef(manifest, "chutes")!;
 
-const chutesPresetAppliers = createModelCatalogPresetAppliers({
+export const { applyProviderConfig: applyChutesProviderConfig } = createModelCatalogPresetAppliers<
+  []
+>({
   primaryModelRef: CHUTES_DEFAULT_MODEL_REF,
   resolveParams: (cfg: OpenClawConfig) => ({
     providerId: "chutes",
     api: "openai-completions",
     baseUrl: CHUTES_BASE_URL,
-    // Replace mode skips discovery; merge mode must not persist generated pricing as authored pins.
-    catalogModels: cfg.models?.mode === "replace" ? structuredClone(CHUTES_MODEL_CATALOG) : [],
+    catalogModels: cfg.models?.mode === "replace" ? CHUTES_MODEL_CATALOG : [],
     aliases: [
       ...CHUTES_MODEL_CATALOG.map((model) => `chutes/${model.id}`),
       {
@@ -28,10 +29,6 @@ const chutesPresetAppliers = createModelCatalogPresetAppliers({
     ],
   }),
 });
-
-export function applyChutesProviderConfig(cfg: OpenClawConfig): OpenClawConfig {
-  return chutesPresetAppliers.applyProviderConfig(cfg);
-}
 
 export function applyChutesConfig(cfg: OpenClawConfig): OpenClawConfig {
   const next = applyChutesProviderConfig(cfg);
