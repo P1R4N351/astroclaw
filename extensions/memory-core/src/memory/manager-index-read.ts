@@ -1,5 +1,5 @@
-import type { EngineConnection } from "openclaw/plugin-sdk/database-engine-worker-runtime";
-import type { SqliteWorkerCommand } from "openclaw/plugin-sdk/sqlite-worker-runtime";
+import type { EngineConnection } from "astroclaw/plugin-sdk/database-engine-worker-runtime";
+import type { SqliteWorkerCommand } from "astroclaw/plugin-sdk/sqlite-worker-runtime";
 import { loadMemoryEmbeddingCache } from "./manager-embedding-cache.js";
 import type { MemoryPublicationOperations } from "./manager-publication-task.js";
 import { loadMemoryRebuildEmbeddings } from "./manager-rebuild-embeddings.js";
@@ -13,7 +13,6 @@ export type MemoryIndexReadOperations = Pick<
 >;
 export type MemoryIndexReadCommand = SqliteWorkerCommand<MemoryIndexReadOperations>;
 
-/** Published WAL readers and private shadow writers consume the same read kernels. */
 export function readMemoryIndex(db: EngineConnection, command: MemoryIndexReadCommand) {
   switch (command.type) {
     case "index.facts":
