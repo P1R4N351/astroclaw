@@ -1,4 +1,3 @@
-// Update Job Timeout script supports OpenClaw repository automation.
 import { resolveTimerTimeoutMs } from "@astroclaw/normalization-core/number-coercion";
 
 interface TimedUpdateJobOptions {
