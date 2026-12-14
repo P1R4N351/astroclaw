@@ -4,8 +4,8 @@ import { join } from "node:path";
 import {
   closeOpenClawStateDatabaseForTest,
   resetPluginStateStoreForTests,
-} from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { registerSingleProviderPlugin } from "openclaw/plugin-sdk/plugin-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { registerSingleProviderPlugin } from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import openrouterPlugin from "./index.js";
 
@@ -61,7 +61,6 @@ describe("OpenRouter static catalog preparation", () => {
         resolveProviderAuth: () => ({ apiKey: undefined, mode: "none", source: "none" }),
       });
 
-    // Unscoped validation (doctor) must not contact OpenRouter.
     await runStatic();
     await runStatic(["anthropic"]);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -69,7 +68,6 @@ describe("OpenRouter static catalog preparation", () => {
     await runStatic(["openrouter"]);
     expect(fetchMock).toHaveBeenCalledOnce();
 
-    // Static completion and thinking profiles are synchronous memory reads.
     const model = provider.resolveDynamicModel?.({
       config: {},
       provider: "openrouter",
