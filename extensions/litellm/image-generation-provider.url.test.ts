@@ -1,13 +1,12 @@
-// Preload lazy SDK imports before starting provider deadlines.
-import "openclaw/plugin-sdk/image-generation";
-import "openclaw/plugin-sdk/provider-http";
-import type { ImageGenerationRequest } from "openclaw/plugin-sdk/image-generation";
-import type { ModelProviderConfig } from "openclaw/plugin-sdk/provider-model-shared";
+import "astroclaw/plugin-sdk/image-generation";
+import "astroclaw/plugin-sdk/provider-http";
+import type { ImageGenerationRequest } from "astroclaw/plugin-sdk/image-generation";
+import type { ModelProviderConfig } from "astroclaw/plugin-sdk/provider-model-shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildLitellmImageGenerationProvider } from "./image-generation-provider.js";
 
-vi.mock("openclaw/plugin-sdk/provider-auth-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/provider-auth-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/provider-auth-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/provider-auth-runtime")>()),
   resolveApiKeyForProvider: async () => ({ apiKey: "fixture-provider-key", mode: "api-key" }),
 }));
 
@@ -53,7 +52,7 @@ beforeEach(() => {
       return Response.json({ data: images });
     }
     if (downloadElapsedMs) {
-      vi.setSystemTime(Date.now() + downloadElapsedMs);
+      vi.advanceTimersByTime(downloadElapsedMs);
     }
     return redirect
       ? new Response(null, { status: 302, headers: { Location: redirect } })
@@ -113,7 +112,7 @@ it("rejects downloads above the generated image download ceiling", async () => {
 });
 
 it("keeps all downloads within the default operation deadline", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "performance"] });
   vi.setSystemTime(0);
   images = [{ url: imageUrl }, { url: imageUrl }];
   downloadElapsedMs = 35_000;
