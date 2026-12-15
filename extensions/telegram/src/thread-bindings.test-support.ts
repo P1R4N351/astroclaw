@@ -22,14 +22,12 @@ const acpHost = vi.hoisted(() => ({
     >(),
 }));
 
-// Cleanup owns its public ACP reader independently of target classification.
 vi.mock("astroclaw/plugin-sdk/acp-runtime", async (importOriginal) => {
   const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/acp-runtime")>();
   acpHost.read.mockImplementation(actual.readAcpSessionEntryAsync);
   return { ...actual, readAcpSessionEntryAsync: acpHost.read };
 });
 
-// Adapter-isolation cases override this operation, not the classifier's private reader.
 vi.mock("astroclaw/plugin-sdk/thread-bindings-session-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof import("astroclaw/plugin-sdk/thread-bindings-session-runtime")>()),
   resolveThreadBindingTargetKind: acpHost.classify,
