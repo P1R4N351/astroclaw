@@ -1,8 +1,7 @@
-import { embeddedAgentLog } from "openclaw/plugin-sdk/agent-harness-registration";
-import { materializeErrorStack } from "openclaw/plugin-sdk/error-runtime";
-import { resolveGlobalSingleton } from "openclaw/plugin-sdk/global-singleton";
+import { embeddedAgentLog } from "astroclaw/plugin-sdk/agent-harness-registration";
+import { materializeErrorStack } from "astroclaw/plugin-sdk/error-runtime";
+import { resolveGlobalSingleton } from "astroclaw/plugin-sdk/global-singleton";
 
-// Keep failed launch facts across plugin module replacement and config reload.
 const failures = resolveGlobalSingleton<{
   commands: Map<string, CodexAppServerSpawnError>;
   errors: WeakMap<Error, CodexAppServerSpawnError>;
@@ -13,7 +12,6 @@ const failures = resolveGlobalSingleton<{
   reported: new Set(),
 }));
 
-/** Also accepts the command runner's sanitized launch code (without syscall/errno). */
 function codexSpawnFailureReason(error: unknown): string | undefined {
   if (!(error instanceof Error)) {
     return undefined;
