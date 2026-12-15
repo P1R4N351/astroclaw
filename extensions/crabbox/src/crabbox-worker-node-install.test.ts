@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { runInNewContext } from "node:vm";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCrabboxNodeRuntimeSetup } from "./crabbox-worker-node-enrollment.js";
 import {
@@ -111,7 +111,6 @@ describe.each(["linux", "win32"])("%s bootstrap install settlement", (platform) 
         const [, workerRequest] = await Promise.all([spawned.promise, workerRequested.promise]);
         if (failure === "download") {
           workerRequest.destroy(new Error("synthetic worker download failure"));
-          // The download catch aborts its peer after the response promise rejects.
           await vi.advanceTimersByTimeAsync(0);
         } else if (failure === "timeout") {
           await vi.advanceTimersByTimeAsync(600000);
