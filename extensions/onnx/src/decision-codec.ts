@@ -3,7 +3,7 @@ import type {
   DecisionBatchResult,
   DecisionEntry,
   DecisionQuestion,
-} from "openclaw/plugin-sdk/decisions";
+} from "astroclaw/plugin-sdk/decisions";
 import {
   UnsupportedInputError,
   type ClassificationInput,
@@ -36,7 +36,6 @@ function rubric(question: DecisionQuestion) {
       ),
     };
   }
-  // Bare Boolean labels do not describe the predicate to a zero-shot classifier.
   if (question.criteria?.true == null || question.criteria.false == null) {
     throw new UnsupportedInputError(
       "ONNX Boolean questions require true and false criterion descriptions.",
