@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it, vi } from "vitest";
 import { createCodexNativeTestState } from "./native-app-server.test-support.js";
 import {
@@ -24,7 +24,6 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-// The pinned binary owns real writer locks; the loopback provider requires no credentials.
 it(
   "resumes a loaded native thread when catalog and turn Git policy preparation differ",
   { timeout: 60_000 },
@@ -86,7 +85,6 @@ it(
         startOptions: withCodexAppServerGitConfig(base, "'maintenance.auto=false' 'gc.auto=0'"),
       });
       try {
-        // A second native process fails here with "already has an active writer".
         const resumed = await turn.request(
           "thread/resume",
           { threadId: started.thread.id },
