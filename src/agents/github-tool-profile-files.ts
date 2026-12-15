@@ -1,9 +1,9 @@
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { root as fsRoot } from "@openclaw/fs-safe/root";
 import { readSecretFileSync } from "@openclaw/fs-safe/secret";
+import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { parseDocument, stringify as stringifyYaml } from "yaml";
 import { hasErrnoCode } from "../infra/errno.js";
 import {
@@ -13,14 +13,12 @@ import {
 import { managedGitHubHosts } from "./github-tool-account.js";
 import { notifyManagedGitHubProfileChanged } from "./github-tool-identity-lifecycle.js";
 
-/** Write gh's external file contract without touching its OS keyring or verifying again. */
 export async function writeManagedGitHubProfileFiles(
   profileDir: string,
   identity: { login: string; token: string },
   options?: { assertCurrent: () => void },
 ): Promise<void> {
   if (process.platform === "win32") {
-    // Worker profiles live under OS temp, outside the node's restricted state ACL.
     const parentDir = path.dirname(profileDir);
     await fs.mkdir(parentDir, { recursive: true, mode: 0o700 });
     const parent = await fsRoot(parentDir);
@@ -38,6 +36,25 @@ export async function writeManagedGitHubProfileFiles(
     assertBeforeMutation: options?.assertCurrent,
   });
   notifyManagedGitHubProfileChanged({ profileDir, kind: "updated" });
+}
+
+export async function refreshManagedGitHubProfileFiles(
+  profileDir: string,
+  identity: { login: string; token: string },
+  options: { assertCurrent: () => void },
+): Promise<void> {
+  const targetStat = await fs.lstat(path.join(profileDir, "hosts.yml"));
+  if (!targetStat.isFile() || targetStat.isSymbolicLink()) {
+    throw new Error("The configured GitHub identity profile is unavailable.");
+  }
+  const profile = await fsRoot(profileDir);
+  await profile.write("hosts.yml", managedGitHubHosts(identity), {
+    mode: 0o600,
+    mkdir: false,
+    durable: false,
+    mutationSymlinks: "reject",
+    assertBeforeMutation: options.assertCurrent,
+  });
 }
 
 export async function isPrivateManagedGitHubProfile(profileDir: string): Promise<boolean> {
@@ -62,7 +79,6 @@ export async function isPrivateManagedGitHubProfile(profileDir: string): Promise
   }
 }
 
-/** The worker owns every path check and bounded read; callers retain live authority. */
 export function readManagedGitHubProfileToken(profileDir: string): string | undefined {
   try {
     const profile = fsSync.lstatSync(profileDir);
@@ -92,8 +108,6 @@ export function readManagedGitHubProfileToken(profileDir: string): string | unde
         maxBytes: GITHUB_IDENTITY_OUTPUT_LIMIT_BYTES,
         rejectSymlink: true,
       });
-      // parse() logs YAML warnings containing file contents. Inspect the document
-      // instead so corrupt credentials never escape into parser diagnostics.
       const document = parseDocument(raw, { prettyErrors: false });
       if (document.errors.length || document.warnings.length) {
         return undefined;
@@ -107,8 +121,6 @@ export function readManagedGitHubProfileToken(profileDir: string): string | unde
       }
     }
     const host = hosts?.["github.com"];
-    // gh reads the active host token before considering the global keyring.
-    // User-keyed entries alone cannot prove isolation from native auth.
     return isRecord(host) && typeof host.oauth_token === "string"
       ? normalizeGitHubToken(host.oauth_token)
       : undefined;
