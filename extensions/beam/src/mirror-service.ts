@@ -1,7 +1,7 @@
-import { getGatewayRequestAuthorityV1 } from "openclaw/plugin-sdk/gateway-request-authority";
-import type { OpenClawPluginApi, OpenClawPluginServiceV2 } from "openclaw/plugin-sdk/plugin-entry";
-import type { PluginRuntime } from "openclaw/plugin-sdk/plugin-runtime";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { getGatewayRequestAuthorityV1 } from "astroclaw/plugin-sdk/gateway-request-authority";
+import type { OpenClawPluginApi, OpenClawPluginServiceV2 } from "astroclaw/plugin-sdk/plugin-entry";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/plugin-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { MIRROR_CONFIG_PATH, MIRROR_TOKEN_PATH, parseBeamMirrorConfig } from "./mirror-config.js";
 import type { BeamMirrorEnrollment, MirrorPublicationStoreValue } from "./mirror-publication.js";
 import { createBeamMirrorRunner } from "./mirror.js";
@@ -34,8 +34,6 @@ function createBeamMirrorService(params: {
       const active = createBeamMirrorRunner({
         catalogExports: ctx.catalogExports,
         resolveExecutable: params.resolveExecutable,
-        // Bind each read and commit to the selected source and current caller.
-        // A module-scoped handle survives an operator disconnect or catalog removal.
         getPublicationStore: (authority) =>
           params.runtime.state.openKeyedStoreV2<MirrorPublicationStoreValue>(
             { namespace: "mirror-publications", retention: "retained" },
