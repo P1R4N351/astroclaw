@@ -1,16 +1,18 @@
-import type { DatabaseSync } from "node:sqlite";
 import { executeSqliteQuerySync, executeSqliteQueryTakeFirstSync } from "../infra/kysely-sync.js";
+import type { EngineConnection } from "../infra/sql-connection.js";
 import { normalizeSqliteNumber } from "../infra/sqlite-number.js";
-import { runSqliteDeferredTransactionSync } from "../infra/sqlite-transaction.js";
+import { runSqliteReadSnapshotSync } from "../infra/sqlite-transaction.js";
+import { SESSION_WATCH_PROVENANCE_AMBIENT_GROUP } from "../state/session-watch-cursor-provenance.js";
 import type { WorkerOperationHandlers } from "../state/worker-operation-registry.js";
 import {
   getSessionStateKysely,
   normalizeOptionalSqliteNumber,
   rowToSessionStateEvent,
 } from "./session-state-events.kernel.js";
+import { isSessionStateWatchAddress } from "./session-state-events.watch-address.js";
 
 export function readSessionStateSequence(
-  db: DatabaseSync,
+  db: EngineConnection,
   sessionKey: string,
   agentId: string,
 ): number {
@@ -26,10 +28,43 @@ export function readSessionStateSequence(
 }
 
 export const sessionStateReadOperations = {
+  "sessionState.pendingNotices": (_input: undefined, db) => ({
+    type: "sessionState.pendingNotices" as const,
+    cursors: executeSqliteQuerySync(
+      db,
+      getSessionStateKysely(db)
+        .selectFrom("session_watch_cursors")
+        .selectAll()
+        .whereRef("material_sequence", ">", "last_seen_sequence"),
+    )
+      .rows.map((row) => ({
+        watcherSessionKey: row.watcher_session_key,
+        targetSessionKey: row.target_session_key,
+        watcherStorePath: row.watcher_store_path ?? null,
+      }))
+      .filter(isSessionStateWatchAddress),
+  }),
+  "sessionState.ambientTargets": (input: { watcherSessionKey: string }, db) => ({
+    type: "sessionState.ambientTargets" as const,
+    targets: executeSqliteQuerySync(
+      db,
+      getSessionStateKysely(db)
+        .selectFrom("session_watch_cursors")
+        .select("target_session_key")
+        .where("watcher_session_key", "=", input.watcherSessionKey)
+        .where("provenance", "=", SESSION_WATCH_PROVENANCE_AMBIENT_GROUP),
+    )
+      .rows.map((row) => row.target_session_key)
+      .filter((targetSessionKey) =>
+        isSessionStateWatchAddress({
+          watcherSessionKey: input.watcherSessionKey,
+          targetSessionKey,
+        }),
+      ),
+  }),
   "sessionState.versions": (refs: ReadonlyArray<{ sessionKey: string; agentId: string }>, db) => {
     const keys = [...new Set(refs.map((ref) => ref.sessionKey).filter(Boolean))];
     const versions = new Map<string, Map<string, number>>();
-    // sessions_list accepts arbitrary limits; keep each statement below SQLite's bind limit.
     for (let offset = 0; offset < keys.length; offset += 500) {
       const rows = executeSqliteQuerySync(
         db,
@@ -58,7 +93,7 @@ export const sessionStateReadOperations = {
     input: { sessionKey: string; agentId: string; afterSequence: number; limit: number },
     db,
   ) =>
-    runSqliteDeferredTransactionSync(db, () => {
+    runSqliteReadSnapshotSync(db, () => {
       const { sessionKey, agentId, afterSequence } = input;
       const boundedLimit = Math.max(1, Math.min(200, Math.floor(input.limit)));
       const kysely = getSessionStateKysely(db);
@@ -98,9 +133,8 @@ export const sessionStateReadOperations = {
           truncated: rows.length > boundedLimit,
           earliestAvailableSequence:
             normalizeOptionalSqliteNumber(earliest?.sequence) ?? (head > 0 ? head + 1 : 0),
-          // Global sequence gaps do not prove pruning; only this session's watermark does.
           historyGap: afterSequence < prunedMax,
         },
       };
     }),
-} satisfies WorkerOperationHandlers<DatabaseSync>;
+} satisfies WorkerOperationHandlers<EngineConnection>;
