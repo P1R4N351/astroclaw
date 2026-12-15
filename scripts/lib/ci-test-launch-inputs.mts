@@ -16,7 +16,6 @@ function readBounded(file: string) {
   return readFileSync(file);
 }
 
-// Freeze only inputs known to the wrapper. Native inventory belongs to the reporter.
 export function writeCiTestLaunchInputs(options: {
   directory: string;
   repositoryRoot: string;
@@ -66,7 +65,7 @@ export function writeCiTestLaunchInputs(options: {
       throw new Error("Incomplete comparison diff");
     }
     const changes: Change[] = [];
-    for (let index = 0; index < fields.length; ) {
+    for (let index = 0; index < fields.length;) {
       const status = fields[index++] ?? "";
       const first = fields[index++] ?? "";
       const renamed = /^R\d{1,3}$/.test(status);
@@ -114,7 +113,6 @@ export function writeCiTestLaunchInputs(options: {
   writeFileSync(path.join(options.directory, "launch.json"), json);
 }
 
-// Preserve the exact parent-written bytes through a hash, without exporting arbitrary JSON.
 export function readCiTestLaunchInputs(directory: string) {
   try {
     const json = readBounded(path.join(directory, "launch.json"));
