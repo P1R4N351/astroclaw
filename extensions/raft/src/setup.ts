@@ -1,15 +1,14 @@
-import { defineChannelSetupContract } from "openclaw/plugin-sdk/channel-setup";
-import type { ChannelPlugin } from "openclaw/plugin-sdk/core";
-// Raft plugin setup owns only the Raft CLI profile, never Raft credentials.
+import { defineChannelSetupContract } from "astroclaw/plugin-sdk/channel-setup";
+import type { ChannelPlugin } from "astroclaw/plugin-sdk/core";
 import {
   createPatchedAccountSetupAdapter,
   createDetectedBinaryStatus,
   formatDocsLink,
   setSetupChannelEnabled,
   type ChannelSetupInput,
-} from "openclaw/plugin-sdk/setup";
-import { detectBinary } from "openclaw/plugin-sdk/setup-tools";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/setup";
+import { detectBinary } from "astroclaw/plugin-sdk/setup-tools";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   listRaftAccountIds,
   RAFT_CHANNEL_ID,
