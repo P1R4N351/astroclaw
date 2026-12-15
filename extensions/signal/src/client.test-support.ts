@@ -1,6 +1,6 @@
 import http from "node:http";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import * as fetchRuntime from "openclaw/plugin-sdk/fetch-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import * as fetchRuntime from "astroclaw/plugin-sdk/fetch-runtime";
 import { afterEach, expect, vi } from "vitest";
 import { listenOnLoopback } from "../../test-support/hanging-loopback-server.js";
 
@@ -30,7 +30,6 @@ export function useSignalHttpServer() {
   };
 }
 
-// Each transport supplies its real wire fixture; only the shared authority interleaving lives here.
 export async function expectPreparedHandoff(
   revoked: boolean,
   setup: (gate: {
@@ -88,7 +87,6 @@ export async function expectPreparedHandoff(
     if (!revoked) {
       await arrived.promise;
       expect(settled).toBe(false);
-      // Transmission owns settlement even if its caller closes before the reply.
       caller.abort(failure);
       response.resolve();
     }
