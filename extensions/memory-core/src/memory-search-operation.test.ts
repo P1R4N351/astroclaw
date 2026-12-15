@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { MemorySearchManager } from "openclaw/plugin-sdk/memory-core-host-engine-storage";
-import { resetPluginStateStoreForTests } from "openclaw/plugin-sdk/plugin-state-test-runtime";
+import type { MemorySearchManager } from "astroclaw/plugin-sdk/memory-core-host-engine-storage";
+import { resetPluginStateStoreForTests } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
 import {
   createPluginRegistryFixture,
   registerTestPlugin,
-} from "openclaw/plugin-sdk/plugin-test-contracts";
+} from "astroclaw/plugin-sdk/plugin-test-contracts";
 import {
   createPluginRecord,
   disposePluginRegistryInstances,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
-import { closeOpenClawStateDatabaseAsync } from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { closeOpenClawStateDatabaseAsync } from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it, vi } from "vitest";
 import plugin from "../index.js";
 import { rankShortTermPromotionCandidates } from "./short-term-promotion.js";
@@ -45,7 +45,6 @@ it("makes routed CLI recalls available to dreaming in the requested agent worksp
     record: createPluginRecord({ id: "memory-core", kind: "memory", memorySlotSelected: true }),
     register: plugin.register,
   });
-  // A live Gateway initializes state inside its plugin instance, never the library fallback.
   resetMemoryCoreDreamingStateForTests();
   const runtime = registry.registry.memoryCapabilities[0]?.capability.runtime;
   assert(typeof runtime?.searchForCli === "function");
@@ -83,7 +82,6 @@ it("makes routed CLI recalls available to dreaming in the requested agent worksp
       maxResults: undefined,
       minScore: undefined,
     });
-    // Read through the same durable store as a later dreaming sweep.
     await configureMemoryCoreDreamingStateForTests();
     const thresholds = { minScore: 0, minRecallCount: 3, minUniqueQueries: 3 };
     expect(await rankShortTermPromotionCandidates({ workspaceDir, ...thresholds })).toEqual([
