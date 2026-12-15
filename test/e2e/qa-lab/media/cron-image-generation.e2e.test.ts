@@ -1,5 +1,5 @@
 import { createServer, type ServerResponse } from "node:http";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { describe, expect, it, vi } from "vitest";
 import { TINY_PNG_BASE64 } from "../../../../extensions/qa-lab/api.js";
 import { readMockRequests, useMediaGateway } from "./media-gateway.test-support.js";
@@ -87,7 +87,6 @@ describe("cron image generation", () => {
 
     expect(run, gateway.readLogsSince(logMark)).toMatchObject({ status: "ok" });
     expect(imageProvider.requests()).toBe(1);
-    // The run itself receives the finished image as its tool result.
     const requests = await readMockRequests(mock.baseUrl);
     expect(
       requests.some(
