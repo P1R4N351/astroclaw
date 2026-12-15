@@ -1,11 +1,11 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/provider-auth";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/provider-auth";
 import {
   resolveProviderRequestHeaders,
   sanitizeConfiguredModelProviderRequest,
-} from "openclaw/plugin-sdk/provider-http";
-import type { ModelProviderConfig } from "openclaw/plugin-sdk/provider-model-shared";
-import { omitNullRequestHeaders } from "openclaw/plugin-sdk/provider-request-headers";
-import { resolveConfiguredSecretInputString } from "openclaw/plugin-sdk/secret-input-runtime";
+} from "astroclaw/plugin-sdk/provider-http";
+import type { ModelProviderConfig } from "astroclaw/plugin-sdk/provider-model-shared";
+import { omitNullRequestHeaders } from "astroclaw/plugin-sdk/provider-request-headers";
+import { resolveConfiguredSecretInputString } from "astroclaw/plugin-sdk/secret-input-runtime";
 import { OMLX_DEFAULT_BASE_URL, OMLX_PROVIDER_ID } from "./defaults.js";
 
 type ConnectionContext = { config: OpenClawConfig; env: NodeJS.ProcessEnv };
@@ -101,13 +101,11 @@ export async function resolveOmlxHeaders(
             value: (await resolve(auth.value, "models.providers.omlx.request.auth.value")) ?? "",
           }
         : auth;
-  // Replaced request auth still suppresses lower-priority Authorization headers.
   const authHeaderNames = new Set<string>();
   if (auth && auth.mode !== "provider-default") {
     authHeaderNames.add("authorization");
     authHeaderNames.add(authHeaderName);
   }
-  // Resolve only effective headers so obsolete secrets cannot block an override.
   const requestHeaders = await resolveHeaders(
     configured?.request?.headers,
     "models.providers.omlx.request.headers",
