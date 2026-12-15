@@ -1,5 +1,5 @@
-import { parseDateStringTimestampMs } from "openclaw/plugin-sdk/number-runtime";
-import { readProviderJsonObjectResponse } from "openclaw/plugin-sdk/provider-http";
+import { parseDateStringTimestampMs } from "astroclaw/plugin-sdk/number-runtime";
+import { readProviderJsonObjectResponse } from "astroclaw/plugin-sdk/provider-http";
 import {
   asProviderUsageObject,
   buildUsageErrorSnapshot,
@@ -9,7 +9,7 @@ import {
   parseProviderUsageNonNegativeNumber,
   type ProviderUsageSnapshot,
   type UsageWindow,
-} from "openclaw/plugin-sdk/provider-usage";
+} from "astroclaw/plugin-sdk/provider-usage";
 import { OLLAMA_DEFAULT_API_KEY } from "./defaults.js";
 
 const MAX_BALANCE_RESPONSE_BYTES = 64 * 1024;
@@ -58,7 +58,6 @@ export async function fetchOllamaUsage(params: {
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
     if (response.status === 401 || response.status === 404) {
-      // Reuse the shared quiet auth outcome for unsigned-in or pre-balance daemons.
       return buildUsageErrorSnapshot("ollama", "No auth");
     }
     return buildUsageHttpErrorSnapshot({
