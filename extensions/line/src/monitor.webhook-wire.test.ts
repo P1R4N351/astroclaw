@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { RuntimeEnv } from "openclaw/plugin-sdk/runtime-env";
-import { postRawWebhook, withServer } from "openclaw/plugin-sdk/test-env";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { RuntimeEnv } from "astroclaw/plugin-sdk/runtime-env";
+import { postRawWebhook, withServer } from "astroclaw/plugin-sdk/test-env";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { monitorLineProvider } from "./monitor.js";
 
@@ -15,9 +15,9 @@ const { createLineBotMock, registerWebhookTargetWithPluginRouteMock } = vi.hoist
 
 vi.mock("./bot.js", () => ({ createLineBot: createLineBotMock }));
 
-vi.mock("openclaw/plugin-sdk/webhook-ingress", async () => {
-  const actual = await vi.importActual<typeof import("openclaw/plugin-sdk/webhook-ingress")>(
-    "openclaw/plugin-sdk/webhook-ingress",
+vi.mock("astroclaw/plugin-sdk/webhook-ingress", async () => {
+  const actual = await vi.importActual<typeof import("astroclaw/plugin-sdk/webhook-ingress")>(
+    "astroclaw/plugin-sdk/webhook-ingress",
   );
   return {
     ...actual,
@@ -57,7 +57,6 @@ describe("monitorLineProvider webhook body limits over a real connection", () =>
       handleWebhook: vi.fn(async () => "durable" as const),
       stop: vi.fn(async () => undefined),
     }));
-    // Signature matching needs the same target map as the registered route.
     registerWebhookTargetWithPluginRouteMock.mockReset().mockImplementation((params) => {
       const key = params.target.path.toLowerCase();
       const normalizedTarget = { ...params.target, path: key };
@@ -71,7 +70,7 @@ describe("monitorLineProvider webhook body limits over a real connection", () =>
 
   afterAll(() => {
     vi.doUnmock("./bot.js");
-    vi.doUnmock("openclaw/plugin-sdk/webhook-ingress");
+    vi.doUnmock("astroclaw/plugin-sdk/webhook-ingress");
     vi.resetModules();
   });
 
@@ -97,7 +96,6 @@ describe("monitorLineProvider webhook body limits over a real connection", () =>
   };
 
   it("counts UTF-8 bytes, not characters, for a chunked non-ASCII webhook", async () => {
-    // The under-cap control proves byte-exact chunk framing, not just rejection.
     await withLineWebhookWire(async (webhookUrl) => {
       const body = (length: number) =>
         JSON.stringify({ events: [{ type: "message" }], padding: "壓".repeat(length) });
