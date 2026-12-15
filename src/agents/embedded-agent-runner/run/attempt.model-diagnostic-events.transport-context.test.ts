@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
+import type { StreamFn } from "astroclaw/plugin-sdk/agent-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetDiagnosticEventsForTest } from "../../../infra/diagnostic-events.js";
 import { createDiagnosticTraceContext } from "../../../infra/diagnostic-trace-context.js";
@@ -118,7 +118,6 @@ describe("model stream transport context", () => {
       }
       expect(seen).toEqual(expected);
       expect(sourceReturn).toHaveBeenCalledTimes(close === "return" ? 2 : 0);
-      // Diagnostic throws deliberately leave cleanup with the provider.
       expect(sourceThrow).not.toHaveBeenCalled();
       expect(getModelTransportContext()).toBeUndefined();
       expect(callerContext.getStore()).toBeUndefined();
