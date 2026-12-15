@@ -1,5 +1,22 @@
 export const DIALECT_GROUPS = ["mechanical", "design", "engine-maintenance"] as const;
 export type DialectGroup = (typeof DIALECT_GROUPS)[number];
+export const SQLITE_PRIMITIVE_OWNERS: readonly string[] = [
+  "src/infra/sqlite-strict.ts",
+  "src/infra/sqlite-user-version.ts",
+  "src/infra/sqlite-migration-scoped-snapshot.ts",
+  "src/infra/sqlite-snapshot.ts",
+  "src/infra/sqlite-schema-catalog.ts",
+  "src/infra/sqlite-planner-statistics.ts",
+  "src/daemon/runtime-pin-store.ts",
+  "src/infra/client-credential-store.ts",
+  "src/state/state-upgrade.ts",
+];
+export const SQLITE_PHYSICAL_LAYOUT_OWNERS: readonly string[] = [
+  "src/state/openclaw-agent-schema.sql",
+  "src/state/openclaw-state-schema.sql",
+  "packages/memory-host-sdk/src/memory-entry-origins.ts",
+  "src/state/sqlite-table-layout-migration.ts",
+];
 export type DialectMatch = {
   construct: string;
   group: DialectGroup;
@@ -9,7 +26,6 @@ export type DialectMatch = {
 
 type Construct = readonly [name: string, group: DialectGroup, pattern: RegExp];
 
-// Frozen lexical vocabulary, not a SQL parser. Overlapping constructs count separately.
 const constructs: readonly Construct[] = [
   [
     "insert-conflict",
@@ -26,7 +42,7 @@ const constructs: readonly Construct[] = [
   [
     "json-projection",
     "design",
-    /\b(?:json_(?:extract|set|insert|replace|remove|patch|object|array|group_\w+|type|valid)|jsonb_\w+)\s*\(|->>?/giu,
+    /\b(?:json_(?:extract|set|insert|replace|remove|patch|object|array|group_\w+|type|valid)|jsonb_(?!(?:build_object|build_array|agg|object_agg)\b)\w+)\s*\(|->>?/giu,
   ],
   ["temp-schema", "design", /\b(?:create\s+(?:temp|temporary)\b|temp\s*\.)/giu],
   ["rowid", "design", /\b(?:rowid|_rowid_)\b/giu],
@@ -65,8 +81,12 @@ const constructs: readonly Construct[] = [
 
 export const CONFLICT_METHOD = /^(?:orReplace|orIgnore|orAbort|orFail|orRollback)$/iu;
 
-export function matchDialect(text: string, owner = false, sqlFile = false): DialectMatch[] {
-  // Preserve offsets; single-quoted text remains eligible, including prose.
+export function matchDialect(
+  text: string,
+  owner = false,
+  sqlFile = false,
+  physicalLayoutOwner = false,
+): DialectMatch[] {
   const masked = text.replace(
     /"(?:""|[^"])*(?:"|$)|'(?:''|[^'])*(?:'|$)|--[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)/gu,
     (part) =>
@@ -82,12 +102,20 @@ export function matchDialect(text: string, owner = false, sqlFile = false): Dial
             construct !== "custom-function" ||
             !/\b(?:table|exists|into|references|on)\s+$/iu.test(masked.slice(0, match.index)),
         )
-        .map((match) => ({
-          construct,
-          group,
-          index: match.index,
-          owner: owner && construct === "json-string-set",
-        })),
+        .map((match) => {
+          const prefix = masked.slice(0, match.index);
+          const physicalLayout =
+            physicalLayoutOwner &&
+            /(?:^|;)\s*CREATE\s+TABLE\b[^;]*$/iu.test(prefix) &&
+            (construct === "without-rowid" ||
+              (construct === "rowid" && /\bwithout\s+$/iu.test(prefix)));
+          return {
+            construct,
+            group: physicalLayout ? "engine-maintenance" : group,
+            index: match.index,
+            owner: physicalLayout || (owner && construct === "json-string-set"),
+          } satisfies DialectMatch;
+        }),
     )
     .toSorted(
       (left, right) =>
