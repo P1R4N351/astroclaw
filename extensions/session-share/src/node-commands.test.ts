@@ -1,10 +1,10 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createTestPluginApi } from "openclaw/plugin-sdk/plugin-test-api";
-import { createPluginRuntimeMock } from "openclaw/plugin-sdk/plugin-test-runtime";
-import { setRuntimeConfigSnapshot } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import * as sessionStore from "openclaw/plugin-sdk/session-store-runtime";
-import * as transcript from "openclaw/plugin-sdk/session-transcript-runtime";
-import { withOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createTestPluginApi } from "astroclaw/plugin-sdk/plugin-test-api";
+import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { setRuntimeConfigSnapshot } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import * as sessionStore from "astroclaw/plugin-sdk/session-store-runtime";
+import * as transcript from "astroclaw/plugin-sdk/session-transcript-runtime";
+import { withOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   createSessionShareNodeCommands,
@@ -41,7 +41,6 @@ it.each([false, true])(
               ...sessionStore,
               createSessionEntryListReader: async (params) => async () => ({
                 entries: await sessionStore.listSessionEntriesAsync(params),
-                // This fixture keeps the physical database fixed; row updates remain real.
                 assertCurrent() {},
               }),
             },
