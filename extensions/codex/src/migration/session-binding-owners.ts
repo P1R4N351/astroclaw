@@ -2,15 +2,15 @@ import path from "node:path";
 import {
   listAgentIds,
   resolveSessionAgentIdsStrict,
-} from "openclaw/plugin-sdk/agent-scope-runtime";
-import { canonicalPathFromExistingAncestor } from "openclaw/plugin-sdk/file-access-runtime";
-import { normalizeAgentId } from "openclaw/plugin-sdk/routing";
+} from "astroclaw/plugin-sdk/agent-scope-runtime";
+import { canonicalPathFromExistingAncestor } from "astroclaw/plugin-sdk/file-access-runtime";
+import { normalizeAgentId } from "astroclaw/plugin-sdk/routing";
 import type {
   PluginDoctorStateMigration,
   Utf8InputError,
-} from "openclaw/plugin-sdk/runtime-doctor-migrations";
-import { resolveStorePath } from "openclaw/plugin-sdk/session-store-paths";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/runtime-doctor-migrations";
+import { resolveStorePath } from "astroclaw/plugin-sdk/session-store-paths";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   readLegacySessionIndex,
   resolveLegacySessionFileLocator,
@@ -108,8 +108,6 @@ export async function collectBindingOwners(
         agentId,
         env: params.env,
       });
-      // The same physical store can appear through a configured symlink and a
-      // discovered real path. Mutate through the path the runtime itself owns.
       if (!candidates.has(ownerKey) || storePath === configuredStorePath) {
         candidates.set(ownerKey, owner);
       }
