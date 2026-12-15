@@ -3,10 +3,10 @@ import {
   createPluginRuntimeMock,
   resetPluginRuntimeStateForTest,
   setActivePluginRegistry,
-} from "openclaw/plugin-sdk/channel-test-helpers";
-import type { EmbeddingProvider } from "openclaw/plugin-sdk/embedding-providers";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import { createTestPluginApi } from "openclaw/plugin-sdk/plugin-test-api";
+} from "astroclaw/plugin-sdk/channel-test-helpers";
+import type { EmbeddingProvider } from "astroclaw/plugin-sdk/embedding-providers";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import { createTestPluginApi } from "astroclaw/plugin-sdk/plugin-test-api";
 import { afterEach, expect, test, vi } from "vitest";
 import { createEmbeddings } from "./embeddings.js";
 
@@ -73,8 +73,6 @@ test.each([
       const rejected = expect(pending).rejects.toThrow("memory-lancedb embedding timed out");
       await creating.promise;
       await vi.advanceTimersByTimeAsync(initializationMs);
-      // The clock step lands between the monotonic deadline and remaining-budget reads.
-      // A healthy query must still receive its full remaining budget.
       if (clockStepMs) {
         vi.setSystemTime(Date.now() + clockStepMs);
       }
