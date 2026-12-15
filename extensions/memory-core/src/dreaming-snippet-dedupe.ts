@@ -1,4 +1,4 @@
-import { uniqueStrings } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { uniqueStrings } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   prepareSimilarityText,
   preparedTextSimilarity,
@@ -13,7 +13,6 @@ type DedupedEntry = ShortTermRecallEntry & { sourceEntryKeys: string[] };
 
 export function dedupeEntries(entries: ShortTermRecallEntry[], threshold: number): DedupedEntry[] {
   const deduped: DedupedEntry[] = [];
-  // Duplicates only match within one path, and each kept snippet is tokenized once.
   const candidatesByPath = new Map<
     string,
     Array<{ candidate: DedupedEntry; prepared: PreparedSimilarityText }>
@@ -25,7 +24,6 @@ export function dedupeEntries(entries: ShortTermRecallEntry[], threshold: number
       (item) => preparedTextSimilarity(item.prepared, prepared) >= threshold,
     )?.candidate;
     if (duplicate) {
-      // Merged tags also become narrative input, so retain their source keys.
       duplicate.sourceEntryKeys.push(entry.key);
       if (entry.recallCount > duplicate.recallCount) {
         duplicate.recallCount = entry.recallCount;
