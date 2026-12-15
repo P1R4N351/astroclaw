@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { resolvePreferredOpenClawTmpDir, tempWorkspace } from "openclaw/plugin-sdk/temp-path";
+import { resolvePreferredAstroclawTmpDir, tempWorkspace } from "astroclaw/plugin-sdk/temp-path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { buildClaudeMigrationProvider } from "./provider.js";
 import { makeContext, writeFile } from "./test/provider-helpers.js";
@@ -14,7 +14,7 @@ const at = (...parts: string[]) => path.join(workspace.dir, ...parts);
 
 beforeEach(async () => {
   workspace = await tempWorkspace({
-    rootDir: resolvePreferredOpenClawTmpDir(),
+    rootDir: resolvePreferredAstroclawTmpDir(),
     prefix: "openclaw-claude-source-files-",
   });
   ctx = makeContext({
@@ -30,7 +30,6 @@ afterEach(() => workspace.cleanup());
 async function withFifoContents(file: string, content: string, run: () => Promise<void>) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   execFileSync("mkfifo", [file]);
-  // A writer lets the old reader finish, so regression failures do not strand a worker.
   const writer = spawn(
     process.execPath,
     ["-e", "require('node:fs').writeFileSync(process.argv[1], process.argv[2])", file, content],
