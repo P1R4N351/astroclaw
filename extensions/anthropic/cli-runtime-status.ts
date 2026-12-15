@@ -1,9 +1,9 @@
 import type {
-  CliBackendExecuteContext,
+  CliBackendExecuteContextV2,
   CliBackendTurnStatus,
 } from "astroclaw/plugin-sdk/cli-backend";
 
-type StatusContext = Pick<CliBackendExecuteContext, "abortSignal" | "assertCurrent">;
+type StatusContext = Pick<CliBackendExecuteContextV2, "abortSignal" | "assertCurrent">;
 type StatusTurn = {
   promptInputUuid: string;
   submittedInputUuids: ReadonlySet<string>;
