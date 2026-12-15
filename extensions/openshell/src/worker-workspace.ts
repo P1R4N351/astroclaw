@@ -1,9 +1,9 @@
 import path from "node:path";
-import { listAgentIds } from "openclaw/plugin-sdk/agent-scope-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { resolveAgentWorkspaceDir } from "openclaw/plugin-sdk/health";
-import { resolveEffectiveEnableState } from "openclaw/plugin-sdk/plugin-config-runtime";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { listAgentIds } from "astroclaw/plugin-sdk/agent-scope-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { resolveAgentWorkspaceDir } from "astroclaw/plugin-sdk/health";
+import { resolveEffectiveEnableState } from "astroclaw/plugin-sdk/plugin-config-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { ResolvedOpenShellPluginConfig } from "./config.js";
 
 type AgentWorkspace = NonNullable<
@@ -20,7 +20,6 @@ const WORKSPACE_COMMANDS = [
   "workspace.skills",
 ];
 
-/** Compose existing File Transfer configuration; never replace an operator's grants. */
 export function prepareOpenShellAgentWorkspace(
   config: OpenClawConfig,
   workspace: AgentWorkspace,
@@ -28,8 +27,6 @@ export function prepareOpenShellAgentWorkspace(
   runtimeConfig: OpenClawConfig,
 ) {
   const entry = config.plugins?.entries?.["file-transfer"];
-  // The loader's activation policy decides; enabling a default-off File Transfer is this
-  // function's job, so only an operator restriction refuses.
   if (
     !resolveEffectiveEnableState({
       id: "file-transfer",
@@ -122,8 +119,6 @@ export function prepareOpenShellAgentWorkspace(
       ...previous,
       policyVersion: 2,
       workspaces: { ...workspaces, [workspace.agentId]: binding },
-      // Display-name selectors also precede wildcard policies. An exact-ID
-      // grant could shadow one, so only seed an entirely new policy map.
       nodes: Object.keys(nodes).length > 0 ? nodes : { [nodeId]: policy },
     },
   };
