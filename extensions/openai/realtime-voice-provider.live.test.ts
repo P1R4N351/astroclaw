@@ -1,10 +1,9 @@
-// OpenAI tests cover the native realtime voice bridge against the live API.
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import {
   createRealtimeVoiceSessionHarness,
   type RealtimeVoiceResponseOutcome,
-} from "openclaw/plugin-sdk/realtime-voice";
-import { withTimeout } from "openclaw/plugin-sdk/text-utility-runtime";
+} from "astroclaw/plugin-sdk/realtime-voice";
+import { withTimeout } from "astroclaw/plugin-sdk/text-utility-runtime";
 import { describe, expect, it } from "vitest";
 import { buildOpenAIRealtimeVoiceProvider } from "./realtime-voice-provider.js";
 
