@@ -1,5 +1,5 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   createBrowserRuntimeState,
@@ -16,8 +16,8 @@ const fixture = vi.hoisted(() => {
   };
 });
 
-vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/runtime-config-snapshot")>()),
+vi.mock("astroclaw/plugin-sdk/runtime-config-snapshot", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/runtime-config-snapshot")>()),
   readRuntimeConfig: () => fixture.config,
   getRuntimeConfigSourceSnapshot: () => fixture.config,
   captureRuntimeConfigAsyncReader: () => async () => fixture.config,
@@ -62,9 +62,7 @@ beforeEach(() => {
   fixture.dispatch.mockClear();
 });
 
-afterEach(async () => {
-  await stop();
-});
+afterEach(stop);
 
 describe("browser proxy shared service lifecycle", () => {
   it("shares canonical startup and starts a new runtime after ordinary shutdown", async () => {
@@ -81,7 +79,6 @@ describe("browser proxy shared service lifecycle", () => {
     ]);
     try {
       await entered.promise;
-      // The second request waits for the canonical startup instead of creating its own runtime.
       expect(fixture.createRuntime).toHaveBeenCalledOnce();
     } finally {
       released.resolve();
@@ -109,10 +106,14 @@ describe("browser proxy shared service lifecycle", () => {
   it.each([
     { browser: { enabled: false } },
     { plugins: { entries: { browser: { enabled: false } } } },
-  ])("refuses cold disabled configuration before runtime creation: %j", async (config) => {
+  ])("refuses cold disabled configuration, then retries after enabling: %j", async (config) => {
+    const enabled = fixture.config;
     fixture.config = { ...fixture.config, ...config };
     await expect(runBrowserProxyCommand(request)).rejects.toThrow("browser control disabled");
     expect(fixture.createRuntime).not.toHaveBeenCalled();
     expect(fixture.dispatch).not.toHaveBeenCalled();
+    fixture.config = enabled;
+    await expect(runBrowserProxyCommand(request)).resolves.toBe(response);
+    expect(fixture.createRuntime).toHaveBeenCalledOnce();
   });
 });
