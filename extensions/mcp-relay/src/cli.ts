@@ -1,17 +1,15 @@
 import type { Command } from "commander";
-import { getAsyncWorkSignal } from "openclaw/plugin-sdk/concurrency-runtime";
-import type { GatewayRpcOpts } from "openclaw/plugin-sdk/gateway-runtime";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-import { defaultRuntime } from "openclaw/plugin-sdk/runtime-env";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { getAsyncWorkSignal } from "astroclaw/plugin-sdk/concurrency-runtime";
+import type { GatewayRpcOpts } from "astroclaw/plugin-sdk/gateway-runtime";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
+import { defaultRuntime } from "astroclaw/plugin-sdk/runtime-env";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 type CliContext = Parameters<Parameters<OpenClawPluginApi["registerCli"]>[0]>[0];
 type RelayCommand = "status" | "pair" | "grants" | "revoke";
 
 function createRelayCommandFailure(error: unknown, redactUrl: (text: string) => string): Error {
   const detail = redactUrl(error instanceof Error ? error.message : String(error));
-  // A raw cause can contain Gateway URL credentials. Only the redacted message
-  // and recovery instructions may reach the host CLI renderer.
   return new Error(
     `${detail}\nCheck that the Gateway is running and mcp-relay is enabled with openclaw plugins enable mcp-relay, then retry.`,
   );
@@ -23,7 +21,7 @@ async function runCommand(
   params: Record<string, unknown>,
 ): Promise<void> {
   const { callGatewayFromCli, redactSensitiveUrlLikeString } =
-    await import("openclaw/plugin-sdk/gateway-runtime");
+    await import("astroclaw/plugin-sdk/gateway-runtime");
   const signal = op === "status" || op === "grants" ? getAsyncWorkSignal() : undefined;
   try {
     const result = await callGatewayFromCli(`mcp-relay.${op}`, opts, params, {
@@ -67,7 +65,7 @@ async function runCommand(
 }
 
 export async function registerMcpRelayCli({ program }: CliContext): Promise<void> {
-  const { addGatewayClientOptions } = await import("openclaw/plugin-sdk/gateway-runtime");
+  const { addGatewayClientOptions } = await import("astroclaw/plugin-sdk/gateway-runtime");
   const relay = program
     .command("mcp-relay")
     .description("Inspect the MCP relay connection and manage client grants");
