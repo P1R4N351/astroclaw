@@ -1,4 +1,4 @@
-import type { OpenClawConfig } from "../config/types.astroclaw.js";
+import type { OpenClawConfig } from "../config/types.openclaw.js";
 import type { TranscriptToolCaller } from "../transcripts/provider-types.js";
 import { bindActiveOperatorTurnAuthority } from "./cron-creator-authority-context.js";
 import type { AnyAgentTool } from "./tools/common.js";
@@ -57,37 +57,20 @@ function resolveTranscriptCaller(options: {
 export function resolveTranscriptsTool(
   config: OpenClawConfig | undefined,
   agentId: string,
-  options:
-    | {
-        agentChannel?: string;
-        agentAccountId?: string;
-        gatewayCallerAccountId?: string;
-        gatewayCallerChannel?: string | null;
-        gatewayCallerLocal?: boolean;
-        gatewayCallerScheduled?: boolean;
-        requesterSenderId?: string | null;
-        runId?: string;
-        agentGroupId?: string | null;
-        agentGroupSpace?: string | null;
-        agentMemberRoleIds?: string[];
-      }
-    | undefined,
+  options: Parameters<typeof resolveTranscriptCaller>[0] | undefined,
 ): AnyAgentTool | undefined {
   if (config?.transcripts?.enabled === false) {
     return undefined;
   }
   const caller = resolveTranscriptCaller(options ?? {});
-  if (!caller) {
-    return undefined;
-  }
   return createTranscriptsTool({
     agentId,
-    agentChannel: options?.gatewayCallerLocal
-      ? undefined
-      : (options?.gatewayCallerChannel ?? options?.agentChannel),
-    agentAccountId: options?.gatewayCallerAccountId ?? options?.agentAccountId,
-    caller: caller.caller,
-    ...(caller.assertCallerActive ? { assertCallerActive: caller.assertCallerActive } : {}),
+    ...(caller
+      ? {
+          caller: caller.caller,
+          ...(caller.assertCallerActive ? { assertCallerActive: caller.assertCallerActive } : {}),
+        }
+      : { callerUnavailable: true }),
     config,
   });
 }
