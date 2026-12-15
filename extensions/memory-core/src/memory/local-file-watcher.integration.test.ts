@@ -1,18 +1,18 @@
-import "openclaw/plugin-sdk/compiled-subprocess-testing";
+import "astroclaw/plugin-sdk/compiled-subprocess-testing";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { Worker } from "node:worker_threads";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import { withinTest } from "openclaw/plugin-sdk/test-fixtures";
-import { createOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import { withinTest } from "astroclaw/plugin-sdk/test-fixtures";
+import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { expect, it, vi } from "vitest";
 import { LocalMemoryFileWatcher } from "./local-file-watcher.js";
 
 const workers = vi.hoisted(() => [] as Worker[]);
-vi.mock("openclaw/plugin-sdk/process-runtime", async (original) => {
-  const actual = await original<typeof import("openclaw/plugin-sdk/process-runtime")>();
+vi.mock("astroclaw/plugin-sdk/process-runtime", async (original) => {
+  const actual = await original<typeof import("astroclaw/plugin-sdk/process-runtime")>();
   return {
     ...actual,
     createCpuTrackedWorker: (...args: Parameters<typeof actual.createCpuTrackedWorker>) => {
@@ -32,7 +32,6 @@ it("restores shared subscriptions after a worker crash and joins its final exit"
   const state = await createOpenClawTestState({ label: "local-memory-worker" });
   const owners: LocalMemoryFileWatcher[] = [];
   const unavailable = vi.fn();
-  // fs-safe supports guarded scans on Bun, but native event callbacks require Node.
   const mode = process.versions.bun ? "poll" : "events";
   vi.stubEnv("CHOKIDAR_USEPOLLING", mode === "poll" ? "true" : "false");
   vi.stubEnv("CHOKIDAR_INTERVAL", "40");
@@ -117,7 +116,6 @@ it("restores shared subscriptions after a worker crash and joins its final exit"
 
     const originalWorker = workers[0]!;
     originalWorker.once("exit", () => {
-      // No replacement can start until this callback returns: these edits have no observer.
       writeFileSync(note, "outage");
       for (const [index, file] of extraFiles.entries()) {
         writeFileSync(file, `gap:${index}`);
@@ -155,7 +153,6 @@ it("restores shared subscriptions after a worker crash and joins its final exit"
     try {
       await wait(closing);
     } finally {
-      // Test cancellation must also retire workers if the lifecycle under test stalls.
       await Promise.all(workers.splice(0).map((worker) => worker.terminate()));
       await closing;
       vi.unstubAllEnvs();
