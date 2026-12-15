@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { RuntimeConnection } from "@github/copilot-sdk";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   captureCopilotRuntimeArtifact,
@@ -27,7 +27,6 @@ afterEach(() => {
 async function fixture() {
   const root = tempDirs.make("copilot-runtime-artifact-");
   const sdkRoot = path.join(root, "sdk");
-  // Public platform package names published by @github/copilot-sdk.
   const report = process.report.getReport() as { header: { glibcVersionRuntime?: string } };
   const os =
     process.platform === "linux" && !report.header.glibcVersionRuntime
