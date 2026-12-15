@@ -1,4 +1,4 @@
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchWithSsrFGuard } from "../runtime-api.js";
 import { resolveNextcloudTalkAccount } from "./accounts.js";
@@ -91,7 +91,6 @@ describe("Nextcloud Talk streamed success receipts", () => {
     const cancel = vi.fn();
     let pulls = 0;
     let tailEmitted = false;
-    // No prefetch: an over-limit reader must cancel before requesting the valid JSON tail.
     const stream = new ReadableStream<Uint8Array>(
       {
         pull(controller) {
