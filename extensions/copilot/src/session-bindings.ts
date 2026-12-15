@@ -1,12 +1,11 @@
-import type { PluginStateKeyedStore } from "openclaw/plugin-sdk/plugin-state-runtime";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import type { PluginStateKeyedStore } from "astroclaw/plugin-sdk/plugin-state-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { sessionAuthFields } from "./auth-bridge.js";
 
 export type CopilotSessionBinding = {
   schemaVersion: 2;
   journalVersion?: 1;
   sdkSessionId: string;
-  // A provider/model/cwd/auth change starts a fresh SDK session instead of resuming.
   compatKey: string;
   compactKey: string;
   authMode: "gitHubToken" | "useLoggedInUser" | "byok";
@@ -125,7 +124,6 @@ export async function deleteStoredBinding(
     await store?.delete(key);
     return true;
   } catch {
-    // Failed durable cleanup must not block fresh sessions or tracked-session reset.
     return false;
   }
 }
