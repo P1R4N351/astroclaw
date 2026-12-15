@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 import type { MessagePort } from "node:worker_threads";
-import { formatErrorMessage, toErrorObject } from "openclaw/plugin-sdk/error-runtime";
+import { formatErrorMessage, toErrorObject } from "astroclaw/plugin-sdk/error-runtime";
 import { MemoryFileWatcher } from "../memory/file-watcher.js";
 import type { LocalWatchCommand, LocalWatchEvent } from "../memory/local-watch-protocol.js";
 
@@ -11,7 +11,6 @@ type LocalWatch = {
   closing?: Promise<void>;
 };
 
-/** Dedicated local transport; all subscriptions retain the watcher's shared-root owner. */
 export function serveLocalMemoryWatches(port: MessagePort): Promise<void> {
   const runInBackgroundContext = AsyncLocalStorage.snapshot();
   const watches = new Map<number, LocalWatch>();
@@ -28,7 +27,6 @@ export function serveLocalMemoryWatches(port: MessagePort): Promise<void> {
       if (entry.closing) {
         return entry.closing;
       }
-      // close stops admission immediately, even while start is discovering roots.
       let retirement: Promise<void>;
       try {
         retirement = entry.watcher.close();
