@@ -1,5 +1,4 @@
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
-/** Legacy transcript classification and provider repair shared by Doctor and its import spool. */
 import {
   hasInternalRuntimeContext,
   stripInternalRuntimeContext,
