@@ -1,12 +1,12 @@
-import { isNonSecretApiKeyMarker } from "openclaw/plugin-sdk/provider-auth";
-import { runLiveProviderCatalog } from "openclaw/plugin-sdk/provider-catalog-live-runtime";
+import { isNonSecretApiKeyMarker } from "astroclaw/plugin-sdk/provider-auth";
+import { runLiveProviderCatalog } from "astroclaw/plugin-sdk/provider-catalog-live-runtime";
 import type {
   ProviderCatalogContext,
   ProviderCatalogOutcome,
   ProviderCatalogResult,
-} from "openclaw/plugin-sdk/provider-catalog-shared";
-import type { ModelProviderConfig } from "openclaw/plugin-sdk/provider-model-shared";
-import { normalizeUniqueTrimmedStringList } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/provider-catalog-shared";
+import type { ModelProviderConfig } from "astroclaw/plugin-sdk/provider-model-shared";
+import { normalizeUniqueTrimmedStringList } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   LMSTUDIO_DEFAULT_API_KEY_ENV_VAR,
   LMSTUDIO_PROVIDER_ID as PROVIDER_ID,
@@ -24,7 +24,6 @@ import {
   resolveLmstudioProviderHeaders,
 } from "./runtime.js";
 
-/** Acquires live inventory for the registered catalog; public helper calls stay advisory. */
 export function discoverLmstudioProvider(ctx: ProviderCatalogContext): Promise<{
   provider: ModelProviderConfig;
 } | null>;
@@ -71,7 +70,6 @@ export async function discoverLmstudioProvider(
   const resolvedDiscoveryApiKey = hasAuthorizationHeader
     ? undefined
     : (discoveryApiKey ?? configuredDiscoveryApiKey);
-  // CLI/runtime-resolved key takes precedence over static provider config key.
   const resolvedApiKey = apiKey ?? explicit?.apiKey;
   const baseUrl = resolveLmstudioInferenceBase(explicit?.baseUrl);
   const quiet = !apiKey && !explicit && !resolvedDiscoveryApiKey;
