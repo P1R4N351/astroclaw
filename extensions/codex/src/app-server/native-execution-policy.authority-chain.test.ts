@@ -1,20 +1,20 @@
-import "openclaw/plugin-sdk/compiled-subprocess-testing";
+import "astroclaw/plugin-sdk/compiled-subprocess-testing";
 import { Worker } from "node:worker_threads";
-import { createRequiredExecRuntimeContract } from "openclaw/plugin-sdk/agent-runtime-test-contracts";
+import { createRequiredExecRuntimeContract } from "astroclaw/plugin-sdk/agent-runtime-test-contracts";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import {
   patchSessionEntry,
   resolveStorePath,
   upsertSessionEntry,
-} from "openclaw/plugin-sdk/session-store-runtime";
+} from "astroclaw/plugin-sdk/session-store-runtime";
 import {
   closeOpenClawAgentDatabasesAsync,
   useSessionStoreTempDirs,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createCodexDynamicToolBridge } from "./dynamic-tools.js";
 import { prepareCodexNativeExecutionPolicy } from "./native-execution-policy.js";
@@ -43,7 +43,6 @@ it.each(["metadata during selection", "policy revoked", "session replaced"] as c
     await closeOpenClawAgentDatabasesAsync(stateDir);
 
     let publication: Promise<void> | undefined;
-    // Hold delivery of the real worker snapshot until the metadata writer commits.
     // oxlint-disable-next-line typescript/unbound-method -- forwarding preserves the worker receiver.
     const emit = Worker.prototype.emit;
     const delivery = vi.spyOn(Worker.prototype, "emit").mockImplementation(function (
@@ -97,7 +96,6 @@ it.each(["metadata during selection", "policy revoked", "session replaced"] as c
         assertCurrentAsync: policy.assertCurrent,
         loading: "direct",
       });
-      // Complete the fake OS process immediately; exec preparation/dispatch stay real.
       command.finish();
       const response = await bridge.handleToolCall({
         threadId: "synthetic-thread",
