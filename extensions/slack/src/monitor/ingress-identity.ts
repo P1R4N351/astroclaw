@@ -1,8 +1,8 @@
 import {
   defineStableChannelIngressIdentity,
   type ChannelIngressIdentifierKind,
-} from "openclaw/plugin-sdk/channel-ingress-runtime";
-import { normalizeOptionalLowercaseString } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/channel-ingress-runtime";
+import { normalizeOptionalLowercaseString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { parseSlackTarget } from "../target-parsing.js";
 import { normalizeSlackSlug } from "./allow-list.js";
 
@@ -21,10 +21,6 @@ function normalizeSlackUserId(raw?: string | null): string {
     return mention[1];
   }
   return value.replace(/^(slack:|user:)/, "");
-}
-
-function isSlackStableUserId(value: string): boolean {
-  return /^[ubw][a-z0-9_]+$/i.test(value);
 }
 
 function normalizeSlackWorkspaceUserEntry(entry: string): string | null {
@@ -49,10 +45,10 @@ function normalizeSlackBareUserEntry(entry: string): string | null {
     return null;
   }
   const userId = normalizeSlackUserId(normalized);
-  return isSlackStableUserId(userId) ? userId : null;
+  return /^[ubw][a-z0-9_]+$/i.test(userId) ? userId : null;
 }
 
-function normalizeSlackStableEntry(entry: string): string | null {
+export function normalizeSlackStableEntry(entry: string): string | null {
   return normalizeSlackBareUserEntry(entry) ?? normalizeSlackWorkspaceUserEntry(entry);
 }
 
@@ -94,8 +90,6 @@ export const slackIngressIdentity = defineStableChannelIngressIdentity({
   },
   key: "senderId",
   kind: "stable-id",
-  // Direct Slack transports bind this id, while relay mode only authenticates its relay peer.
-  // The shared declaration therefore uses the strongest claim defensible for every mode.
   authentication: "asserted",
   normalizeEntry: normalizeSlackBareUserEntry,
   normalizeSubject: normalizeSlackUserId,
@@ -129,13 +123,20 @@ export function createSlackIngressSubject(params: {
   senderId: string;
   senderName?: string;
   teamId?: string;
+  senderAuthentication?: "verified" | "asserted";
 }) {
   const senderId = normalizeSlackUserId(params.senderId);
   const teamId = normalizeOptionalLowercaseString(params.teamId);
   const senderName = params.senderName?.trim().toLowerCase();
   const senderNameSlug = senderName ? normalizeSlackSlug(senderName) : undefined;
   return {
-    stableId: senderId,
+    stableId: params.senderId,
+    authentication: {
+      senderId: params.senderAuthentication ?? "asserted",
+      workspaceSenderId: params.senderAuthentication ?? "asserted",
+      senderName: "mutable" as const,
+      senderNameSlug: "mutable" as const,
+    },
     aliases: {
       workspaceSenderId: teamId && senderId ? `team:${teamId}:user:${senderId}` : undefined,
       senderName,
