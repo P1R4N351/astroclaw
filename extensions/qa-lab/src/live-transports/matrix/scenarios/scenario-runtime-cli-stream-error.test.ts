@@ -1,10 +1,9 @@
-// QA Lab Matrix tests cover parent-side CLI pipe failures.
 import type { ChildProcess } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { isPidAlive } from "openclaw/plugin-sdk/process-runtime";
-import { resolvePreferredOpenClawTmpDir } from "openclaw/plugin-sdk/temp-path";
-import { awaitGateBeforeSettlement, withinTest } from "openclaw/plugin-sdk/test-fixtures";
+import { isPidAlive } from "astroclaw/plugin-sdk/process-runtime";
+import { resolvePreferredAstroclawTmpDir } from "astroclaw/plugin-sdk/temp-path";
+import { awaitGateBeforeSettlement, withinTest } from "astroclaw/plugin-sdk/test-fixtures";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const childProcessMocks = vi.hoisted(() => ({
@@ -33,7 +32,7 @@ async function createCliRoot(): Promise<{
   root: string;
 }> {
   const root = await mkdtemp(
-    path.join(resolvePreferredOpenClawTmpDir(), "matrix-qa-cli-stream-error-"),
+    path.join(resolvePreferredAstroclawTmpDir(), "matrix-qa-cli-stream-error-"),
   );
   const grandchildPidPath = path.join(root, "grandchild.pid");
   const grandchildReadyPath = path.join(root, "grandchild.ready");
@@ -116,7 +115,6 @@ describe("Matrix QA CLI runtime stream errors", () => {
           ),
           signal,
         );
-        // The parent writes the PID before forwarding its child's installed-handler receipt.
         grandchildPid = Number(await readFile(grandchildPidPath, "utf8"));
         expect(Number.isSafeInteger(grandchildPid) && grandchildPid > 0).toBe(true);
         expect(await readFile(grandchildReadyPath, "utf8")).toBe("ready");
