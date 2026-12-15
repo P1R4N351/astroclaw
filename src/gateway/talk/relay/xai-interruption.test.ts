@@ -1,10 +1,10 @@
 import { once } from "node:events";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-import { createTestPluginApi } from "openclaw/plugin-sdk/plugin-test-api";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
+import { createTestPluginApi } from "astroclaw/plugin-sdk/plugin-test-api";
 import {
   createRealtimeVoiceSessionHarness,
   type RealtimeVoiceResponseOutcome,
-} from "openclaw/plugin-sdk/realtime-voice";
+} from "astroclaw/plugin-sdk/realtime-voice";
 import { expect, it, vi } from "vitest";
 import { type WebSocket, WebSocketServer } from "ws";
 import { createCatalogContextFixture } from "../../../plugins/capability-catalog.test-support.js";
@@ -111,7 +111,6 @@ it("hands an interrupted xAI response to its successor without losing Talk owner
       item_id: "question",
       transcript: "new question",
     });
-    // The provider may replace A without ever delivering its terminal.
     send("response.created", { response: { id: "B" } });
     send("response.output_audio.delta", { response_id: "A", delta: "AAA=" });
     send("response.output_text.done", { response_id: "A", text: "stale answer" });
@@ -136,7 +135,6 @@ it("hands an interrupted xAI response to its successor without losing Talk owner
     expect(onTranscript.mock.calls.filter((call) => call[2])).toEqual([
       ["user", "new question", true, { textMode: "snapshot" }],
     ]);
-    // Cancellation recovery must not hide a genuine provider failure.
     send("error", { error: { message: "Provider authentication failed" } });
     await failed.promise;
     expect(errors).toEqual(["Provider authentication failed"]);
