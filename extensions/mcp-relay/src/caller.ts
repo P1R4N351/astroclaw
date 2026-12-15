@@ -1,9 +1,9 @@
 import {
   captureGatewayIngressPersonPrincipal,
   type GatewayIngressPrincipal,
-} from "openclaw/plugin-sdk/gateway-ingress";
-import type { GatewayRequestHandlerOptions } from "openclaw/plugin-sdk/gateway-runtime";
-import type { PluginRuntime } from "openclaw/plugin-sdk/runtime-store";
+} from "astroclaw/plugin-sdk/gateway-ingress";
+import type { GatewayRequestHandlerOptions } from "astroclaw/plugin-sdk/gateway-runtime";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/runtime-store";
 import { RelayError } from "./protocol.js";
 import type { RelayGrant, RelayGrantAuthority } from "./state.js";
 
@@ -27,10 +27,11 @@ export function relayCaller(
     ...new Set([...scopes, ...(canWrite ? ["operator.read", "operator.write"] : [])]),
   ];
   if (
-    config.gateway?.roles ||
+    config.gateway?.roles?.default ||
     config.gateway?.auth?.mode === "trusted-proxy" ||
     client.internal?.openclawIdPrincipal?.kind === "member" ||
-    client.internal?.operatorRoleActor?.kind === "operator"
+    client.internal?.operatorRoleActor?.kind === "operator" ||
+    (client.authenticatedUserId && client.internal?.operatorRoleActor?.kind !== "system")
   ) {
     const profile = client.authenticatedUserProfile;
     const actor = client.internal?.operatorRoleActor;
@@ -93,7 +94,6 @@ export function consentAuthority(caller: RelayCaller, value: unknown): RelayGran
   };
 }
 
-/** Consent source metadata stays in the local grant store, outside display replies. */
 export function relayPrincipalForDisplay(
   principal: GatewayIngressPrincipal,
 ): Exclude<GatewayIngressPrincipal, { kind: "delegated-person" }> {
