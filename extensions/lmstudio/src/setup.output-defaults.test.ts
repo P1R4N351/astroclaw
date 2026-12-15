@@ -1,9 +1,9 @@
 import {
   createNonExitingRuntimeEnv,
   createQueuedWizardPrompter,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/provider-auth";
-import type { ModelDefinitionConfig } from "openclaw/plugin-sdk/provider-model-shared";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/provider-auth";
+import type { ModelDefinitionConfig } from "astroclaw/plugin-sdk/provider-model-shared";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   configureLmstudioNonInteractive,
@@ -24,7 +24,6 @@ it.each([
 ] as const)(
   "setup preserves output defaults (provider %s, model %s, context %s)",
   async (providerCap, modelCap, preferred, interactiveCap) => {
-    // Only external HTTP is fixed: discovery, setup, and the shared CLI helper are real.
     const fetchMock = vi.fn(async () =>
       Response.json({
         models: [
@@ -75,7 +74,6 @@ it.each([
       baseConfig: config,
       opts: { customBaseUrl: baseUrl, customModelId: modelId },
       runtime: createNonExitingRuntimeEnv(),
-      // An existing profile avoids credential writes without replacing the setup owner.
       resolveApiKey: async () => ({ key: "fixture-key", source: "profile" }),
       toApiKeyCredential: () => null,
     });
