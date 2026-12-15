@@ -46,7 +46,6 @@ async function resolveRuntimePlacementGrant(
   if (runtime.resolveAsync) {
     return runtime.resolveAsync(input);
   }
-  // Released SDK callers may supply the original synchronous runtime contract.
   const binding = runtime.resolveBinding(input);
   const result = binding ? runtime.validate(binding) : undefined;
   return {
@@ -112,10 +111,16 @@ export async function retainResolvedNodeInvokePlacementGrant(params: {
   if (decision !== "allow-always" || !binding) {
     return true;
   }
-  const result = runtime?.validateAsync
-    ? await runtime.validateAsync(binding)
-    : runtime?.validate(binding);
-  if (!owner || !isBindingCurrentForOwner(owner, binding) || result?.outcome !== "consumed") {
+  const result = runtime?.consumeAsync
+    ? undefined
+    : runtime?.validateAsync
+      ? await runtime.validateAsync(binding)
+      : runtime?.validate(binding);
+  if (
+    !owner ||
+    !isBindingCurrentForOwner(owner, binding) ||
+    (!runtime?.consumeAsync && result?.outcome !== "consumed")
+  ) {
     return false;
   }
   authorization.binding = binding;
@@ -135,5 +140,20 @@ export function consumeNodeInvokePlacementGrant(params: {
       : "rejected";
   } catch {
     return "rejected";
+  }
+}
+
+export async function prepareNodeInvokePlacementGrant(params: {
+  runtime?: PlacementStandingGrantRuntime;
+  authorization: NodeInvokePlacementGrantAuthorization;
+}): Promise<boolean> {
+  const binding = params.authorization.binding;
+  if (!binding || !params.runtime?.consumeAsync) {
+    return true;
+  }
+  try {
+    return (await params.runtime.consumeAsync(binding)).outcome === "consumed";
+  } catch {
+    return false;
   }
 }
