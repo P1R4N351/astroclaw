@@ -1,5 +1,5 @@
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import type { RealtimeTranscriptionSessionCreateRequest } from "openclaw/plugin-sdk/realtime-transcription-session";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import type { RealtimeTranscriptionSessionCreateRequest } from "astroclaw/plugin-sdk/realtime-transcription-session";
 import { vi } from "vitest";
 import { buildOpenAIRealtimeTranscriptionProvider } from "./realtime-transcription-provider.js";
 import type { createTranscriptionMockWebSocket } from "./realtime-transcription-socket.test-support.js";
@@ -88,7 +88,6 @@ export function createTranscriptionSocketHarness(
       return socket;
     },
     close() {
-      // Close session ownership before its fake peers so cleanup cannot start a reconnect.
       sessions.forEach((session) => session.close());
       FakeWebSocket.instances.forEach((socket) => socket.close());
       sessions.clear();
