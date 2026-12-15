@@ -8,9 +8,9 @@ import {
   buildGroupEntrySchema,
   buildMultiAccountChannelSchema,
   requireOpenAllowFrom,
-} from "openclaw/plugin-sdk/channel-config-schema";
-import { requireChannelOpenAllowFrom } from "openclaw/plugin-sdk/extension-shared";
-import { buildSecretInputSchema } from "openclaw/plugin-sdk/secret-input";
+} from "astroclaw/plugin-sdk/channel-config-schema";
+import { requireChannelOpenAllowFrom } from "astroclaw/plugin-sdk/extension-shared";
+import { buildSecretInputSchema } from "astroclaw/plugin-sdk/secret-input";
 import { z } from "zod";
 
 export const NextcloudTalkRoomSchema = buildGroupEntrySchema({
@@ -19,7 +19,6 @@ export const NextcloudTalkRoomSchema = buildGroupEntrySchema({
 
 const NextcloudTalkNetworkSchema = z
   .object({
-    /** Dangerous opt-in for self-hosted Nextcloud Talk on trusted private/internal hosts. */
     dangerouslyAllowPrivateNetwork: z.boolean().optional(),
   })
   .strict()
@@ -57,7 +56,6 @@ export const NextcloudTalkAccountSchemaBase = z
     groupAllowFrom: z.array(z.string()).optional(),
     groupPolicy: GroupPolicySchema.optional().default("allowlist"),
     rooms: z.record(z.string(), NextcloudTalkRoomSchema.optional()).optional(),
-    /** Network policy overrides for self-hosted Nextcloud Talk on trusted private/internal hosts. */
     network: NextcloudTalkNetworkSchema,
     ...ReplyRuntimeConfigSchemaShape,
   })
