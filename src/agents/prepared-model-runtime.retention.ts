@@ -74,7 +74,6 @@ export class PreparedModelRuntimeOwnerRetention {
   constructor(private readonly maxSize: number) {}
 
   clear(owners: Map<string, PreparedModelRuntimeOwner>): void {
-    // Released run owners retire here; active leases retire on release.
     for (const [key, owner] of this.#retained) {
       retirePreparedModelRuntimeOwnerIfUnused(owners, key, owner);
     }
@@ -95,12 +94,10 @@ export class PreparedModelRuntimeOwnerRetention {
     }
     this.#retained.delete(key);
     this.#retained.set(key, owner);
-    while (this.#retained.size > this.maxSize) {
-      const oldest = this.#retained.entries().next().value;
-      if (!oldest) {
-        return;
+    for (const [oldestKey, oldestOwner] of this.#retained) {
+      if (this.#retained.size <= this.maxSize) {
+        break;
       }
-      const [oldestKey, oldestOwner] = oldest;
       this.#retained.delete(oldestKey);
       retirePreparedModelRuntimeOwnerIfUnused(owners, oldestKey, oldestOwner);
     }
