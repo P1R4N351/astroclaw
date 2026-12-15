@@ -1,4 +1,4 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { describe, expect, it } from "vitest";
 import { resolveNextcloudTalkAccount } from "./accounts.js";
 import { legacyConfigRules, normalizeCompatibilityConfig } from "./doctor-contract.js";
@@ -29,8 +29,6 @@ describe("nextcloud-talk Doctor", () => {
     expect(talk.streaming).toEqual({ chunkMode: "newline" });
     expect(talk.chunkMode).toBeUndefined();
     const home = (talk.accounts as Record<string, Record<string, unknown>>).home;
-    // Account merge replaces root streaming wholesale, so the migrated account
-    // object carries the inherited root chunk mode.
     expect(home?.streaming).toEqual({ chunkMode: "newline", block: { enabled: true } });
     expect(home?.blockStreaming).toBeUndefined();
   });
