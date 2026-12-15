@@ -1,7 +1,7 @@
-import { normalizeAccountId } from "openclaw/plugin-sdk/account-id";
-import { createPersistentDedupeCache } from "openclaw/plugin-sdk/dedupe-runtime";
-import { sha256Hex } from "openclaw/plugin-sdk/node-crypto-runtime";
-import { createPluginStateErrorReporter } from "openclaw/plugin-sdk/plugin-state-runtime";
+import { normalizeAccountId } from "astroclaw/plugin-sdk/account-id";
+import { createPersistentDedupeCache } from "astroclaw/plugin-sdk/dedupe-runtime";
+import { sha256Hex } from "astroclaw/plugin-sdk/node-crypto-runtime";
+import { createPluginStateErrorReporter } from "astroclaw/plugin-sdk/plugin-state-runtime";
 import { getOptionalMSTeamsRuntime } from "./runtime.js";
 
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -34,7 +34,6 @@ function createSentMessageCache(accountId: string) {
     ttlMs: TTL_MS,
     maxSize: MAX_ENTRIES,
     persistent: {
-      // Each named account owns its retention budget; keep the shipped default namespace intact.
       namespace: isDefault
         ? PERSISTENT_NAMESPACE
         : `${PERSISTENT_NAMESPACE}.account.v1.${accountDigest}`,
@@ -46,7 +45,6 @@ function createSentMessageCache(accountId: string) {
         "sent-message-state",
         "Microsoft Teams persistent sent-message state failed",
       ),
-      // Re-prime with the original send time so restored entries keep their TTL window.
       readTimestamp: (record) => record.sentAt,
     },
   });
@@ -67,7 +65,6 @@ function getSentMessageCache(accountId: string) {
 }
 
 function makeKey(conversationId: string, messageId: string, botId?: string): string {
-  // Bot-scoped records establish root ownership; legacy records retain reply-to-bot activation.
   return botId
     ? JSON.stringify([botId, conversationId, messageId])
     : `${conversationId}:${messageId}`;
