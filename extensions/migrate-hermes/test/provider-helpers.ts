@@ -1,8 +1,7 @@
-// Migrate Hermes provider module implements model/runtime integration.
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { MigrationProviderContext } from "openclaw/plugin-sdk/plugin-entry";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/provider-auth";
+import type { MigrationProviderContext } from "astroclaw/plugin-sdk/plugin-entry";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/provider-auth";
 
 function noop() {}
 
@@ -12,6 +11,18 @@ const logger: MigrationProviderContext["logger"] = {
   info: noop,
   warn: noop,
 };
+
+export function makeHermesPaths(root: string, sourceName = "hermes") {
+  const stateDir = path.join(root, "state");
+  return {
+    root,
+    source: path.join(root, sourceName),
+    workspaceDir: path.join(root, "workspace"),
+    stateDir,
+    reportDir: path.join(root, "report"),
+    agentDir: path.join(stateDir, "agents", "main", "agent"),
+  };
+}
 
 export async function writeFile(filePath: string, content: string) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
