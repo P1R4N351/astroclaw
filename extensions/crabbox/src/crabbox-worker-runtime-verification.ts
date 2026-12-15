@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export type CrabboxRuntimeInstallationIdentity = {
   nodeBootstrap: {
@@ -13,14 +13,12 @@ export type CrabboxRuntimeInstallationIdentity = {
   workerBundle: { sha256: string; bytes: number; packageRelativePath: string };
 };
 
-/** A completed install result, never live authority or permission to skip native verification. */
 export type CrabboxRuntimeInstallation = CrabboxRuntimeInstallationIdentity & {
   schema: "openclaw.runtime-installation.v1";
   disposition: "installed" | "existing-verified";
   installationVerified: true;
 };
 
-/** Parse the same owner result from the existing producer manifest or capture input. */
 export function parseCrabboxRuntimeInstallation(
   value: unknown,
   expected: CrabboxRuntimeInstallationIdentity,
@@ -44,7 +42,6 @@ export function parseCrabboxRuntimeInstallation(
   };
 }
 
-/** Consume only stdout from one successful native installer command. */
 export function readCrabboxRuntimeInstallation(
   output: string,
   expected: CrabboxRuntimeInstallationIdentity,
@@ -59,7 +56,6 @@ export function readCrabboxRuntimeInstallation(
   );
 }
 
-/** Shared native verification and result reporting, not a full installed-payload hash. */
 export const CRABBOX_RUNTIME_VERIFICATION_SOURCE = `
   const verifyRuntime = async (root, fresh = false) => {
     setPhase("runtime verification");
