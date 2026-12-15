@@ -1,4 +1,3 @@
-/** Public feature contracts reach authenticated clients through the normal plugin loader. */
 import { expect, it } from "vitest";
 import { createDeferred, withinTest } from "../../test/helpers/promise.js";
 import { runQaGatewayFixture } from "../../test/helpers/qa-gateway-cleanup.js";
@@ -6,8 +5,8 @@ import { createStartupTestState } from "./server-startup.test-support.js";
 import { disconnectGatewayClient, startGatewayWithClient } from "./test-helpers.e2e.js";
 
 const pluginId = "feature-events-proof";
-const source = `import { defineFeatureContract } from "openclaw/plugin-sdk/feature-contract";
-import { defineFeaturePlugin } from "openclaw/plugin-sdk/feature-plugin";
+const source = `import { defineFeatureContract } from "astroclaw/plugin-sdk/feature-contract";
+import { defineFeaturePlugin } from "astroclaw/plugin-sdk/feature-plugin";
 const schema = { type: "object", properties: { value: { type: "integer" } }, required: ["value"], additionalProperties: false };
 const events = Object.fromEntries(Array.from({ length: 80 }, (_, i) => ["event-" + i, schema]));
 const contract = defineFeatureContract({
