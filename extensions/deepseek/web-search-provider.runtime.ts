@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { readProviderJsonObjectResponse } from "openclaw/plugin-sdk/provider-http";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { readProviderJsonObjectResponse } from "astroclaw/plugin-sdk/provider-http";
 import {
   buildSearchCacheKey,
   DEFAULT_SEARCH_COUNT,
@@ -18,11 +18,11 @@ import {
   resolveSearchTimeoutSeconds,
   type SearchConfigRecord,
   writeCachedSearchPayload,
-} from "openclaw/plugin-sdk/provider-web-search";
+} from "astroclaw/plugin-sdk/provider-web-search";
 import {
   asNonArrayRecord,
   normalizeOptionalString,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { resolveDeepSeekModelKeyFallback } from "./model-credential.js";
 
 const SEARCH_URL = "https://api.deepseek.com/v1/tools/search";
@@ -88,7 +88,6 @@ export async function executeDeepSeekSearch(
     }) ?? searchConfig?.maxResults,
     DEFAULT_SEARCH_COUNT,
   );
-  // Account-scoped results must not survive a credential switch in the shared cache.
   const credentialScope = createHash("sha256").update(apiKey).digest("hex");
   const cacheKey = buildSearchCacheKey([
     "deepseek",
@@ -119,8 +118,6 @@ export async function executeDeepSeekSearch(
         const result = asNonArrayRecord(entry);
         const url = normalizeOptionalString(result.url);
         const parsed = url && url.length <= 2_048 ? URL.parse(url) : null;
-        // Conform to the shared result URL contract so a malformed source cannot
-        // route all provider prose through the external-plugin raw compatibility path.
         if (
           !parsed ||
           !["http:", "https:"].includes(parsed.protocol) ||
@@ -143,7 +140,6 @@ export async function executeDeepSeekSearch(
     },
   );
   signal?.throwIfAborted();
-  // The shared web_search output boundary validates URLs/dates and wraps provider prose.
   const payload = {
     query,
     provider: "deepseek",
