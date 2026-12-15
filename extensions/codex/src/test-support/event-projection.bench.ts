@@ -1,16 +1,9 @@
-/**
- * Owner microbenchmark (no Gateway/model calls):
- * node --expose-gc --import ./scripts/tsx.mjs extensions/codex/src/test-support/event-projection.bench.ts
- * Run on each revision with identical Node/fixtures. --iterations 2000 --samples 5 are defaults.
- * CPU is untraced; allocation is a separate V8 sampling pass including collected objects.
- * Acceptance: less work and allocation/CPU, unchanged output; host-load-sensitive timing is context.
- */
 import assert from "node:assert/strict";
 import type { HeapProfiler } from "node:inspector";
 import { Session } from "node:inspector/promises";
 import { loadavg } from "node:os";
 import { parseArgs } from "node:util";
-import type { EmbeddedRunAttemptParamsV2 } from "openclaw/plugin-sdk/agent-harness-runtime";
+import type { EmbeddedRunAttemptParamsV2 } from "astroclaw/plugin-sdk/agent-harness-runtime";
 import { CodexToolProgressProjection } from "../app-server/event-projector-tool-progress.js";
 import { CodexToolTranscriptProjection } from "../app-server/event-projector-tool-transcript.js";
 import { CodexAppServerEventProjector } from "../app-server/event-projector.js";
@@ -28,7 +21,6 @@ assert(Number.isSafeInteger(iterations) && iterations > 0);
 assert(Number.isSafeInteger(samples) && samples > 0);
 assert(globalThis.gc, "Run with --expose-gc");
 
-// Only projection is exercised: no session target, persistence, hooks, or provider transport.
 const params = {
   provider: "synthetic",
   modelId: "synthetic",
@@ -62,7 +54,7 @@ const transcript = () =>
     params,
     "thread",
     "turn",
-    new CodexToolProgressProjection(params),
+    new CodexToolProgressProjection(params, () => {}),
     () => 0,
   );
 const workloads = {
