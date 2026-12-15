@@ -1,14 +1,23 @@
-// Builds restart sentinel payloads for update handoff reporting.
+import { formatCliCommand } from "../cli/command-format.js";
 import { formatDoctorNonInteractiveHint, type RestartSentinelPayload } from "./restart-sentinel.js";
+import type { UpdateRunResult } from "./update-run-result.js";
+import { updateRunStepKey } from "./update-run-step-key.js";
 import { isUpdateGatewayReadinessPending } from "./update-run-step.js";
-import type { UpdateRunResult } from "./update-runner.js";
 
-// Update restart sentinel payloads carry update result details across a process
-// restart so the next gateway can report completion or failure.
-/** Metadata needed to route update restart continuation messages. */
+export type ForegroundUpdateOrigin = {
+  owner: string;
+  pid: number;
+  host: string;
+  startedAt: number;
+  port: number;
+  stateDatabasePath: string;
+  configPath: string;
+};
+
 export type UpdateRestartSentinelMeta = {
   runId?: string;
-  /** Internal helper fact: when the owning service stop was issued. */
+  completionOwner?: "gateway-restart";
+  foregroundOrigin?: ForegroundUpdateOrigin;
   serviceStoppedAtMs?: number;
   root?: string;
   target?: string;
@@ -24,7 +33,12 @@ export type UpdateRestartSentinelMeta = {
   continuationMessage?: string | null;
 };
 
-export function normalizeControlPlaneUpdateResult(result: UpdateRunResult): UpdateRunResult {
+export function normalizeControlPlaneUpdateResult(input: UpdateRunResult): UpdateRunResult {
+  const lint = input.postUpdate?.plugins?.doctorLint;
+  const result =
+    lint && !input.steps.some((step) => step.name === lint.name)
+      ? { ...input, steps: [...input.steps, lint] }
+      : input;
   if (
     (result.status === "ok" ||
       (result.status === "skipped" && result.reason === "already-current")) &&
@@ -37,16 +51,7 @@ export function normalizeControlPlaneUpdateResult(result: UpdateRunResult): Upda
         result.reason === "still-starting" ? "still-starting" : "gateway-readiness-unverified",
     };
   }
-  const beforeSha = result.before?.sha?.trim();
-  const afterSha = result.after?.sha?.trim();
-  return result.status === "ok" &&
-    result.mode === "git" &&
-    result.postUpdate?.plugins?.changed !== true &&
-    beforeSha &&
-    afterSha &&
-    beforeSha === afterSha
-    ? { ...result, status: "skipped", reason: "already-current" }
-    : result;
+  return result;
 }
 
 function resolvePersistedRecovery(result: UpdateRunResult): UpdateRunResult["recovery"] {
@@ -54,7 +59,6 @@ function resolvePersistedRecovery(result: UpdateRunResult): UpdateRunResult["rec
   if (!recovery) {
     return undefined;
   }
-  // Restored runtimes parse this strictly; keep new diagnostics in the update result.
   return recovery.serviceRestartSafe
     ? {
         serviceRestartSafe: true,
@@ -65,7 +69,6 @@ function resolvePersistedRecovery(result: UpdateRunResult): UpdateRunResult["rec
     : { serviceRestartSafe: false, reason: recovery.reason };
 }
 
-/** Build the restart sentinel payload written after update runs. */
 export function buildUpdateRestartSentinelPayload(params: {
   result: UpdateRunResult;
   meta: UpdateRestartSentinelMeta;
@@ -74,10 +77,6 @@ export function buildUpdateRestartSentinelPayload(params: {
   const result = normalizeControlPlaneUpdateResult(params.result);
   const recovery = resolvePersistedRecovery(result);
   const { meta } = params;
-  const continuationMessage = result.status === "ok" ? meta.continuationMessage?.trim() : undefined;
-  const continuation: RestartSentinelPayload["continuation"] = continuationMessage
-    ? { kind: "agentTurn", message: continuationMessage }
-    : null;
   return {
     kind: "update",
     status: result.status,
@@ -86,8 +85,10 @@ export function buildUpdateRestartSentinelPayload(params: {
     ...(meta.deliveryContext ? { deliveryContext: meta.deliveryContext } : {}),
     ...(meta.threadId ? { threadId: meta.threadId } : {}),
     message: meta.note ?? null,
-    ...(continuation ? { continuation } : {}),
-    doctorHint: formatDoctorNonInteractiveHint(),
+    doctorHint:
+      result.status === "error"
+        ? `If repair requires stopping the Gateway, run \`${formatCliCommand("openclaw update repair")}\` from a terminal outside the Gateway process tree. Do not run this repair through the Gateway's exec tool.`
+        : formatDoctorNonInteractiveHint(),
     stats: {
       ...(meta.runId || result.runId ? { runId: meta.runId ?? result.runId } : {}),
       mode: result.mode,
@@ -98,7 +99,7 @@ export function buildUpdateRestartSentinelPayload(params: {
       before: result.before ?? null,
       after: result.after ?? null,
       steps: result.steps.map((step) => ({
-        name: step.name,
+        name: updateRunStepKey(step.name),
         command: step.command,
         cwd: step.cwd,
         durationMs: step.durationMs,
