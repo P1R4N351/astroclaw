@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import {
   buildChannelProgressDraftLine,
   createChannelProgressDraftCompositor,
-} from "openclaw/plugin-sdk/channel-outbound";
+} from "astroclaw/plugin-sdk/channel-outbound";
 
-// Run these unchanged consumer bytes against both the released and candidate packages.
 const published: string[] = [];
 const entry = {
   streaming: {
