@@ -6,9 +6,9 @@ import {
   type DecisionProviderContextV2,
   type ProviderDecisionOutcomeV2,
   type DecisionEntry,
-} from "openclaw/plugin-sdk/decisions";
-import { evaluateDecisionHttp } from "openclaw/plugin-sdk/decisions-http-runtime";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/decisions";
+import { evaluateDecisionHttp } from "astroclaw/plugin-sdk/decisions-http-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 function text(value: DecisionEntry | undefined): string {
   return value == null ? "" : typeof value === "string" ? value : JSON.stringify(value);
@@ -66,14 +66,13 @@ export async function evaluateFastinoDecision(
     endpointPath: "systemone",
     body: JSON.stringify({
       model: context.model.id,
-      // A JSON string remains evidence, not native media instructions or remote image URLs.
       state: batch.state.type === "text" ? batch.state.text : JSON.stringify(batch.state.value),
       questions,
       store: false,
     }),
     decode: (payload) => {
       const invalid = { status: "unavailable", reason: "invalid-response" } as const;
-      if (!isRecord(payload.answers)) {
+      if (!isRecord(payload) || !isRecord(payload.answers)) {
         return invalid;
       }
       const answers = Object.fromEntries(
@@ -84,8 +83,6 @@ export async function evaluateFastinoDecision(
             : answer,
         ]),
       );
-      // GLiDE's score is argmax; expected_level is the fractional rubric position.
-      // Never derive it from rounded probabilities or silently substitute the integer.
       const result = decodeSystemOneResponse(batch, { ...payload, answers });
       return validateDecisionResultV2(batch, result) ? { status: "ok", result } : invalid;
     },
