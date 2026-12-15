@@ -1,14 +1,13 @@
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
-import { createDeferred as deferred } from "openclaw/plugin-sdk/extension-shared";
-import { rawDataToString } from "openclaw/plugin-sdk/webhook-ingress";
-import { type WebSocket, WebSocketServer } from "openclaw/plugin-sdk/websocket-runtime";
+import { createDeferred as deferred } from "astroclaw/plugin-sdk/extension-shared";
+import { rawDataToString } from "astroclaw/plugin-sdk/webhook-ingress";
+import { type WebSocket, WebSocketServer } from "astroclaw/plugin-sdk/websocket-runtime";
 import { afterEach, expect, it, vi } from "vitest";
 import { monitorSlackRelaySource } from "./relay-source.js";
 
 afterEach(() => vi.useRealTimers());
 
-// A server ping/pong round trip fences real I/O after each injected clock tick.
 async function roundTrip(socket: WebSocket) {
   const pong = once(socket, "pong");
   socket.ping();
