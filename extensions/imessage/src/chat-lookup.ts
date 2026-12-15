@@ -1,9 +1,9 @@
-import type { ChannelMessageActionContext } from "openclaw/plugin-sdk/channel-contract";
-import { parseStrictInteger } from "openclaw/plugin-sdk/number-runtime";
+import type { ChannelMessageActionContext } from "astroclaw/plugin-sdk/channel-contract";
+import { parseStrictInteger } from "astroclaw/plugin-sdk/number-runtime";
 import {
   isRecord,
   normalizeOptionalString as stringFromUnknown,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { IMessageActionTransportOptions } from "./actions-transport.js";
 import { normalizeDirectChatIdentifier } from "./chat-context.js";
 import { createIMessageRpcClient } from "./client.js";
@@ -14,8 +14,6 @@ type IMessageConversationReadOrigin = NonNullable<
 >;
 
 type IMessageChat = { id: number; guid: string; identifier?: string };
-// Cache by the complete account transport identity so routing and actions reuse one
-// chat snapshot without leaking a same-path account across Messages Macs.
 const CHAT_LIST_CACHE_TTL_MS = 30 * 1000;
 const chatListCache = new Map<
   string,
