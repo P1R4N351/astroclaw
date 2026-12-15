@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it, vi } from "vitest";
 import { describePeriod } from "./periods.js";
 import { githubItem } from "./reports-data.test-support.js";
@@ -9,9 +9,8 @@ import { buildRoster } from "./roster.js";
 import { createSqliteWorkerBackend, openTeamReportsDatabase } from "./store.worker.js";
 
 const captured = vi.hoisted(() => ({ databases: [] as DatabaseSync[] }));
-// Observe the native handle while keeping real schema setup, SQL, and close behavior.
-vi.mock("openclaw/plugin-sdk/sqlite-worker-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/sqlite-worker-runtime")>();
+vi.mock("astroclaw/plugin-sdk/sqlite-worker-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/sqlite-worker-runtime")>();
   return {
     ...actual,
     openNodeSqliteDatabase: (...args: Parameters<typeof actual.openNodeSqliteDatabase>) => {
