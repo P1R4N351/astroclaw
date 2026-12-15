@@ -1,14 +1,14 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { ConversationBindingInspection } from "openclaw/plugin-sdk/conversation-binding-inspection-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { ConversationBindingInspection } from "astroclaw/plugin-sdk/conversation-binding-inspection-runtime";
 import {
   inspectRuntimeConversationBindingRoute,
   resolveConfiguredBindingRoute,
   type resolveRuntimeConversationBindingRoute,
   type RuntimeConversationBindingRouteResult,
   resolveRuntimeConversationBindingRouteAsync,
-} from "openclaw/plugin-sdk/conversation-binding-runtime";
-import type { ResolvedAgentRoute } from "openclaw/plugin-sdk/routing";
-import { logVerbose } from "openclaw/plugin-sdk/runtime-env";
+} from "astroclaw/plugin-sdk/conversation-binding-runtime";
+import type { ResolvedAgentRoute } from "astroclaw/plugin-sdk/routing";
+import { logVerbose } from "astroclaw/plugin-sdk/runtime-env";
 import { shouldIgnoreStaleDiscordRouteBinding } from "./route-resolution.js";
 
 type DiscordConversationBindingRouteParams = {
@@ -32,7 +32,6 @@ function prepareDiscordBindingRoute(params: DiscordConversationBindingRouteParam
       baseRoute = params.resolveRoute(selection);
       return baseRoute;
     },
-    // Processing owns the awaited activity write after preflight completes.
     touchBinding: false,
     conversation: {
       channel: "discord",
