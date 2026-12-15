@@ -3,8 +3,7 @@ import path from "node:path";
 
 const PLUGIN_ID = "heap-rig-catalog";
 
-// The fixture uses the public provider contract and keeps no session cache of its own.
-const PLUGIN_SOURCE = `import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
+const PLUGIN_SOURCE = `import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
 
 export default definePluginEntry({
   id: "heap-rig-catalog",
@@ -63,7 +62,6 @@ export default definePluginEntry({
 });
 `;
 
-/** Exercise Gateway catalog lifetimes; this does not emulate a native provider or its caches. */
 export async function configureHeapRigCatalog(config, root) {
   const pluginDir = path.join(root, "plugins", PLUGIN_ID);
   await mkdir(pluginDir, { recursive: true });
