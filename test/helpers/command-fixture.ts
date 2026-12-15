@@ -3,6 +3,7 @@ import { finished as streamFinished } from "node:stream/promises";
 import { it, type TestContext } from "vitest";
 import { runManagedCommand } from "../../scripts/lib/managed-child-process.mts";
 import { createBoundedChildOutput } from "./bounded-child-output.js";
+import { createFixtureDiagnostics, type FixtureDiagnostics } from "./fixture-diagnostics.js";
 import { createFixtureLifetime } from "./fixture-lifetime.js";
 
 export function createCommandFixture(
@@ -13,7 +14,20 @@ export function createCommandFixture(
   const finished = new AbortController();
   const commandSignal = AbortSignal.any([signal, finished.signal]);
   const commands: Promise<unknown>[] = [];
-  onTestFinished(async () => {
+  let diagnostics: FixtureDiagnostics | undefined;
+  commandSignal.addEventListener(
+    "abort",
+    () => {
+      if (signal.aborted) {
+        diagnostics?.report("abort");
+      }
+    },
+    { once: true },
+  );
+  onTestFinished(async ({ task }) => {
+    if (task.result?.state === "fail" || signal.aborted) {
+      diagnostics?.report(signal.aborted ? "abort" : "failure");
+    }
     finished.abort();
     await Promise.allSettled(commands);
   });
@@ -31,9 +45,8 @@ export function createCommandFixture(
     } = {},
   ) {
     commandSignal.throwIfAborted();
+    const observation = diagnostics?.command("command", options.input !== undefined);
     const completion = (async () => {
-      // Match spawnSync's bounded UTF-8 capture while the managed owner joins
-      // the process group before this case can remove its filesystem inputs.
       const maxBuffer = options.maxBuffer ?? 1024 * 1024;
       const stdout = createBoundedChildOutput(maxBuffer);
       const stderr = createBoundedChildOutput(maxBuffer);
@@ -50,8 +63,6 @@ export function createCommandFixture(
           env: options.env,
           timeoutMs: options.timeout,
           signal: AbortSignal.any([commandSignal, failed.signal]),
-          // Ordinary CLI completion includes inherited output drainage. Cancellation
-          // still joins the group; Mac scripts retain their strict exit contract.
           requireProcessTreeExit: completionMode === "tree" && process.platform !== "win32",
           shell: false,
           stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
@@ -73,6 +84,7 @@ export function createCommandFixture(
               pipe.on("data", (chunk: Buffer) => {
                 output.append(chunk);
                 bytes += chunk.byteLength;
+                observation?.output(name, chunk.byteLength);
                 if (bytes > maxBuffer && !failed.signal.aborted) {
                   error = Object.assign(new Error(`${name} maxBuffer length exceeded`), {
                     code: "ENOBUFS",
@@ -81,6 +93,7 @@ export function createCommandFixture(
                 }
               });
             }
+            observation?.ready(process);
           },
         });
       } catch (cause) {
@@ -90,10 +103,11 @@ export function createCommandFixture(
           error = new AggregateError([error, cause], "Command failed", { cause });
         }
       } finally {
+        observation?.settled(error);
         child?.stdin?.destroy();
         await inputComplete;
+        observation?.inputComplete();
       }
-      // Signal-boundary cases assert the native null status and exact signal.
       return {
         status: child?.exitCode ?? null,
         signal: child?.signalCode ?? null,
@@ -106,7 +120,14 @@ export function createCommandFixture(
     return lifetime.track(completion);
   }
 
-  return { lifetime, createTempDir: lifetime.createTempDir, run };
+  return {
+    lifetime,
+    createTempDir: lifetime.createTempDir,
+    run,
+    enableDiagnostics(name: string) {
+      return (diagnostics ??= createFixtureDiagnostics(name));
+    },
+  };
 }
 
 export type CommandFixture = ReturnType<typeof createCommandFixture>;
@@ -117,7 +138,6 @@ export function createCommandTest() {
       await use(createCommandFixture({ signal, onTestFinished }));
     },
   });
-  // Abort commands through onTestFinished before joining whole bodies and removing inputs.
   test.aroundEach(async (runTest, { command }) => {
     try {
       await runTest();
