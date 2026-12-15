@@ -7,9 +7,9 @@ import { getEnvironmentData } from "node:worker_threads";
 import {
   resolveDatabaseFamilyEngines,
   withDatabaseEngineSelection,
-} from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { resolveRuntimeWorkerUrl } from "openclaw/plugin-sdk/process-runtime";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { resolveRuntimeWorkerUrl } from "astroclaw/plugin-sdk/process-runtime";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { logbookSqliteBackendEntrypoint } from "./sqlite-backend-entrypoint.test-support.js";
@@ -86,8 +86,6 @@ describe.skipIf(!connection)("Logbook PostgreSQL worker transport", () => {
         "SELECT pg_backend_pid() AS pid",
       );
       const lockerPid = lockers[0]!.pid;
-      // Observe this operation's actual server wait, then terminate only that client.
-      // Attach both handlers before polling so an early admission failure is still joined.
       pending = store.saveStandup("2026-07-02", "must not be replayed").then(
         () => ({ status: "fulfilled" }),
         (reason: unknown) => ({ status: "rejected", reason }),
