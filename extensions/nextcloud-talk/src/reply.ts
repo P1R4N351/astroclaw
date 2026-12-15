@@ -3,12 +3,12 @@ import {
   createChannelPartialDeliveryError,
   type ChannelInboundTurnPlan,
   type DurableInboundReplyDeliveryParams,
-} from "openclaw/plugin-sdk/channel-inbound";
+} from "astroclaw/plugin-sdk/channel-inbound";
 import {
   buildOutboundSessionContext,
   deliverInboundReplyWithMessageSendContext,
   sendDurableMessageBatch,
-} from "openclaw/plugin-sdk/channel-outbound";
+} from "astroclaw/plugin-sdk/channel-outbound";
 
 type ProviderDelivery = ChannelInboundTurnPlan<"provider_message_sending">["delivery"];
 type ReplyParams = Pick<
@@ -20,7 +20,6 @@ type ReplyParams = Pick<
   info: Parameters<ProviderDelivery["deliverWithProviderMessageSending"]>[1];
 };
 
-/** Keep final runtime handoff and all payload planning with the shared owners. */
 export async function deliverNextcloudTalkReply(params: ReplyParams) {
   const { cfg, accountId, agentId, ctxPayload, payload, info, to } = params;
   const final = await deliverInboundReplyWithMessageSendContext({
@@ -62,7 +61,6 @@ export async function deliverNextcloudTalkReply(params: ReplyParams) {
     signal: params.signal,
     onPlatformSendDispatch: info.onPlatformSendDispatch,
     assertDirectAdapterHandoff: info.assertPlatformSendAuthorized,
-    // Nonfinal replies cannot outlive the producing run's send authority.
     skipQueue: true,
     durability: "best_effort",
   });
