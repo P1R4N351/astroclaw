@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installMatrixTestRuntime, resetMatrixTestStores } from "../../test-runtime.js";
 import { acquireMatrixCryptoStoreOwnership } from "./crypto-store-ownership.js";
@@ -66,7 +66,6 @@ describe("Matrix crypto-store ownership across processes", () => {
       try {
         return await open(...args);
       } finally {
-        // Native exclusive create reports contention before opening the existing lock for reading.
         if (args[0] === `${snapshotPath}.owner.lock`) {
           contention.resolve();
         }
