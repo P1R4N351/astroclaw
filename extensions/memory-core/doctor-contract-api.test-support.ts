@@ -1,22 +1,22 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   createPluginStateKeyedStoreForTests,
   getPluginStateCapacityForTests,
   importPluginStateEntriesForDoctorForTests,
   resetPluginStateStoreForTests,
-} from "openclaw/plugin-sdk/plugin-state-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-state-test-runtime";
 import type {
   OpenKeyedStoreOptions,
   PluginDoctorStateMigrationContext,
-} from "openclaw/plugin-sdk/runtime-doctor-migrations";
+} from "astroclaw/plugin-sdk/runtime-doctor-migrations";
 import {
   closeOpenClawAgentDatabasesAsync,
   closeOpenClawAgentDatabasesForTest,
   closeOpenClawStateDatabaseAsync,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
 import { afterEach, beforeEach } from "vitest";
 
 type AuthoredAgents = NonNullable<OpenClawConfig["agents"]>;
@@ -26,7 +26,6 @@ type AuthoredMemorySearch = NonNullable<AuthoredMemory["search"]>;
 type RawLegacyMemorySearch = Omit<AuthoredMemorySearch, "store"> & {
   store?: NonNullable<AuthoredMemorySearch["store"]> & { path?: string };
 };
-/** Pre-Doctor memory-core config: retired roster rows, default markers, and legacy memory-search keys. */
 export type RawLegacyDoctorConfig = Omit<OpenClawConfig, "agents" | "memory"> & {
   agents?: Omit<AuthoredAgents, "entries"> & {
     entries?: Record<string, AuthoredEntry & { default?: boolean }>;
