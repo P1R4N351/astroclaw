@@ -1,4 +1,4 @@
-import type { MessagePresentationBlock } from "openclaw/plugin-sdk/interactive-runtime";
+import type { MessagePresentationBlock } from "astroclaw/plugin-sdk/interactive-runtime";
 import type { v2 } from "./app-server/protocol.js";
 import { formatCodexDisplayText } from "./command-formatters.js";
 
@@ -78,8 +78,6 @@ function safeCodexAppLink(value: string | null): string | undefined {
   if (!url) {
     return undefined;
   }
-  // Match Codex's hosted app-auth destinations; never send sign-in to a
-  // metadata-supplied lookalike host or rewrite a staging origin to production.
   const host = url.hostname;
   const hosted =
     host === "chatgpt.com" ||
