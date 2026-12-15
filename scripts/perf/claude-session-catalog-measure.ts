@@ -1,12 +1,3 @@
-/**
- * Claude binding owner microbenchmark, 10k frozen synthetic session summaries.
- * node --import ./scripts/tsx.mjs scripts/perf/claude-session-catalog-measure.ts \
- *   --owner-file .local/buf290/base-session-catalog-runtime.ts --iterations 3000
- * Omit --owner-file for candidate; add --allocations for a separate sampled pass.
- * --unchanged measures a retained revision; default replaces it each call.
- * Alternate base/candidate runs. No Gateway, SQL, provider I/O or transport claim.
- * Owner and SDK enumeration are real; agent/config discovery is a fixed fixture.
- */
 import assert from "node:assert/strict";
 import { hash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -39,13 +30,13 @@ export const resolveEffectiveAgentRuntime = () => { throw new Error('Unexpected 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (context.parentURL === ownerUrl.href) {
-      if (specifier === "openclaw/plugin-sdk/command-auth-native") {
+      if (specifier === "astroclaw/plugin-sdk/command-auth-native") {
         return { url: fixtureUrl, shortCircuit: true };
       }
-      if (specifier === "openclaw/plugin-sdk/session-catalog") {
+      if (specifier === "astroclaw/plugin-sdk/session-catalog") {
         return { url: catalogUrl.href, shortCircuit: true };
       }
-      if (specifier === "openclaw/plugin-sdk/string-coerce-runtime") {
+      if (specifier === "astroclaw/plugin-sdk/string-coerce-runtime") {
         return next("@astroclaw/normalization-core/record-coerce", context);
       }
     }
