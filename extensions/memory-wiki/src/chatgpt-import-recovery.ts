@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
-import { isPathInside } from "openclaw/plugin-sdk/file-access-runtime";
+import { isPathInside } from "astroclaw/plugin-sdk/file-access-runtime";
 import {
   extractErrorCode,
   FsSafeError,
   type root as fsRoot,
   statRegularFileSync,
-} from "openclaw/plugin-sdk/security-runtime";
+} from "astroclaw/plugin-sdk/security-runtime";
 import type { ChatGptImportRunRecord } from "./import-runs-state.js";
 
 type ChatGptImportRunEntry = ChatGptImportRunRecord["createdPaths"][number];
@@ -99,8 +99,6 @@ export async function moveTargetToRecovery(params: {
     try {
       await params.vaultRoot.move(params.ref.entry.path, recoveryVaultRelativePath, {
         assertBeforeMutation: () => {
-          // Root.move accepts directories; rollback owns the narrower page-file contract.
-          // Root.move rechecks its retained source identity after this admission callback.
           let source;
           try {
             source = statRegularFileSync(sourcePath);
