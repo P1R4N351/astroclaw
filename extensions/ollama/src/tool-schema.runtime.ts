@@ -1,5 +1,4 @@
-// Normalizes JSON Schema tool parameters into the shape the native Ollama chat API expects.
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 function inferOllamaSchemaType(schema: Record<string, unknown>): string | undefined {
   if (schema.properties && isRecord(schema.properties)) {
@@ -93,8 +92,6 @@ export function normalizeOllamaToolSchema(
   ) {
     normalized.type = inferOllamaSchemaType(normalized) ?? (isRoot ? "object" : "string");
   }
-  // Keep the root fallback, but do not turn nested implicit open objects into
-  // empty property maps: Ollama then generates empty arguments.
   const isFreeFormObject =
     (normalized.additionalProperties !== false &&
       (!isRoot || "additionalProperties" in normalized)) ||
