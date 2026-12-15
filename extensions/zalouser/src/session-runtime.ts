@@ -1,6 +1,6 @@
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/channel-entry-contract";
-import { createStaleWhileRevalidateCache } from "openclaw/plugin-sdk/collection-runtime";
-import { createPluginRuntimeStore } from "openclaw/plugin-sdk/runtime-store";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/channel-entry-contract";
+import { createStaleWhileRevalidateCache } from "astroclaw/plugin-sdk/collection-runtime";
+import { createPluginRuntimeStore } from "astroclaw/plugin-sdk/runtime-store";
 import { ZaloCredentialPersistence } from "./credential-persistence.js";
 import type { ZaloGroupContext } from "./types.js";
 import type { API } from "./zca-client.js";
@@ -27,8 +27,6 @@ type ActiveZaloListener = {
 
 type ZaloSessionState = ReturnType<typeof createZaloSessionState>;
 
-// Bundled modules survive replacement; the SDK slot follows the invoking instance,
-// while direct standalone calls keep their existing process-local session lifetime.
 const zalouserSessionStore = createPluginRuntimeStore<ZaloSessionState>({
   key: "zalouser:sessions",
   errorMessage: "Zalouser sessions not initialized",
@@ -97,9 +95,7 @@ export function invalidateApi(
   if (api) {
     try {
       api.listener.stop();
-    } catch {
-      // ignore
-    }
+    } catch {}
   }
   apiByProfile.delete(profile);
   apiInitByProfile.delete(profile);
@@ -116,8 +112,6 @@ export function resetQrLogin(
   }
   try {
     active.abort?.();
-  } catch {
-    // ignore
-  }
+  } catch {}
   activeQrLogins.delete(profile);
 }
