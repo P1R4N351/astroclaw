@@ -1,11 +1,10 @@
-// Prepare worker-backed SDK fixtures before the timed first-stream lifecycle cases.
-import "openclaw/plugin-sdk/provider-transport-runtime";
+import "astroclaw/plugin-sdk/provider-transport-runtime";
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProviderModel } from "../../packages/ai/src/providers/provider-model.test-support.js";
 import { buildGoogleProvider } from "./provider-registration.js";
 
 const { guardedFetch } = vi.hoisted(() => ({ guardedFetch: vi.fn() }));
-vi.mock("openclaw/plugin-sdk/provider-transport-runtime", async (importOriginal) => ({
+vi.mock("astroclaw/plugin-sdk/provider-transport-runtime", async (importOriginal) => ({
   ...(await importOriginal()),
   buildGuardedModelFetch: () => guardedFetch,
 }));
