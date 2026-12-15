@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
-import { createAdmittedHostCapabilityTestFixture } from "openclaw/plugin-sdk/plugin-test-runtime";
-import { captureSessionEntryCurrentCheckAsync } from "openclaw/plugin-sdk/session-binding-runtime";
+import { createAdmittedHostCapabilityTestFixture } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { captureSessionEntryCurrentCheckAsync } from "astroclaw/plugin-sdk/session-binding-runtime";
 import { expect, it, vi } from "vitest";
 import { interruptCodexTurnAndWaitBestEffort } from "./attempt-client-cleanup.js";
 import { readAttemptTerminal } from "./attempt-terminal.test-helper.js";
@@ -30,7 +30,6 @@ import { attachSqliteSessionTarget } from "./sqlite-session.test-helpers.js";
 setupRunAttemptTestHooks();
 
 it("reads the running V2 child through the attempt's physical binding without native dispatch", async () => {
-  // Native recovery timers cannot add unrelated RPCs during the read assertion.
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   const lifetime = new AbortController();
   const params = createTestParams();
@@ -117,7 +116,6 @@ it("reads the running V2 child through the attempt's physical binding without na
       truncated: false,
     });
     expect(harness.requests).toHaveLength(requestsBeforeRead);
-    // Cleanup uses the real interruption owner; its exact-turn terminal is emitted by the harness.
     expect(
       await interruptCodexTurnAndWaitBestEffort(harness.client, {
         threadId: "observation-child",
