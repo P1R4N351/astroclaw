@@ -1,14 +1,14 @@
 import { once } from "node:events";
 import { createServer, type ServerResponse } from "node:http";
 import { promisify } from "node:util";
-import { createDeferred } from "openclaw/plugin-sdk/concurrency-runtime";
-import { clearLiveCatalogCacheForTests } from "openclaw/plugin-sdk/provider-catalog-live-runtime";
-import * as ssrfRuntime from "openclaw/plugin-sdk/ssrf-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/concurrency-runtime";
+import { clearLiveCatalogCacheForTests } from "astroclaw/plugin-sdk/provider-catalog-live-runtime";
+import * as ssrfRuntime from "astroclaw/plugin-sdk/ssrf-runtime";
 import {
   acquireTestPortBlock,
   createFixtureLifetime,
   runQaGatewayFixture,
-} from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/test-env";
 import { vi } from "vitest";
 
 type CatalogLoopback = {
@@ -61,7 +61,6 @@ export async function withConfiguredCatalogLoopback(
       const origin = `http://127.0.0.1:${claim.port}`;
       const actualGuard = ssrfRuntime.fetchWithSsrFGuard;
       const guard = vi.spyOn(ssrfRuntime, "fetchWithSsrFGuard").mockImplementation((params) => {
-        // A wrong configured destination must fail before any external request.
         if (!params.url.startsWith(`${origin}/`)) {
           throw new Error("Catalog selected a foreign destination");
         }
