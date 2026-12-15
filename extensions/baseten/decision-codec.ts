@@ -4,8 +4,8 @@ import {
   type DecisionBatchV2,
   type DecisionEntry,
   type ProviderDecisionOutcomeV2,
-} from "openclaw/plugin-sdk/decisions";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/decisions";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 function text(value: DecisionEntry | undefined): string {
   return typeof value === "string" ? value : value === undefined ? "" : JSON.stringify(value);
@@ -48,10 +48,10 @@ function questions(batch: DecisionBatchV2) {
 
 export function decodeBasetenDecisionResult(
   batch: DecisionBatchV2,
-  payload: Record<string, unknown>,
+  payload: unknown,
 ): ProviderDecisionOutcomeV2 {
   const invalid = { status: "unavailable", reason: "invalid-response" } as const;
-  if (!isRecord(payload.answers) || !isRecord(payload.usage)) {
+  if (!isRecord(payload) || !isRecord(payload.answers) || !isRecord(payload.usage)) {
     return invalid;
   }
   const usage = payload.usage;
@@ -72,7 +72,6 @@ export function decodeBasetenDecisionResult(
       return invalid;
     }
   }
-  // Baseten exposes the served model and token usage, without other native accounting fields.
   const result = decodeSystemOneResponse(batch, {
     model: payload.model,
     answers: payload.answers,
