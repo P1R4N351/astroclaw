@@ -2,12 +2,12 @@ import {
   formatErrorMessage,
   getMemoryEmbeddingCommandSecretTargetIds,
   resolveCommandSecretRefsViaGateway,
-} from "openclaw/plugin-sdk/memory-core-host-runtime-cli";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/memory-core-host-runtime-core";
-import { getActiveMemoryProvider, type MemoryHealth } from "openclaw/plugin-sdk/memory-host-search";
-import { normalizePluginsConfig } from "openclaw/plugin-sdk/plugin-config-runtime";
-import { captureRuntimeConfigAsyncReader } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { asNullableRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/memory-core-host-runtime-cli";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/memory-core-host-runtime-core";
+import { getActiveMemoryProvider, type MemoryHealth } from "astroclaw/plugin-sdk/memory-host-search";
+import { normalizePluginsConfig } from "astroclaw/plugin-sdk/plugin-config-runtime";
+import { captureRuntimeConfigAsyncReader } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { asNullableRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export async function loadMemoryCommandConfig(
   commandName: string,
@@ -56,7 +56,6 @@ export async function loadMemoryCommandConfig(
   }
 }
 
-/** Selected memory provider facts reported while Memory Core runs only as a sidecar. */
 export type SelectedMemoryProviderStatus = {
   agentId: string;
   provider: string;
@@ -64,21 +63,15 @@ export type SelectedMemoryProviderStatus = {
   memoryCore: "consolidation-sidecar";
 };
 
-/** Returns the plugin that owns the memory slot when it is not Memory Core. */
 export function resolveForeignMemorySlotOwner(cfg: OpenClawConfig): string | undefined {
   const owner = normalizePluginsConfig(cfg.plugins).slots.memory;
   return typeof owner === "string" && owner !== "memory-core" ? owner : undefined;
 }
 
-/** Explains that a Memory Core command touches only its sidecar index. */
 export function formatMemoryCoreSidecarNotice(owner: string): string {
   return `Memory Core is running as the consolidation sidecar; plugins.slots.memory selects "${owner}". This command acts on Memory Core's sidecar index, not the agent's selected memory.`;
 }
 
-/**
- * Reads the selected provider's health with host status authority, the same
- * contract the host status scan uses, and always releases the provider lease.
- */
 export async function readSelectedMemoryProviderStatus(params: {
   cfg: OpenClawConfig;
   agentId: string;
