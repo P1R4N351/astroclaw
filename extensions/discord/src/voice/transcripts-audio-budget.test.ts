@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { transcribeAudioFile } from "openclaw/plugin-sdk/media-understanding-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { transcribeAudioFile } from "astroclaw/plugin-sdk/media-understanding-runtime";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import { createDiscordRecordingFixture } from "./transcripts-recording.test-support.js";
 import { defineDiscordVoiceTests } from "./voice-test-harness.test-support.js";
 
@@ -38,7 +38,6 @@ defineDiscordVoiceTests((harness) => {
       expect(started).toMatchObject({ ok: true });
 
       const receiving = f.begin("guest-a");
-      // The receive subscription must exist before Discord delivers the triggering packet.
       const stream = f.streams.get("guest-a");
       expect(stream).toBeDefined();
       stream!.end(Buffer.alloc(96_000, 1));
