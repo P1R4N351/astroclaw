@@ -13,7 +13,6 @@ import type { TemplateAddReviewPlan } from "./templates-catalog-client.ts";
 registerEnglishCatalog(registerTemplatesEnglish);
 registerEnglishCatalog(registerTemplateCreatorEnglish);
 
-/** The install owner supplies reviewed facts; the shared card owns only navigation. */
 export function TemplateImportReview(props: {
   plan: TemplateAddReviewPlan;
   footer?: JSX.Element;
@@ -23,56 +22,50 @@ export function TemplateImportReview(props: {
   const review = createMemo<TemplateReviewData>(() => {
     const facts = templateImportFacts(props.plan);
     const items: TemplateDraftReviewItem[] = [
-      ...facts.skills.map(
-        (skill): TemplateDraftReviewItem => ({
-          id: "skill:" + (skill.source === "bundled" ? skill.path : skill.ref),
-          kind: "skill",
-          label: skill.source === "bundled" ? skill.name : skill.ref,
-          detail:
-            skill.source === "bundled" ? t("templatesCatalog.dependencyBundled") : skill.version,
-          included: true,
-          requirement: skill,
+      ...facts.skills.map((skill): TemplateDraftReviewItem => ({
+        id: "skill:" + (skill.source === "bundled" ? skill.path : skill.ref),
+        kind: "skill",
+        label: skill.source === "bundled" ? skill.name : skill.ref,
+        detail:
+          skill.source === "bundled" ? t("templatesCatalog.dependencyBundled") : skill.version,
+        included: true,
+        requirement: skill,
+      })),
+      ...props.plan.pluginReviews.map((plugin): TemplateDraftReviewItem => ({
+        id: plugin.actionId,
+        kind: "plugin",
+        label: plugin.pluginId,
+        detail:
+          plugin.source === "bundled" ? t("templatesCatalog.dependencyBundled") : plugin.version,
+        included: true,
+        requirement: plugin,
+      })),
+      ...facts.mcpServers.map((server): TemplateDraftReviewItem => ({
+        id: "mcp:" + server.id,
+        kind: "mcp",
+        label: server.id,
+        detail: JSON.stringify({
+          transport: server.proposed?.transport,
+          command: server.proposed?.command,
+          args: server.proposed?.arguments,
+          env:
+            server.proposed?.environment &&
+            Object.fromEntries(
+              server.proposed.environment.map(({ name, sourceName }) => [
+                name,
+                "${" + sourceName + "}",
+              ]),
+            ),
+          url: server.proposed?.url,
+          urlDigest: server.proposed?.urlDigest,
+          queryParameterNames: server.proposed?.queryParameterNames,
+          auth: server.proposed?.authentication,
+          toolFilter: server.proposed?.toolFilter,
+          timeout: server.proposed?.timeout,
+          connectTimeout: server.proposed?.connectTimeout,
         }),
-      ),
-      ...props.plan.pluginReviews.map(
-        (plugin): TemplateDraftReviewItem => ({
-          id: plugin.actionId,
-          kind: "plugin",
-          label: plugin.pluginId,
-          detail:
-            plugin.source === "bundled" ? t("templatesCatalog.dependencyBundled") : plugin.version,
-          included: true,
-          requirement: plugin,
-        }),
-      ),
-      ...facts.mcpServers.map(
-        (server): TemplateDraftReviewItem => ({
-          id: "mcp:" + server.id,
-          kind: "mcp",
-          label: server.id,
-          detail: JSON.stringify({
-            transport: server.proposed?.transport,
-            command: server.proposed?.command,
-            args: server.proposed?.arguments,
-            env:
-              server.proposed?.environment &&
-              Object.fromEntries(
-                server.proposed.environment.map(({ name, sourceName }) => [
-                  name,
-                  "${" + sourceName + "}",
-                ]),
-              ),
-            url: server.proposed?.url,
-            urlDigest: server.proposed?.urlDigest,
-            queryParameterNames: server.proposed?.queryParameterNames,
-            auth: server.proposed?.authentication,
-            toolFilter: server.proposed?.toolFilter,
-            timeout: server.proposed?.timeout,
-            connectTimeout: server.proposed?.connectTimeout,
-          }),
-          included: true,
-        }),
-      ),
+        included: true,
+      })),
       ...facts.schedules.flatMap((job): TemplateDraftReviewItem[] =>
         job.proposed
           ? [
