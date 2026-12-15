@@ -4,16 +4,16 @@ import path from "node:path";
 import type {
   PluginServiceSchedulerV1,
   PluginServiceSessionWorkV1,
-} from "openclaw/plugin-sdk/plugin-entry";
+} from "astroclaw/plugin-sdk/plugin-entry";
 import {
   createPluginStateKeyedStoreV2ForTests,
   resetPluginStateStoreForTests,
-} from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { createTestPluginServiceScheduler } from "openclaw/plugin-sdk/plugin-test-api";
+} from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { createTestPluginServiceScheduler } from "astroclaw/plugin-sdk/plugin-test-api";
 import {
   createCapturedPluginRegistration,
   createPluginRuntimeMock,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { vi } from "vitest";
 import type { ResearchExecution } from "./execution.js";
 import { ResearchJobs, type ResearchJob } from "./jobs.js";
@@ -58,7 +58,6 @@ export async function createResearchJobsFixture(
     agentId: "main",
     assertInvocationCurrent: current,
   };
-  // Synthetic host current-target issuer; real authority is covered by Gateway integration.
   const target = () => ({
     agentId: context.agentId,
     sessionKey: context.sessionKey,
