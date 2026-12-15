@@ -1,5 +1,5 @@
 import { expectDefined, isRecord } from "@astroclaw/normalization-core";
-import * as textChunking from "openclaw/plugin-sdk/text-chunking";
+import * as textChunking from "astroclaw/plugin-sdk/text-chunking";
 import { expect, it, vi } from "vitest";
 import { chunkDiscordTextWithMode } from "./chunk.js";
 
@@ -13,7 +13,6 @@ it("bounds inline range queries while preserving every Discord message", () => {
     const first = values[0];
     return isRecord(first) && typeof first.atomicTicks === "boolean" && isRecord(first.code);
   };
-  // Delegate native operations with their original receivers; only count the chunker's spans.
   const nativeSome = Array.prototype.some;
   const nativeIterator = Array.prototype[Symbol.iterator];
   const iteratorDescriptor = expectDefined(
@@ -34,7 +33,6 @@ it("bounds inline range queries while preserving every Discord message", () => {
     });
   });
   try {
-    // Measure native iteration without adding a production instrumentation hook; restore in finally.
     // oxlint-disable-next-line no-extend-native -- A spy's own argument destructuring uses this iterator.
     Object.defineProperty(Array.prototype, Symbol.iterator, {
       ...iteratorDescriptor,
