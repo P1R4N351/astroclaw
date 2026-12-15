@@ -1,4 +1,3 @@
-// Ollama tests cover wsl2 crash loop check plugin behavior.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { isWSL2SyncMock, runExecMock } = vi.hoisted(() => ({
@@ -6,7 +5,7 @@ const { isWSL2SyncMock, runExecMock } = vi.hoisted(() => ({
   runExecMock: vi.fn(),
 }));
 
-vi.mock("openclaw/plugin-sdk/runtime-env", () => ({
+vi.mock("astroclaw/plugin-sdk/runtime-env", () => ({
   isWSL2Sync: isWSL2SyncMock,
 }));
 
@@ -14,7 +13,7 @@ vi.mock("node:fs/promises", () => ({
   access: vi.fn(),
 }));
 
-vi.mock("openclaw/plugin-sdk/process-runtime", () => ({ runExec: runExecMock }));
+vi.mock("astroclaw/plugin-sdk/process-runtime", () => ({ runExec: runExecMock }));
 
 import { access } from "node:fs/promises";
 import { checkWsl2CrashLoopRisk } from "./wsl2-crash-loop-check.js";
