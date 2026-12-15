@@ -1,5 +1,5 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { withOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { withOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { setDiscordPolicyBindings } from "../channel-policy-state.js";
 import { resolveDiscordGroupToolPolicy } from "../group-policy.js";
@@ -41,7 +41,6 @@ it.each([
         general: { tools: allowExec, toolsBySender: { "id:111": { allow: ["write"] } } },
       },
     };
-    // Admission sees resolved entries; tool policy is read from the authored config.
     const guildEntries = {
       "145": {
         requireMention: false,
