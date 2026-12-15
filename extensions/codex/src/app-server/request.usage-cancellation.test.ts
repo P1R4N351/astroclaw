@@ -1,4 +1,4 @@
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { createIsolatedCodexAppServerClient } = vi.hoisted(() => ({
@@ -13,7 +13,6 @@ vi.mock("./shared-client.js", async (importOriginal) => ({
   retireSharedCodexAppServerClientIfCurrent: vi.fn(),
 }));
 
-// Prepare the deferred runtime dependency before testing controlled cancellation.
 await import("./sandbox-guard.js");
 const { CodexAppServerScopedRequestRejectedError, readCodexAppServerUsage } =
   await import("./request.js");
