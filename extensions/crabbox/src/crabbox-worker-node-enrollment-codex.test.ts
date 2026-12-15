@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createCrabboxNodeEnrollmentSetup,
@@ -53,7 +53,6 @@ describe.skipIf(process.platform !== "linux")("private Codex node enrollment", (
   it("stages before launch, strips transport env, and rejects changed version or contents on replay", async () => {
     const home = fs.realpathSync(tempDirs.make("crabbox-codex-enrollment-"));
     const stateDir = path.join(home, ".openclaw", "cloud-workers", leaseId);
-    // A verified prepared runtime is an independent external CLI fixture; enrollment is unchanged.
     const runtime = path.join(
       home,
       ".openclaw-worker",
