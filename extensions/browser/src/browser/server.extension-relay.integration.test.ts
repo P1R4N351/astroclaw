@@ -6,9 +6,9 @@ import { expectDefined } from "@astroclaw/normalization-core";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { acquireTestPortBlock, withEnvAsync, withTempDir } from "openclaw/plugin-sdk/test-env";
-import { WebSocket } from "openclaw/plugin-sdk/websocket-runtime";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { acquireTestPortBlock, withEnvAsync, withTempDir } from "astroclaw/plugin-sdk/test-env";
+import { WebSocket } from "astroclaw/plugin-sdk/websocket-runtime";
 import { afterEach, expect, it } from "vitest";
 import { relayTestKey } from "../../chrome-extension/relay-key.test-support.js";
 import { startBrowserControlServiceFromConfig } from "../control-service.js";
@@ -65,7 +65,6 @@ it.each(["extension", "openclaw"] as const)(
                 expect(await startBrowserControlServerFromConfig()).toBe(state);
                 expect(state.server?.listening).toBe(true);
                 if (driver === "extension") {
-                  // Authenticate before any browser route/tool call, including after restart.
                   const extension = new WebSocket(
                     `ws://127.0.0.1:${relayPort}/extension`,
                     BROWSER_RELAY_EXTENSION_SUBPROTOCOL,
