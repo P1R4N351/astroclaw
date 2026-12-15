@@ -1,7 +1,7 @@
-import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
-import type { GatewayRequestHandlerOptions } from "openclaw/plugin-sdk/gateway-runtime";
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/error-runtime";
+import type { GatewayRequestHandlerOptions } from "astroclaw/plugin-sdk/gateway-runtime";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { resolveMatrixAuthContext } from "./matrix/client.js";
 
 type MatrixVerificationRequest = Pick<GatewayRequestHandlerOptions, "params" | "respond"> & {
@@ -26,7 +26,6 @@ function respondVerification(
       cfg: request.context.getRuntimeConfig(),
       accountId: normalizeOptionalString(request.params.accountId),
     }).accountId;
-    // Owner-routed CLI calls preserve structured failure output and the selected account.
     request.respond(true, { result, accountId });
   } else {
     request.respond(success, result);
