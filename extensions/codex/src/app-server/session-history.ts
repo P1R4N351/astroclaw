@@ -1,4 +1,3 @@
-/** Reads bounded model context from the Codex transcript mirror. */
 import { resolveAgentHarnessHistoryLimits } from "astroclaw/plugin-sdk/agent-harness-attempt-runtime";
 import type { AgentMessage } from "astroclaw/plugin-sdk/agent-harness-runtime";
 import {
@@ -90,7 +89,6 @@ export async function resolveCodexHistoryTarget(
   return { kind: "file", sessionFile: target.sessionFile };
 }
 
-/** Returns sanitized session-context messages for consumers that need an owned array. */
 export async function readCodexMirroredSessionHistoryMessages(
   target: CodexMirroredSessionHistoryTarget,
   admission?: TranscriptTurnAdmission,
