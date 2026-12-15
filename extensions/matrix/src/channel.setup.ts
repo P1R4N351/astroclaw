@@ -1,9 +1,9 @@
-import { describeAccountSnapshot } from "openclaw/plugin-sdk/account-helpers";
+import { describeAccountSnapshot } from "astroclaw/plugin-sdk/account-helpers";
 import {
   adaptScopedAccountAccessor,
   createScopedChannelConfigAdapter,
-} from "openclaw/plugin-sdk/channel-config-helpers";
-import type { ChannelPlugin } from "openclaw/plugin-sdk/channel-core";
+} from "astroclaw/plugin-sdk/channel-config-helpers";
+import type { ChannelPlugin } from "astroclaw/plugin-sdk/channel-core";
 import { MatrixChannelConfigSchema } from "./config-schema.js";
 import {
   listMatrixAccountIds,
@@ -43,8 +43,6 @@ export const matrixPluginBase = {
   },
   reload: { configPrefixes: ["channels.matrix"], noopPrefixes: ["messages.ackReactionScope"] },
   lifecycle: {
-    // channels remove loads the setup plugin; a removed account must not hand its cached
-    // login to a later account with the same id.
     onAccountRemoved: async ({ accountId }: { accountId: string }) => {
       const { clearMatrixCredentials } = await import("./matrix/credentials.js");
       await clearMatrixCredentials(process.env, accountId);
