@@ -1,10 +1,10 @@
-import type { EngineConnection } from "openclaw/plugin-sdk/database-engine-worker-runtime";
+import type { EngineConnection } from "astroclaw/plugin-sdk/database-engine-worker-runtime";
 import {
   executeSqliteQuerySync,
   executeSqliteQueryTakeFirstSync,
   getNodeSqliteKysely,
   tableExists,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
 import { rekeyMemoryEmbeddingCache } from "./manager-embedding-cache.js";
 import {
   EMBEDDING_REFUSAL_META_KEY,
@@ -38,7 +38,6 @@ export function readMemoryEmbeddingRefusal(database: EngineConnection) {
   return parseMemoryEmbeddingRefusal(row?.value);
 }
 
-/** The refusal describes the endpoint, not index content; null forgets it. */
 export function writeMemoryEmbeddingRefusal(
   database: EngineConnection,
   refusal: MemoryEmbeddingRefusal | null,
@@ -61,7 +60,6 @@ export function writeMemoryEmbeddingRefusal(
   );
 }
 
-/** The publication owner holds one transaction for metadata and its cache namespace. */
 export function upgradeMemoryIndexProviderKey(
   database: EngineConnection,
   { meta, providerKey }: { meta: MemoryIndexMeta; providerKey: string },
