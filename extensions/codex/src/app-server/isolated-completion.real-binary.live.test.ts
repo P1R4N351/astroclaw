@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { withTempDir } from "openclaw/plugin-sdk/test-env";
+import { withTempDir } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runBoundedCodexAppServerTurn } from "./bounded-turn.js";
 import type { CodexModelListResponse } from "./protocol.js";
@@ -93,7 +93,6 @@ describeLive("Codex isolated completion real-binary structured output", () => {
               text_elements: [],
             },
           ],
-          // Valid JSON Schema, but broader than Codex's native strict subset.
           outputSchema: {
             type: "object",
             properties: { answer: { type: "string" } },
