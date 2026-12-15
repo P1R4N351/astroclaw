@@ -1,6 +1,6 @@
-import { embeddedAgentLog } from "openclaw/plugin-sdk/agent-harness-runtime";
-import { redactSensitiveText } from "openclaw/plugin-sdk/logging-core";
-import { sanitizeTerminalText } from "openclaw/plugin-sdk/text-chunking";
+import { embeddedAgentLog } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { redactSensitiveText } from "astroclaw/plugin-sdk/logging-core";
+import { sanitizeTerminalText } from "astroclaw/plugin-sdk/text-chunking";
 import type { EmbeddedRunAttemptResult } from "./attempt-terminal.js";
 import { unknownItemStatus } from "./event-projector-items.js";
 import {
@@ -82,8 +82,6 @@ export class CodexProjectionDiagnostics {
       return;
     }
     const error = result.lastToolError;
-    // A live qualification capture, not a new terminal classifier. Exclude all
-    // content, free-form errors and model/auth data before crossing the Gateway.
     this.emitLiveDiagnostic({
       phase: "no_answer",
       runId,
