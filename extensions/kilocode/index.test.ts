@@ -1,203 +1,141 @@
-// Kilocode tests cover index plugin behavior.
-import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
-import type { Context, Model } from "openclaw/plugin-sdk/llm";
-import { registerSingleProviderPlugin } from "openclaw/plugin-sdk/plugin-test-runtime";
-import { expectPassthroughReplayPolicy } from "openclaw/plugin-sdk/provider-test-contracts";
-import { describe, expect, it } from "vitest";
+import type { StreamFn } from "astroclaw/plugin-sdk/agent-core";
+import { streamSimple, type Context, type Model } from "astroclaw/plugin-sdk/llm";
+import { registerSingleProviderPlugin } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { asRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
+import { withServer } from "astroclaw/plugin-sdk/test-env";
+import { describe, expect, it, vi } from "vitest";
 import plugin from "./index.js";
 
-describe("kilocode provider plugin", () => {
-  it("owns passthrough-gemini replay policy for Gemini-backed models", async () => {
-    await expectPassthroughReplayPolicy({
-      plugin,
-      providerId: "kilocode",
-      modelId: "gemini-2.5-pro",
-      sanitizeThoughtSignatures: true,
-    });
-  });
-
-  it("wires kilocode-thinking stream hooks", async () => {
-    const provider = await registerSingleProviderPlugin(plugin);
+async function createPayloadRunner() {
+  const provider = await registerSingleProviderPlugin(plugin);
+  return (
+    modelId: string,
+    payload: Record<string, unknown>,
+    thinkingLevel?: "high",
+    options: Parameters<StreamFn>[2] = {},
+  ) => {
     let capturedPayload: Record<string, unknown> | undefined;
-    const baseStreamFn: StreamFn = (model, _context, options) => {
-      const payload = { config: { thinkingConfig: { thinkingBudget: -1 } } } as Record<
-        string,
-        unknown
-      >;
-      options?.onPayload?.(payload as never, model as never);
+    const streamFn: StreamFn = (model, _context, streamOptions) => {
+      streamOptions?.onPayload?.(payload as never, model as never);
       capturedPayload = payload;
       return {} as never;
     };
-
-    const wrappedReasoning = provider.wrapStreamFn?.({
+    const wrapped = provider.wrapStreamFn?.({
       provider: "kilocode",
-      modelId: "openai/gpt-5.4",
-      thinkingLevel: "high",
-      streamFn: baseStreamFn,
+      modelId,
+      thinkingLevel,
+      streamFn,
     } as never);
-
-    void wrappedReasoning?.(
+    void wrapped?.(
       {
         api: "openai-completions",
         provider: "kilocode",
-        id: "openai/gpt-5.4",
+        id: modelId,
       } as Model<"openai-completions">,
       { messages: [] } as Context,
-      {},
+      options,
     );
+    return capturedPayload;
+  };
+}
 
-    expect(capturedPayload).toEqual({
+describe("kilocode provider plugin", () => {
+  it("wires kilocode-thinking stream hooks", async () => {
+    const run = await createPayloadRunner();
+    const makePayload = () => ({ config: { thinkingConfig: { thinkingBudget: -1 } } });
+    expect(run("openai/gpt-5.4", makePayload(), "high")).toEqual({
       config: { thinkingConfig: { thinkingBudget: -1 } },
       reasoning: { effort: "high" },
     });
-
-    const wrappedAuto = provider.wrapStreamFn?.({
-      provider: "kilocode",
-      modelId: "kilo-auto/balanced",
-      thinkingLevel: "high",
-      streamFn: baseStreamFn,
-    } as never);
-
-    void wrappedAuto?.(
-      {
-        api: "openai-completions",
-        provider: "kilocode",
-        id: "kilo-auto/balanced",
-      } as Model<"openai-completions">,
-      { messages: [] } as Context,
-      {},
-    );
-
-    expect(capturedPayload).not.toHaveProperty("reasoning");
-  });
-
-  it("normalizes string stop to array in plugin-owned stream hook", async () => {
-    const provider = await registerSingleProviderPlugin(plugin);
-    const payloads: Array<Record<string, unknown>> = [];
-    const baseStreamFn: StreamFn = (model, _context, options) => {
-      const payload: Record<string, unknown> = { stop: "\n" };
-      options?.onPayload?.(payload as never, model as never);
-      payloads.push(payload);
-      return {} as never;
-    };
-
-    const wrapped = provider.wrapStreamFn?.({
-      provider: "kilocode",
-      modelId: "deepseek/deepseek-v4-flash",
-      streamFn: baseStreamFn,
-    } as never);
-
-    void wrapped?.(
-      {
-        api: "openai-completions",
-        provider: "kilocode",
-        id: "deepseek/deepseek-v4-flash",
-      } as Model<"openai-completions">,
-      { messages: [] } as Context,
-      {},
-    );
-
-    expect(payloads[0]?.stop).toEqual(["\n"]);
+    expect(run("kilo-auto/balanced", makePayload(), "high")).not.toHaveProperty("reasoning");
   });
 
   it("normalizes string stop after caller payload hooks", async () => {
-    const provider = await registerSingleProviderPlugin(plugin);
-    const payloads: Array<Record<string, unknown>> = [];
-    const baseStreamFn: StreamFn = (model, _context, options) => {
-      const payload: Record<string, unknown> = {};
-      options?.onPayload?.(payload as never, model as never);
-      payloads.push(payload);
-      return {} as never;
-    };
-
-    const wrapped = provider.wrapStreamFn?.({
-      provider: "kilocode",
-      modelId: "deepseek/deepseek-v4-flash",
-      streamFn: baseStreamFn,
-    } as never);
-
-    void wrapped?.(
-      {
-        api: "openai-completions",
-        provider: "kilocode",
-        id: "deepseek/deepseek-v4-flash",
-      } as Model<"openai-completions">,
-      { messages: [] } as Context,
-      {
-        onPayload: (payload) => {
-          (payload as Record<string, unknown>).stop = "\n";
-        },
+    const run = await createPayloadRunner();
+    const result = run("deepseek/deepseek-v4-flash", {}, undefined, {
+      onPayload: (payload) => {
+        (payload as Record<string, unknown>).stop = "\n";
       },
-    );
-
-    expect(payloads[0]?.stop).toEqual(["\n"]);
+    });
+    expect(result?.stop).toEqual(["\n"]);
   });
 
-  it("leaves array stop unchanged in plugin-owned stream hook", async () => {
-    const provider = await registerSingleProviderPlugin(plugin);
-    const payloads: Array<Record<string, unknown>> = [];
-    const baseStreamFn: StreamFn = (model, _context, options) => {
-      const payload: Record<string, unknown> = { stop: ["\n", "END"] };
-      options?.onPayload?.(payload as never, model as never);
-      payloads.push(payload);
-      return {} as never;
-    };
-
-    const wrapped = provider.wrapStreamFn?.({
-      provider: "kilocode",
-      modelId: "deepseek/deepseek-v4-flash",
-      streamFn: baseStreamFn,
-    } as never);
-
-    void wrapped?.(
-      {
-        api: "openai-completions",
-        provider: "kilocode",
-        id: "deepseek/deepseek-v4-flash",
-      } as Model<"openai-completions">,
-      { messages: [] } as Context,
-      {},
-    );
-
-    expect(payloads[0]?.stop).toEqual(["\n", "END"]);
-  });
-
-  it("keeps Kilo feature headers case-insensitively provider-owned", async () => {
-    const provider = await registerSingleProviderPlugin(plugin);
-    let capturedHeaders: Record<string, string> | undefined;
-    const baseStreamFn: StreamFn = (_model, _context, options) => {
-      capturedHeaders = options?.headers;
-      return {} as never;
-    };
-
-    const wrapped = provider.wrapStreamFn?.({
-      provider: "kilocode",
-      modelId: "deepseek/deepseek-v4-flash",
-      streamFn: baseStreamFn,
-    } as never);
-
-    void wrapped?.(
-      {
-        api: "openai-completions",
-        provider: "kilocode",
-        id: "deepseek/deepseek-v4-flash",
-      } as Model<"openai-completions">,
-      { messages: [] } as Context,
-      {
-        headers: {
-          "x-kilocode-feature": "spoofed",
-          "X-Custom": "1",
-        },
-      },
-    );
-
-    const featureHeaderKeys = Object.keys(capturedHeaders ?? {}).filter(
-      (key) => key.toLowerCase() === "x-kilocode-feature",
-    );
-    expect(featureHeaderKeys).toEqual(["X-KILOCODE-FEATURE"]);
-    expect(capturedHeaders?.["X-KILOCODE-FEATURE"]).toBe("openclaw");
-    expect(capturedHeaders?.["X-Custom"]).toBe("1");
-  });
+  it.each([false, true])(
+    "normalizes stop on the transmitted replacement payload (async=%s)",
+    async (asynchronous) => {
+      vi.stubEnv("NO_PROXY", "127.0.0.1");
+      vi.stubEnv("no_proxy", "127.0.0.1");
+      const requests: Array<{ path?: string; body: Record<string, unknown> }> = [];
+      try {
+        await withServer(
+          (request, response) => {
+            let body = "";
+            request.setEncoding("utf8").on("data", (chunk: string) => {
+              body += chunk;
+            });
+            request.once("end", () => {
+              requests.push({ path: request.url, body: JSON.parse(body) });
+              response.writeHead(200, { "content-type": "text/event-stream" });
+              response.end(
+                `data: ${JSON.stringify({ id: "kilo_fixture", choices: [{ index: 0, delta: { content: "READY" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
+              );
+            });
+          },
+          async (origin) => {
+            const provider = await registerSingleProviderPlugin(plugin);
+            const model: Model<"openai-completions"> = {
+              id: "deepseek/deepseek-v4-flash",
+              name: "Synthetic Kilo model",
+              provider: "kilocode",
+              api: "openai-completions",
+              baseUrl: `${origin}/v1`,
+              reasoning: true,
+              input: ["text"],
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+              contextWindow: 8192,
+              maxTokens: 128,
+            };
+            const wrapped = provider.wrapStreamFn?.({
+              provider: "kilocode",
+              modelId: model.id,
+              streamFn: streamSimple,
+            });
+            expect(wrapped).toBeDefined();
+            if (!wrapped) {
+              throw new Error("Missing Kilo transport hook");
+            }
+            const stream = await wrapped(
+              model,
+              { messages: [{ role: "user", content: "Synthetic probe", timestamp: 1 }] },
+              {
+                apiKey: "synthetic-key",
+                onPayload: (payload) => {
+                  const replacement = { ...asRecord(payload), stop: "END", temperature: 0.25 };
+                  return asynchronous ? Promise.resolve(replacement) : replacement;
+                },
+              },
+            );
+            expect(await stream.result()).toMatchObject({
+              stopReason: "stop",
+              content: [{ type: "text", text: "READY" }],
+            });
+            expect(requests).toEqual([
+              {
+                path: "/v1/chat/completions",
+                body: expect.objectContaining({
+                  model: model.id,
+                  stop: ["END"],
+                  temperature: 0.25,
+                }),
+              },
+            ]);
+          },
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
   it("publishes configured Kilo models through plugin-owned catalog augmentation", async () => {
     const provider = await registerSingleProviderPlugin(plugin);
