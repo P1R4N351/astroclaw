@@ -2,11 +2,11 @@ import type { CopilotClient } from "@github/copilot-sdk";
 import type {
   AgentHarness,
   AgentHarnessModelCatalogParams,
-} from "openclaw/plugin-sdk/agent-harness-runtime";
-import type { ModelCatalogEntry } from "openclaw/plugin-sdk/agent-runtime";
-import { buildTimeoutAbortSignal } from "openclaw/plugin-sdk/extension-shared";
-import { resolveApiKeyForProvider } from "openclaw/plugin-sdk/provider-auth-runtime";
-import { racePromiseWithAbortSignal } from "openclaw/plugin-sdk/time-runtime";
+} from "astroclaw/plugin-sdk/agent-harness-runtime";
+import type { ModelCatalogEntry } from "astroclaw/plugin-sdk/agent-runtime";
+import { buildTimeoutAbortSignal } from "astroclaw/plugin-sdk/extension-shared";
+import { resolveApiKeyForProvider } from "astroclaw/plugin-sdk/provider-auth-runtime";
+import { racePromiseWithAbortSignal } from "astroclaw/plugin-sdk/time-runtime";
 import { resolveCopilotAuth } from "./auth-bridge.js";
 import type { CopilotClientPool, PooledClient } from "./runtime.js";
 
@@ -42,7 +42,6 @@ function toCatalogEntries(result: ModelList, runtime: string): ModelCatalogEntry
     }
     entries.push(entry);
   }
-  // Keep tier selection with the request's execution configuration.
   const fusionAvailable = result.auto?.tiers.some(
     (tier) =>
       tier.status.enabled &&
@@ -104,7 +103,6 @@ export async function loadCopilotModelCatalog(
     }
     const client = handle.client;
     await racePromiseWithAbortSignal(() => client.start(), timeout.signal);
-    // listModels() drops the account's Auto/Fusion descriptors.
     const result = await racePromiseWithAbortSignal(
       () => client.rpc.models.list({}),
       timeout.signal,
@@ -122,7 +120,6 @@ export async function loadCopilotModelCatalog(
       ],
     };
   } catch {
-    // This inventory belongs to GitHub Copilot even when the runtime also serves BYOK models.
     return { entries: [], outcomes: [{ provider: "github-copilot", status: "unavailable" }] };
   } finally {
     timeout.cleanup();
