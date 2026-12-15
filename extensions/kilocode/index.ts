@@ -1,20 +1,20 @@
-import { readConfiguredProviderCatalogEntries } from "openclaw/plugin-sdk/provider-catalog-shared";
-import { defineSingleProviderPluginEntry } from "openclaw/plugin-sdk/provider-entry";
-import { resolveProviderRequestHeaders } from "openclaw/plugin-sdk/provider-http";
+import { readConfiguredProviderCatalogEntries } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
+import { resolveProviderRequestHeaders } from "astroclaw/plugin-sdk/provider-http";
 import {
   buildProviderReplayFamilyHooks,
   isProxyReasoningUnsupportedModelHint,
-} from "openclaw/plugin-sdk/provider-model-shared";
+} from "astroclaw/plugin-sdk/provider-model-shared";
 import {
   normalizeOpenAICompatibleReasoningPayload,
   wrapProviderPayloadHook,
-} from "openclaw/plugin-sdk/provider-stream-shared";
+} from "astroclaw/plugin-sdk/provider-stream-shared";
 import {
   asOptionalRecord,
   normalizeOptionalLowercaseString,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
-import manifest from "./astroclaw.plugin.json" with { type: "json" };
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { applyKilocodeConfig, KILOCODE_DEFAULT_MODEL_REF } from "./onboard.js";
+import manifest from "./astroclaw.plugin.json" with { type: "json" };
 import { buildKilocodeProvider, buildKilocodeProviderWithDiscovery } from "./provider-catalog.js";
 
 const PROVIDER_ID = "kilocode";
@@ -85,7 +85,6 @@ export default defineSingleProviderPluginEntry({
             (payload) => {
               const payloadObj = asOptionalRecord(payload);
               if (payloadObj) {
-                // Caller hooks can override thinking defaults; stop normalization runs afterward.
                 normalizeOpenAICompatibleReasoningPayload(payloadObj, thinkingLevel);
               }
             },
