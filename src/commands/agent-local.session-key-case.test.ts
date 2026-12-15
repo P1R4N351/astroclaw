@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { withServer } from "openclaw/plugin-sdk/test-env";
+import { withServer } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it, vi } from "vitest";
 import { useAutoCleanupTempDirTracker } from "../../test/helpers/temp-dir.js";
 import { resetConfigRuntimeState } from "../config/runtime-snapshot.js";
@@ -20,8 +20,6 @@ const tempDirs = useAutoCleanupTempDirTracker((cleanup) =>
   }),
 );
 
-// A cold turn reaches the provider in about 20 s under load; a nested session claim that waits on
-// its own outer turn never settles, so the race turns that hang into a bounded failure.
 async function runLocalTurn(sessionKey: string) {
   const timeout = new AbortController();
   try {
@@ -109,7 +107,6 @@ it.each([
         sessionIds.add(result.meta.agentMeta?.sessionId);
       }
       expect(requests).toBe(sessionKeys.length);
-      // Peers that differ only by case keep separate sessions.
       expect(sessionIds.size).toBe(sessionKeys.length);
     },
   );
