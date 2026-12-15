@@ -1,9 +1,9 @@
+import type { Message } from "grammy/types";
 import type { PluginStateKeyedStore } from "astroclaw/plugin-sdk/plugin-state-runtime";
 import {
   importPluginStateEntriesForDoctorForTests,
   resetPluginStateStoreForTests,
 } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
-import type { Message } from "grammy/types";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   resolveTelegramMessageCachePersistentScopeKey,
@@ -94,6 +94,19 @@ describe("telegram message cache", () => {
   beforeEach(() => {
     store = fixture.store<PersistedValue>();
     cache = createTelegramMessageCache();
+  });
+
+  it("keeps a same-second caption edit across restart and replay of the original", async () => {
+    const original = message(8, "Ada", { caption: "Old", photo: photo("photo-1") });
+    const edited = (caption: string) =>
+      message(8, "Ada", { caption, photo: photo("photo-1"), edit_date: original.date });
+    await store.register(key("8"), { version: 1, sourceMessage: original, historyEligible: true });
+    expect((await reloadGet("8"))?.body).toBe("Old");
+    await record(edited("New"), { editUpdateId: 12 });
+    reopen(true);
+    await record(edited("Earlier"), { editUpdateId: 11 });
+    await record(original);
+    expect((await get("8"))?.body).toBe("New");
   });
 
   it("persists resolved media with its source message and drops it when the media changes", async () => {
