@@ -1,10 +1,10 @@
-import { runCommandBuffered } from "openclaw/plugin-sdk/process-runtime";
+import { runCommandBuffered } from "astroclaw/plugin-sdk/process-runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanBeamCandidate, type BeamCleanCandidate } from "./cleaner.js";
 
 const resolveExecutable = vi.fn<() => Promise<string>>();
-vi.mock("openclaw/plugin-sdk/process-runtime", async (load) => {
-  const actual = await load<typeof import("openclaw/plugin-sdk/process-runtime")>();
+vi.mock("astroclaw/plugin-sdk/process-runtime", async (load) => {
+  const actual = await load<typeof import("astroclaw/plugin-sdk/process-runtime")>();
   return { ...actual, runCommandBuffered: vi.fn(actual.runCommandBuffered) };
 });
 
@@ -33,11 +33,9 @@ const snapshot =
     2,
   ) + "\n";
 
-// Substitute only the process entrypoint; stdin, byte caps, cancellation and
-// exit handling use the production SDK's subprocess runner on every platform.
 async function fixture(body: string) {
-  const actual = await vi.importActual<typeof import("openclaw/plugin-sdk/process-runtime")>(
-    "openclaw/plugin-sdk/process-runtime",
+  const actual = await vi.importActual<typeof import("astroclaw/plugin-sdk/process-runtime")>(
+    "astroclaw/plugin-sdk/process-runtime",
   );
   resolveExecutable.mockResolvedValue(process.execPath);
   vi.mocked(runCommandBuffered).mockImplementation(([exe, ...args], options) => {
@@ -56,8 +54,8 @@ describe("packaged Beam cleaner", () => {
     "cleans a selected conversation using the installed and verified native package",
     async () => {
       const { createBeamExecutableResolver } = await import("./executable.js");
-      const runtime = await vi.importActual<typeof import("openclaw/plugin-sdk/process-runtime")>(
-        "openclaw/plugin-sdk/process-runtime",
+      const runtime = await vi.importActual<typeof import("astroclaw/plugin-sdk/process-runtime")>(
+        "astroclaw/plugin-sdk/process-runtime",
       );
       vi.mocked(runCommandBuffered).mockImplementation(runtime.runCommandBuffered);
       const { raw, packet } = await cleanBeamCandidate(
