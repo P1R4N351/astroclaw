@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { z } from "zod";
 
 type NativeSubagentHistoryConnectionBinding = {
@@ -17,7 +17,6 @@ export const codexNativeSubagentHistoryOwnerSchema = z.object({
 });
 export type CodexNativeSubagentHistoryOwner = z.infer<typeof codexNativeSubagentHistoryOwnerSchema>;
 
-/** Automatic recovery may follow native rotation only within the same host lifecycle and connection. */
 export function matchesCodexNativeSubagentHistoryOwner(
   stored: CodexNativeSubagentHistoryOwner,
   current: CodexNativeSubagentHistoryOwner,
