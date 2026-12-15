@@ -1,4 +1,3 @@
-// Canonical configured-channel enumeration for doctor flows with intentionally distinct policies.
 import { normalizeOptionalLowercaseString } from "@astroclaw/normalization-core/string-coerce";
 import { isChannelConfigMetadataKey } from "../../../channels/config-metadata.js";
 import {
@@ -6,7 +5,7 @@ import {
   listExplicitlyDisabledChannelIdsForConfig,
   listPotentialConfiguredChannelPresenceSignals,
 } from "../../../channels/config-presence.js";
-import type { OpenClawConfig } from "../../../config/types.astroclaw.js";
+import type { OpenClawConfig } from "../../../config/types.openclaw.js";
 import { isRecord } from "../../../utils.js";
 
 type ConfiguredChannelEntryPolicy = "raw" | "enabled" | "meaningful" | "enabled-or-meaningful";
@@ -22,20 +21,23 @@ type DoctorConfiguredChannelIdOptions = {
   sort?: "codepoint" | "locale";
 };
 
-function includesConfigEntry(value: unknown, policy: ConfiguredChannelEntryPolicy): boolean {
+function includesConfigEntry(
+  value: unknown,
+  policy: ConfiguredChannelEntryPolicy,
+  channelId: string,
+): boolean {
   if (policy === "raw") {
     return true;
   }
   if (policy === "enabled") {
     return !isRecord(value) || value.enabled !== false;
   }
-  const meaningful = hasMeaningfulChannelConfig(value);
+  const meaningful = hasMeaningfulChannelConfig(value, channelId);
   return policy === "meaningful"
     ? meaningful
     : (isRecord(value) && value.enabled === true) || meaningful;
 }
 
-/** Lists configured channel ids while leaving caller-specific activation policy at the caller. */
 export function listDoctorConfiguredChannelIds(
   config: unknown,
   options: DoctorConfiguredChannelIdOptions,
@@ -66,7 +68,7 @@ export function listDoctorConfiguredChannelIds(
   const channels = isRecord(root.channels) ? root.channels : null;
   if (channels) {
     for (const [channelId, entry] of Object.entries(channels)) {
-      if (includesConfigEntry(entry, options.configEntryPolicy)) {
+      if (includesConfigEntry(entry, options.configEntryPolicy, channelId)) {
         add(channelId);
       }
     }
