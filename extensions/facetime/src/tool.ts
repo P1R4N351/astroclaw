@@ -1,7 +1,7 @@
-import { stringEnum } from "openclaw/plugin-sdk/channel-actions";
-import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
-import { asRecord, normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
-import { jsonResult as json } from "openclaw/plugin-sdk/tool-results";
+import { stringEnum } from "astroclaw/plugin-sdk/channel-actions";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/error-runtime";
+import { asRecord, normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
+import { jsonResult as json } from "astroclaw/plugin-sdk/tool-results";
 import { Type } from "typebox";
 import type { FaceTimeRuntime, FaceTimeRuntimeStatus } from "./runtime.js";
 import type { FaceTimeStaticStatus } from "./static-status.js";
@@ -41,7 +41,6 @@ export function resolveFaceTimeToolApproval(input: unknown) {
       title: "Place FaceTime call",
       description: `Place a ${mode} FaceTime call to ${handle}.`,
       severity: "warning" as const,
-      // A phone call is never safe to approve durably. Bind consent to this invocation.
       allowedDecisions,
       timeoutMs: 120_000,
     },
