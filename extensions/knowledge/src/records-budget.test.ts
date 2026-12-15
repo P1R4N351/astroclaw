@@ -4,14 +4,12 @@ import { contract } from "./contract.js";
 import { hostJsonBoundary } from "./host-json-test-support.js";
 import type { LoadedRecord } from "./model.js";
 import { SampleVault } from "./vault.js";
-// Exercise the host's actual boundary through the SDK, not a copy of our budget helper.
 const isHostJson = hostJsonBoundary();
 it("real host JSON boundary is checked", async () => {
   expect(await isHostJson({ ok: true })).toBe(true);
   expect(await isHostJson({ text: "x".repeat(2 * 1024 * 1024) })).toBe(false);
 });
 
-// Synthetic evidence entries; a quote adds payload bytes.
 const evidenceList = (count: number, quote = "") =>
   Array.from({ length: count }, () => ({
     path: "sources/sample.txt",
@@ -25,19 +23,16 @@ async function fixture(count: any, evidenceCount: any, body: any, quote = "") {
     data = await vault.scan();
   const template = data.records.find((r) => r.id === "sample_claim_pilot");
   const evidence = evidenceList(evidenceCount, quote);
-  const claims = Array.from(
-    { length: count },
-    (_, i): LoadedRecord => ({
-      ...template!,
-      id: i === 0 ? template!.id : `claim_${String(i).padStart(3, "0")}`,
-      title: `Claim ${i}`,
-      body,
-      metadata: {
-        ...template!.metadata,
-        attribution_confidence: { level: "medium", basis: "Synthetic attribution", evidence },
-      },
-    }),
-  );
+  const claims = Array.from({ length: count }, (_, i): LoadedRecord => ({
+    ...template!,
+    id: i === 0 ? template!.id : `claim_${String(i).padStart(3, "0")}`,
+    title: `Claim ${i}`,
+    body,
+    metadata: {
+      ...template!.metadata,
+      attribution_confidence: { level: "medium", basis: "Synthetic attribution", evidence },
+    },
+  }));
   data.records = [...data.records.filter((r) => r.kind !== "claim"), ...claims];
   let scans = 0;
   vault.scan = async () => {
@@ -47,7 +42,7 @@ async function fixture(count: any, evidenceCount: any, body: any, quote = "") {
   return { vault, data, claims, scans: () => scans };
 }
 async function valid(result: any) {
-  expect(Check(contract.operations.records.output, result), "records contract").toBeTruthy();
+  expect(Check(contract.operations.records_detail.output, result), "records contract").toBeTruthy();
   expect(await isHostJson(result), "actual host nested-value and byte limits").toBeTruthy();
   return result;
 }
