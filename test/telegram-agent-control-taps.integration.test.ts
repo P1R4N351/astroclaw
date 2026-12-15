@@ -1,17 +1,16 @@
-// Root-owned integration: core's message-action runner in front of the public Telegram plugin.
 import { createServer } from "node:http";
 import {
   createEmptyPluginRegistry,
   createTestRegistry,
   resetPluginRuntimeStateForTest,
   setActivePluginRegistry,
-} from "openclaw/plugin-sdk/channel-test-helpers";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+} from "astroclaw/plugin-sdk/channel-test-helpers";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   closeOpenClawAgentDatabasesForTest,
   closeOpenClawStateDatabaseForTest,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { withStateDirEnv } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { withStateDirEnv } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, expect, it } from "vitest";
 import { telegramPlugin } from "../extensions/telegram/api.js";
 import { runMessageAction } from "../src/infra/outbound/message-action-runner.js";
@@ -30,7 +29,6 @@ const presentation = (value: string) => ({
       type: "buttons",
       buttons: [
         { label: "Typed", action: { type: "callback", value } },
-        // Legacy values keep their 64-byte budget minus the 2-byte mark.
         { label: "Legacy", value: "x".repeat(62) },
       ],
     },
@@ -65,7 +63,6 @@ it("sends message-action callbacks with the agent mark on the send and edit path
       channels: { telegram: { botToken: "123456:agent-controls", apiRoot: botApi.url } },
     } satisfies OpenClawConfig;
     await withStateDirEnv("openclaw-telegram-agent-controls-", async () => {
-      // Core-forced delivery (the queue-persistence path) skips Telegram's prepareSendPayload hook.
       await runMessageAction({
         cfg,
         action: "send",
