@@ -5,8 +5,8 @@ import {
   openNodeSqliteDatabase,
   tableExists,
   type SqliteWorkerBackend,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { z } from "zod";
 import type { QaExecutionIdentityStorageOperations } from "./execution-identity-storage-inspection.js";
 
@@ -18,7 +18,6 @@ type QaExecutionIdentityDatabase = {
 
 const nativeRunSchema = z.preprocess(
   (stored) => {
-    // Private completions are wrapped so released readers cannot deliver them publicly.
     const parentCompletion = asOptionalRecord(asOptionalRecord(stored)?.parentCompletion);
     return parentCompletion?.completionTarget === "parent" ? parentCompletion : stored;
   },
