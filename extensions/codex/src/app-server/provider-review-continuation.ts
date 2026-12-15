@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { AgentHarnessAttemptParamsV2 } from "openclaw/plugin-sdk/agent-harness-runtime";
+import type { AgentHarnessAttemptParamsV2 } from "astroclaw/plugin-sdk/agent-harness-runtime";
 import type { CodexAppServerClient } from "./client.js";
 import { readCodexProviderRefusal } from "./event-projector-values.js";
 import { isJsonObject, type CodexTurnStartParams } from "./protocol.js";
@@ -8,7 +8,6 @@ type ProviderReviewAcknowledgment = NonNullable<
   AgentHarnessAttemptParamsV2["providerReviewAcknowledgment"]
 >;
 
-/** Reconcile the acknowledged failure with the native thread immediately before turn/start. */
 export async function prepareCodexProviderReviewContinuation(params: {
   acknowledgment?: ProviderReviewAcknowledgment;
   client: Pick<CodexAppServerClient, "request" | "addNotificationHandler">;
@@ -110,7 +109,6 @@ export async function prepareCodexProviderReviewContinuation(params: {
       (latest.threadId !== undefined && latest.threadId !== params.turnStartParams.threadId) ||
       latest.status !== "failed" ||
       refusal?.category !== "misalignment" ||
-      // Durable Codex turn pages omit findings; supplied replacement findings must still match.
       (latest.error?.misalignment != null && !isDeepStrictEqual(refusal.review, review.review))
     ) {
       throw new Error("The native provider review changed; refresh the findings before continuing");
