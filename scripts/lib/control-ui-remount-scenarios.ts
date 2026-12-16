@@ -44,7 +44,6 @@ async function agentPanelReady(page: Page, panel: AgentsPanel) {
   await frames(page);
 }
 
-/** Dynamic route identities complement the all-route matrix and existing panel actions. */
 export function createEngineRemountScenarios(): EngineScenario[] {
   const source = createEnginePageScenarios().find((entry) => entry.id === "page-agents-visit");
   assert(source?.fixtureOverrides, "Missing broad Agents page fixture");
@@ -52,21 +51,19 @@ export function createEngineRemountScenarios(): EngineScenario[] {
   const scenarios: EngineScenario[] = panels.flatMap((from) =>
     panels
       .filter((to) => to !== from)
-      .map(
-        (to): EngineScenario => ({
-          id: `remount-agent-${from}-to-${to}`,
-          explicitOnly: true,
-          route: pathForAgentPanel("main", from),
-          fixtureOverrides,
-          expected: `Agent ${from} to ${to} retains the page owner while replacing its panel.`,
-          prepare: (page) => agentPanelReady(page, from),
-          run: async (page) => {
-            await visit(page, "agents", pathForAgentPanel("main", to));
-            await agentPanelReady(page, to);
-            return { panelTransitions: 1 };
-          },
-        }),
-      ),
+      .map((to): EngineScenario => ({
+        id: `remount-agent-${from}-to-${to}`,
+        explicitOnly: true,
+        route: pathForAgentPanel("main", from),
+        fixtureOverrides,
+        expected: `Agent ${from} to ${to} retains the page owner while replacing its panel.`,
+        prepare: (page) => agentPanelReady(page, from),
+        run: async (page) => {
+          await visit(page, "agents", pathForAgentPanel("main", to));
+          await agentPanelReady(page, to);
+          return { panelTransitions: 1 };
+        },
+      })),
   );
 
   const historyPairs: Array<{
