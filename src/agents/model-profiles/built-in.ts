@@ -20,6 +20,7 @@ import {
 import { AMAZON_BEDROCK_CLAUDE_MODEL_PROFILE } from "./amazon-bedrock-claude-cache.generated.js";
 import { ANTHROPIC_HAIKU_55_MODEL_PROFILE } from "./anthropic-haiku-5-5.generated.js";
 import { ANTHROPIC_OPUS_55_MODEL_PROFILE } from "./anthropic-opus-5-5.generated.js";
+import { ANTHROPIC_OPUS_SONNET_5_MODEL_PROFILE } from "./anthropic-opus-sonnet-5.generated.js";
 import { ANTHROPIC_SONNET_55_MODEL_PROFILE } from "./anthropic-sonnet-5-5.generated.js";
 import { BASE_MODEL_PROFILE_YAML } from "./base.generated.js";
 import { DEEPINFRA_ANTHROPIC_MODEL_PROFILE } from "./deepinfra-anthropic.generated.js";
@@ -41,6 +42,7 @@ import { QWEN_TOKEN_PLAN_GLM_5_1_MODEL_PROFILE } from "./qwen-token-plan-glm-5-1
 import { QWEN_TOKEN_PLAN_GLM_5_2_MODEL_PROFILE } from "./qwen-token-plan-glm-5-2.generated.js";
 import { QWEN_TOKEN_PLAN_GLM_5_MODEL_PROFILE } from "./qwen-token-plan-glm-5.generated.js";
 import { QWEN_TOKEN_PLAN_QWEN_38_FLASH_MODEL_PROFILE } from "./qwen-token-plan-qwen-3-8-flash.generated.js";
+import { QWEN_TOKEN_PLAN_QWEN_4_MAX_MODEL_PROFILE } from "./qwen-token-plan-qwen-4-max.generated.js";
 import { QWEN_TOKEN_PLAN_THINKING_ONLY_MODEL_PROFILE } from "./qwen-token-plan-thinking-only.generated.js";
 import { VLLM_NEMOTRON_3_SUPER_MODEL_PROFILE } from "./vllm-nemotron-3-super.generated.js";
 import { ZAI_GLM_52_MODEL_PROFILE } from "./zai-glm-5-2.generated.js";
@@ -61,6 +63,7 @@ const hostBindings: readonly HostBinding[] = [
   [ANTHROPIC_SONNET_55_MODEL_PROFILE, { classId: "openclaw:anthropic-sonnet-5-5" }],
   [AMAZON_BEDROCK_CLAUDE_MODEL_PROFILE, { classId: "openclaw:amazon-bedrock-claude-cache" }],
   [ANTHROPIC_HAIKU_55_MODEL_PROFILE, { classId: "openclaw:anthropic-haiku-5-5" }],
+  [ANTHROPIC_OPUS_SONNET_5_MODEL_PROFILE, { classId: "openclaw:anthropic-opus-sonnet-5" }],
   [MINIMAX_M31_FLASH_MODEL_PROFILE, { canonicalModelId: "MiniMax-M3.1-Flash" }],
   [ZAI_GLM_52_MODEL_PROFILE, { canonicalModelId: "glm-5.2" }],
   [DEEPINFRA_ANTHROPIC_MODEL_PROFILE, { classId: "openclaw:deepinfra-anthropic" }],
@@ -71,6 +74,7 @@ const hostBindings: readonly HostBinding[] = [
   [QWEN_38_MAX_MODEL_PROFILE, { canonicalModelId: "qwen3.8-max" }],
   [QWEN_TOKEN_PLAN_GLM_5_1_MODEL_PROFILE, { canonicalModelId: "glm-5.1" }],
   [QWEN_4_MAX_MODEL_PROFILE, { canonicalModelId: "qwen4-max" }],
+  [QWEN_TOKEN_PLAN_QWEN_4_MAX_MODEL_PROFILE, { canonicalModelId: "qwen4-max" }],
   [
     QWEN_TOKEN_PLAN_THINKING_ONLY_MODEL_PROFILE,
     { classId: "openclaw:qwen-token-plan-thinking-only" },
