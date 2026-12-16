@@ -1,11 +1,11 @@
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import {
   createNonExitingRuntimeEnv,
   createPluginRecord,
   createPluginRegistry,
   createPluginRuntimeMock,
   disposePluginRegistryInstances,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { expect, it, onTestFinished, vi } from "vitest";
 import setupEntry from "../setup-entry.js";
 import { zalouserPlugin } from "./channel.js";
@@ -20,8 +20,6 @@ const saveCredentialsMock = vi.hoisted(() =>
     },
   ),
 );
-// Only authentication/storage I/O is replaced. Registration, scoped runtime slots,
-// channel call admission, cache reads, and instance retirement are production code.
 vi.mock("./zca-client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./zca-client.js")>()),
   createZalo: createZaloMock,
@@ -184,8 +182,6 @@ it.each(["factory", "event"] as const)(
       );
       await first.close();
 
-      // A fresh managed replacement and a standalone caller must still be able
-      // to complete QR login while the old SDK work is suspended.
       const owner = phase === "factory" ? "qr-replacement" : "qr-standalone";
       if (phase === "factory") {
         current = register(owner);
