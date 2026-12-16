@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import type { Model } from "openclaw/plugin-sdk/llm";
-import { streamSimple } from "openclaw/plugin-sdk/llm";
+import type { Model } from "astroclaw/plugin-sdk/llm";
+import { streamSimple } from "astroclaw/plugin-sdk/llm";
 import {
   createRuntimeEnv,
   registerSingleProviderPlugin,
   resolveProviderPluginChoice,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
-import { resolveAgentModelPrimaryValue } from "openclaw/plugin-sdk/provider-onboard";
-import { buildOpenAICompletionsParams } from "openclaw/plugin-sdk/provider-transport-runtime";
-import * as ssrfRuntime from "openclaw/plugin-sdk/ssrf-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { resolveAgentModelPrimaryValue } from "astroclaw/plugin-sdk/provider-onboard";
+import { buildOpenAICompletionsParams } from "astroclaw/plugin-sdk/provider-transport-runtime";
+import * as ssrfRuntime from "astroclaw/plugin-sdk/ssrf-runtime";
 import { expect, it, vi } from "vitest";
 import { runSingleProviderCatalog } from "../test-support/provider-model-test-helpers.js";
 import plugin from "./index.js";
@@ -237,7 +237,6 @@ it("routes a streaming tool call to the Particle endpoint with bearer auth and p
 });
 
 it("lists the account's models, folding Particle-1's listed id onto its catalog row", async () => {
-  // Shape of GET https://api.particle.ai/v1/models (2026-10-30): prefixed ids, each listed twice.
   const listed = [
     "deepseek-ai/deepseek-v41-flash-1017",
     "particle-ai/particle-1",
