@@ -1,15 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Root } from "@openclaw/fs-safe";
+import { sameFileIdentity, statRegularFileSync } from "@openclaw/fs-safe/advanced";
 import { getFsSafeNativeConfig } from "@openclaw/fs-safe/config";
-import { FsSafeError } from "@openclaw/fs-safe/errors";
+import { FsSafeError, isNoReplaceUnsupported } from "@openclaw/fs-safe/errors";
 import {
   pinDirectory,
   publishFileExclusive,
   requireDirectorySync,
   type PinnedDirectory,
 } from "./directory-durability.js";
-import { hasErrnoCode } from "./errno.js";
+import { hasErrnoCode, isErrno } from "./errno.js";
 
 type MigrationMoveRoot = Pick<
   Root,
@@ -63,8 +64,8 @@ async function pinMoveParent(root: MigrationMoveRoot, from: string): Promise<Pin
     const admitted = await root.stat(relativePath);
     if (
       !admitted.isDirectory ||
-      admitted.dev !== parent.receipt.identity.dev ||
-      admitted.ino !== parent.receipt.identity.ino
+      !admitted.exactIdentity ||
+      !sameFileIdentity(admitted.exactIdentity, parent.receipt.exactIdentity)
     ) {
       throw new FsSafeError("path-mismatch", "legacy migration source parent changed");
     }
@@ -81,24 +82,44 @@ export async function moveLegacyMigrationFileNoReplace(
   to: string,
 ): Promise<void> {
   try {
-    await root.move(from, to);
+    await root.move(from, to, {
+      assertBeforeMutation: () => {
+        let source;
+        try {
+          source = statRegularFileSync(path.resolve(root.rootReal, from));
+        } catch (cause) {
+          if (isErrno(cause)) {
+            throw cause;
+          }
+          throw new FsSafeError("invalid-path", "legacy migration move requires a regular file", {
+            cause,
+          });
+        }
+        if (source.missing) {
+          throw new FsSafeError("not-found", "legacy migration source no longer exists");
+        }
+      },
+    });
     return;
   } catch (error) {
-    // The portable publisher cannot revalidate mutation-specific Root policies.
+    if (getFsSafeNativeConfig().mode === "require") {
+      throw error;
+    }
+    if (isNoReplaceUnsupported(error)) {
+      throw new LegacyMigrationMoveUnavailableError(
+        path.resolve(root.rootReal, from),
+        error.code,
+        error,
+      );
+    }
     if (
       !(error instanceof FsSafeError) ||
       error.code !== "helper-unavailable" ||
-      getFsSafeNativeConfig().mode === "require" ||
+      error.message !== "native fs-safe helper is unavailable" ||
       path.dirname(from) !== path.dirname(to) ||
       root.defaults.assertBeforeMutation ||
       root.defaults.denyMutations ||
-      root.defaults.mutationSymlinks ||
-      (error.cause !== undefined &&
-        // fs-safe reports loader failures before native admission or dispatch.
-        error.message !== "native fs-safe helper is unavailable" &&
-        !["EINVAL", "ENOSYS", "ENOTSUP", "EOPNOTSUPP"].some((code) =>
-          hasErrnoCode(error.cause, code),
-        ))
+      root.defaults.mutationSymlinks
     ) {
       throw error;
     }
@@ -109,7 +130,6 @@ export async function moveLegacyMigrationFileNoReplace(
     const targetPath = path.join(parent.receipt.realPath, path.basename(to));
     let identity: fs.BigIntStats;
     {
-      // Close before unlink: FUSE can retain an open source as a .fuse_hidden hardlink.
       await using opened = await root.open(from, { hardlinks: "reject", symlinks: "reject" });
       identity = fs.fstatSync(opened.handle.fd, { bigint: true });
       await opened.handle.sync();
@@ -120,8 +140,6 @@ export async function moveLegacyMigrationFileNoReplace(
         parentReceipt: parent.receipt,
         strategy: "link-required",
       }).catch((error: unknown) => {
-        // Post-publication failures are wrapped by fs-safe: only pre-publication
-        // errno failures can safely defer without losing the original name.
         const code =
           !(error instanceof FsSafeError) &&
           ["EPERM", "EXDEV", "EMLINK", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"].find((candidate) =>
@@ -143,7 +161,6 @@ export async function moveLegacyMigrationFileNoReplace(
   }
 }
 
-/** Recognize only an exact two-name regular-file publication, never arbitrary hardlinks. */
 export async function inspectLegacyMigrationLinkedMove(
   root: MigrationMoveRoot,
   retained: string,
@@ -169,7 +186,6 @@ export async function inspectLegacyMigrationLinkedMove(
     : undefined;
 }
 
-/** Settle a known interrupted publication while retaining the caller-selected name. */
 export async function recoverLegacyMigrationLinkedMove(
   root: MigrationMoveRoot,
   retained: string,
