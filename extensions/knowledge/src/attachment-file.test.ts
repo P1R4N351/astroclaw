@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, symlink, link } from "node:fs/promises";
 import path from "node:path";
-import type { OpenClawPluginToolFactory } from "openclaw/plugin-sdk/plugin-entry";
+import type { OpenClawPluginToolFactory } from "astroclaw/plugin-sdk/plugin-entry";
 import { expect, it } from "vitest";
 import { ATTACHMENT_CHUNK_BYTES } from "./attachment-contract.js";
 import { attachWorkspaceFile } from "./attachment-file.js";
@@ -17,7 +17,6 @@ import {
 
 const dirs = useTestTempDirs();
 
-// Register the production tool adapter with an isolated store and host workspace.
 async function fixture() {
   const base = dirs.make("knowledge-attach-file-");
   const { root, config } = await createVault(base);
@@ -136,7 +135,6 @@ it("does not finalize changed source bytes or cancelled invocations", async () =
   ).rejects.toThrow("revoked");
 });
 
-// Interrupt after an acknowledged durable chunk, then resume via the public tool.
 it("resumes interrupted durable uploads without changing source bytes or request identity", async () => {
   const f = await fixture();
   const controller = new AbortController();
@@ -174,7 +172,6 @@ it("honors the host-pinned root and retains empty files", async () => {
   );
 });
 
-// Keep the source-change check at the transfer/storage composition boundary.
 it("does not install an original when the source changes after an acknowledged chunk", async () => {
   const f = await fixture();
   const context = { ...toolContext(f.api), tool: f.context };
