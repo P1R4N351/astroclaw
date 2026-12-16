@@ -1,5 +1,5 @@
-import type { AgentHarnessAttemptParamsV2 } from "openclaw/plugin-sdk/agent-harness-runtime";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import type { AgentHarnessAttemptParamsV2 } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { describe, expect, it, vi } from "vitest";
 import type {
   CodexServerNotification,
@@ -43,7 +43,6 @@ function fixture() {
       throw new Error("revoked");
     }
   };
-  // The host's session tests own real issuance and durable comparison.
   const host = {
     read: vi.fn<ProviderReviewAcknowledgment["read"]>(),
     assertRuntime: vi.fn<ProviderReviewAcknowledgment["assertRuntime"]>(),
