@@ -1,69 +1,52 @@
-import { resolveHumanDelayConfig } from "openclaw/plugin-sdk/agent-runtime";
+import { resolveHumanDelayConfig } from "astroclaw/plugin-sdk/agent-runtime";
 import {
+  dispatchChannelInboundTurn,
   hasVisibleInboundReplyDispatch,
   isChannelPartialDeliveryError,
-} from "openclaw/plugin-sdk/channel-inbound";
-import { resolveChannelStreamingBlockEnabled } from "openclaw/plugin-sdk/channel-outbound";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { getAgentScopedMediaLocalRoots } from "openclaw/plugin-sdk/media-runtime";
+  type BuiltChannelInboundEventContext,
+} from "astroclaw/plugin-sdk/channel-inbound";
+import { resolveChannelStreamingBlockEnabled } from "astroclaw/plugin-sdk/channel-outbound";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { getAgentScopedMediaLocalRoots } from "astroclaw/plugin-sdk/media-runtime";
 import {
   PLUGIN_COMMAND_DISPATCH,
   type PluginCommandCatalogDecision,
-} from "openclaw/plugin-sdk/plugin-command-runtime";
-import { resolveChunkMode, resolveTextChunkLimit } from "openclaw/plugin-sdk/reply-chunking";
-import type { ReplyPayload } from "openclaw/plugin-sdk/reply-dispatch-runtime";
-import type { createSubsystemLogger } from "openclaw/plugin-sdk/runtime-env";
-import { logVerbose } from "openclaw/plugin-sdk/runtime-env";
-import { resolveDiscordMaxLinesPerMessage } from "../accounts.js";
-import type {
-  ButtonInteraction,
-  CommandInteraction,
-  StringSelectMenuInteraction,
-} from "../internal/discord.js";
+} from "astroclaw/plugin-sdk/plugin-command-runtime";
+import type { ReplyPayload } from "astroclaw/plugin-sdk/reply-dispatch-runtime";
+import type { ResolvedAgentRoute } from "astroclaw/plugin-sdk/routing";
+import { logVerbose, type createSubsystemLogger } from "astroclaw/plugin-sdk/runtime-env";
+import type { BaseComponentInteraction, CommandInteraction } from "../internal/discord.js";
 import type { DiscordChannelConfigResolved } from "./allow-list.js";
-import type { buildDiscordNativeCommandContext } from "./native-command-context.js";
 import {
   DISCORD_EMPTY_VISIBLE_REPLY_WARNING,
   deliverDiscordInteractionReply,
+  resolveDiscordInteractionReplyOptions,
   safeDiscordInteractionCall,
   settleDiscordInteractionWithoutVisibleReply,
 } from "./native-command-reply.js";
-import { nativeCommandRuntime } from "./native-command.runtime.js";
 import type { DiscordConfig, DiscordDispatchReplyFromConfig } from "./native-command.types.js";
-
-type NativeCommandEffectiveRoute = {
-  accountId: string;
-  agentId: string;
-  sessionKey: string;
-};
-
-type DispatchDiscordNativeAgentReplyResult = {
-  dispatched: boolean;
-  hiddenFinalReply?: ReplyPayload;
-};
 
 export async function dispatchDiscordNativeAgentReply(params: {
   cfg: OpenClawConfig;
   discordConfig: DiscordConfig;
   accountId: string;
-  interaction: CommandInteraction | ButtonInteraction | StringSelectMenuInteraction;
-  ctxPayload: ReturnType<typeof buildDiscordNativeCommandContext>;
-  effectiveRoute: NativeCommandEffectiveRoute;
+  interaction: CommandInteraction | BaseComponentInteraction;
+  ctxPayload: BuiltChannelInboundEventContext;
+  effectiveRoute: Pick<ResolvedAgentRoute, "accountId" | "agentId" | "sessionKey">;
   channelConfig: DiscordChannelConfigResolved | null;
   mediaLocalRoots: ReturnType<typeof getAgentScopedMediaLocalRoots>;
-  preferFollowUp: boolean;
   responseEphemeral?: boolean;
   suppressReplies?: boolean;
   dispatchReplyFromConfig?: DiscordDispatchReplyFromConfig;
   log: ReturnType<typeof createSubsystemLogger>;
   pluginCommandDispatch: PluginCommandCatalogDecision;
-}): Promise<DispatchDiscordNativeAgentReplyResult> {
+}) {
   const blockStreamingEnabled = resolveChannelStreamingBlockEnabled(params.discordConfig);
 
   let didReply = false;
   let finalReplyOutcome: "accepted" | "failed" | "suppressed" | undefined;
   let hiddenFinalReply: ReplyPayload | undefined;
-  const turnResult = await nativeCommandRuntime.dispatchChannelInboundTurn({
+  const turnResult = await dispatchChannelInboundTurn({
     cfg: params.cfg,
     channel: "discord",
     accountId: params.effectiveRoute.accountId,
@@ -91,17 +74,8 @@ export async function dispatchDiscordNativeAgentReply(params: {
               params.ctxPayload.CommandTargetSessionKey ?? params.effectiveRoute.sessionKey,
           },
           mediaLocalRoots: params.mediaLocalRoots,
-          textLimit: resolveTextChunkLimit(params.cfg, "discord", params.accountId, {
-            fallbackLimit: 2000,
-          }),
-          maxLinesPerMessage: resolveDiscordMaxLinesPerMessage({
-            cfg: params.cfg,
-            discordConfig: params.discordConfig,
-            accountId: params.accountId,
-          }),
-          preferFollowUp: params.preferFollowUp || didReply,
+          ...resolveDiscordInteractionReplyOptions(params),
           responseEphemeral: params.responseEphemeral,
-          chunkMode: resolveChunkMode(params.cfg, "discord", params.accountId),
         });
         didReply ||= payloadDelivered;
         return payloadDelivered
@@ -112,7 +86,6 @@ export async function dispatchDiscordNativeAgentReply(params: {
             };
       },
       onDelivered: (payload, info, result) => {
-        // Hidden picker dispatch reuses only a real core final suppressed by this adapter.
         if (
           params.suppressReplies &&
           info.kind === "final" &&
@@ -121,7 +94,6 @@ export async function dispatchDiscordNativeAgentReply(params: {
         ) {
           hiddenFinalReply = payload;
         }
-        // A failed final outweighs later suppression until Discord accepts a final.
         if (
           info.kind === "final" &&
           result?.visibleReplySent !== undefined &&
@@ -133,8 +105,6 @@ export async function dispatchDiscordNativeAgentReply(params: {
       onError: (err, info) => {
         const partialDelivery = isChannelPartialDeliveryError(err);
         if (partialDelivery) {
-          // Preserve failed delivery accounting while preventing an empty fallback from
-          // obscuring the prefix that Discord already accepted for this payload.
           didReply = true;
           logVerbose("discord: interaction reply partially delivered before expiry");
         }
@@ -169,25 +139,16 @@ export async function dispatchDiscordNativeAgentReply(params: {
 
   if (!didReply && shouldSettleWithoutVisibleReply) {
     await settleDiscordInteractionWithoutVisibleReply(params.interaction);
-    return dispatchResult;
-  }
-  if (
-    didReply ||
-    (turnResult.dispatched && hasVisibleInboundReplyDispatch(turnResult.dispatchResult))
+  } else if (
+    !didReply &&
+    !(turnResult.dispatched && hasVisibleInboundReplyDispatch(turnResult.dispatchResult))
   ) {
-    return dispatchResult;
+    await safeDiscordInteractionCall("interaction empty fallback", () =>
+      params.interaction.followUp({
+        content: DISCORD_EMPTY_VISIBLE_REPLY_WARNING,
+        ephemeral: true,
+      }),
+    );
   }
-
-  await safeDiscordInteractionCall("interaction empty fallback", async () => {
-    const payload = {
-      content: DISCORD_EMPTY_VISIBLE_REPLY_WARNING,
-      ephemeral: true,
-    };
-    if (params.preferFollowUp) {
-      await params.interaction.followUp(payload);
-      return;
-    }
-    await params.interaction.reply(payload);
-  });
   return dispatchResult;
 }
