@@ -1,4 +1,4 @@
-import type { WorkerProvider, WorkerLeaseStatus } from "openclaw/plugin-sdk/plugin-entry";
+import type { WorkerProvider, WorkerLeaseStatus } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   crabboxCommandOutput,
   runCrabboxCommand,
@@ -26,7 +26,6 @@ type CrabboxProfile = ReturnType<typeof parseCrabboxProfile>;
 type LeaseHeartbeatContext = LeaseCommandContext &
   Pick<CrabboxProfile, "heartbeatIntervalMs" | "heartbeatTimeoutMs" | "idleTimeout">;
 
-/** Lease observation and retained mutations share one exact context and the provider's lifetime. */
 export function createCrabboxWorkerLeaseLifecycle(options: {
   resolveBinary: ReturnType<typeof createCrabboxWorkerBinaryResolver>["resolve"];
   heartbeats: ReturnType<typeof createCrabboxHeartbeatManager>;
@@ -86,7 +85,6 @@ export function createCrabboxWorkerLeaseLifecycle(options: {
         await heartbeats.stop(context.id);
         return { status: "unknown", ...receipt };
       }
-      // `ready` is an SSH probe; every recognized nonterminal lease remains active.
       heartbeats.start({ ...context, lifetime: inspected.lifetime });
       return { status: "active", sharedHost: false, ...receipt };
     },
@@ -149,8 +147,6 @@ export function createCrabboxWorkerLeaseLifecycle(options: {
         assertCurrent,
       });
       assertCurrent();
-      // Do not trust the mutation reply as completion. A failed/lost reply leaves the
-      // caller-owned operation intact; replay submits those exact same preconditions.
       crabboxCommandOutput(operation.action, { ...result, stdout: "" });
       const after = await inspectWithContext({ ...context, signal });
       assertCurrent();
