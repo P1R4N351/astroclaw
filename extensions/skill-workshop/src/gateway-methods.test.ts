@@ -1,8 +1,8 @@
 import path from "node:path";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { GatewayRequestHandlerOptions } from "openclaw/plugin-sdk/gateway-runtime";
-import { createTestPluginApi } from "openclaw/plugin-sdk/plugin-test-api";
-import { canonicalizePath } from "openclaw/plugin-sdk/skill-workshop-host-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { GatewayRequestHandlerOptions } from "astroclaw/plugin-sdk/gateway-runtime";
+import { createTestPluginApi } from "astroclaw/plugin-sdk/plugin-test-api";
+import { canonicalizePath } from "astroclaw/plugin-sdk/skill-workshop-host-runtime";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registerSkillWorkshopGatewayMethods } from "./gateway-methods.js";
 import { WorkshopReviewNotFoundError } from "./review-undo.js";
@@ -44,7 +44,6 @@ registerSkillWorkshopGatewayMethods(
   }),
 );
 
-/** Invokes a registered method inside the plugin's call scope and captures its response. */
 async function callGatewayHandler(method: string, params: Record<string, unknown>) {
   let ok: boolean | null = null;
   let response: unknown;
