@@ -1,4 +1,3 @@
-// Whatsapp tests cover action runtime plugin behavior.
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { DEFAULT_ACCOUNT_ID } from "astroclaw/plugin-sdk/routing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
