@@ -4,14 +4,13 @@ import {
   type WorkerRetentionObservation,
   type WorkerRetentionOperation,
   type WorkerRetentionPolicy,
-} from "openclaw/plugin-sdk/plugin-entry";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/plugin-entry";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { runCrabboxProcess } from "./crabbox-process.js";
 import { parseCrabboxJson } from "./crabbox-worker-command.js";
 import type { parseCrabboxProfile } from "./crabbox-worker-profile.js";
 import { CRABBOX_MACHINE_CATALOG_TIMEOUT_MS } from "./crabbox-worker-timeouts.js";
 
-/** Freeze the caller's acquisition choice before any awaited preparation or external effect. */
 export function prepareCrabboxRetention(
   profile: ReturnType<typeof parseCrabboxProfile>,
   policy: WorkerRetentionPolicy,
@@ -41,7 +40,6 @@ export async function assertCrabboxRetentionSupport(params: {
   binary: string;
   signal?: AbortSignal;
 }): Promise<void> {
-  // The complete executable catalog exceeds the lifecycle command's output bound.
   const result = await runCrabboxProcess([params.binary, "providers", "--json"], {
     maxOutputBytes: 1024 * 1024,
     killProcessTree: true,
@@ -90,7 +88,6 @@ export function assertCrabboxRetentionOperation(operation: WorkerRetentionOperat
   }
 }
 
-/** Decode the released v0.80.0 contract, never treating an incomplete view as runnable. */
 export function readCrabboxRetention(
   value: Record<string, unknown>,
   policy: WorkerRetentionPolicy | undefined,
