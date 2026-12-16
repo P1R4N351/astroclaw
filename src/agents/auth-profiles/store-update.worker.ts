@@ -1,12 +1,18 @@
-import type { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import { MessageChannel } from "node:worker_threads";
-import { sqlPublicationAnchor } from "../../infra/sql-connection.js";
+import { sqlPublicationAnchor, type EngineConnection } from "../../infra/sql-connection.js";
 import {
   deferSqliteWorkerCommitReceipt,
   requestSqliteWorkerOperationAdmission,
 } from "../../infra/sqlite-worker-operation-admission.js";
 import { authProfileCredentialPublication } from "../../state/user-model-account-authority.js";
+import {
+  prepareAuthProfileAuthorizationWrite,
+  readAuthProfileAuthorizationLifetimes,
+  restoreAuthProfileAuthorizationWriteIntents,
+  type AuthProfileAuthorizationLifetimes,
+  type AuthProfileAuthorizationWriteIntents,
+} from "./authorization-lifetime.js";
 import { AUTH_STORE_VERSION } from "./constants.js";
 import { isSameOAuthRefreshGeneration } from "./oauth-refresh-marker.js";
 import type { RuntimeExternalOAuthProfile } from "./oauth-shared.js";
@@ -41,8 +47,9 @@ export type AuthStoreUpdatePrepared = {
 };
 export type AuthStoreUpdateCommitted = {
   store: AuthProfileStore;
+  authorizationLifetimes: AuthProfileAuthorizationLifetimes;
   publication: AuthStoreUpdatePublication;
-  credentialFacts?: ReturnType<typeof authProfileCredentialPublication.bound>;
+  credentialOwner?: { identity: string; canonicalPath?: string };
   compensation?: AuthStoreCompensation;
 };
 type AuthStoreCompensation = {
@@ -55,7 +62,6 @@ export type AuthStoreUpdateResponse =
   | {
       save: true;
       store: AuthProfileStore;
-      /** Compensation may restore an originally absent credential row. */
       deleteEmptyStore?: boolean;
       captureCompensation?: boolean;
       scopedSharedStore?: AuthProfileStore;
@@ -71,9 +77,14 @@ export type AuthStoreUpdateResponse =
       };
     };
 
-/** A definite mismatch needs no write lock; possible matches reread inside the transaction. */
+export type AuthStoreUpdateResponseWire =
+  | { save: false }
+  | (Extract<AuthStoreUpdateResponse, { save: true }> & {
+      authorizationIntents: AuthProfileAuthorizationWriteIntents;
+    });
+
 export function authProfilePeerGenerationMayMatch(
-  database: DatabaseSync,
+  database: EngineConnection,
   input: AuthStoreUpdateInput,
 ): boolean {
   const peer = input.peerGeneration;
@@ -105,9 +116,8 @@ export function authProfilePeerGenerationMayMatch(
   );
 }
 
-/** Run under the owning transaction: callbacks see its current rows exactly once. */
 export function updateAuthProfileStoreInDatabase(
-  database: DatabaseSync,
+  database: EngineConnection,
   kind: "agent" | "shared-state",
   input: AuthStoreUpdateInput,
 ): void {
@@ -143,7 +153,6 @@ export function updateAuthProfileStoreInDatabase(
         );
     return { existingRaw, existingState, loaded, localStore, mainStore };
   };
-  // Env-only callbacks receive no stored facts. An explicit save still uses canonical rows.
   const prepared = input.envOnly ? undefined : prepareStores();
   const { port1, port2 } = new MessageChannel();
   try {
@@ -162,16 +171,21 @@ export function updateAuthProfileStoreInDatabase(
       [port2],
     );
     // SAFETY: The host queues one complete typed response before granting this private exchange.
-    const response = receiveAuthProfileUpdateValue(port1) as AuthStoreUpdateResponse;
+    const response = receiveAuthProfileUpdateValue(port1) as AuthStoreUpdateResponseWire;
     if (!response || typeof response.save !== "boolean") {
       throw new Error("Auth profile updater produced no response");
     }
     if (!response.save) {
       return;
     }
+    if ("store" in response) {
+      restoreAuthProfileAuthorizationWriteIntents(
+        response.store.profiles,
+        response.authorizationIntents,
+      );
+    }
     const { existingRaw, existingState, localStore, mainStore } = prepared ?? prepareStores();
     const restoring = "restore" in response ? response.restore : undefined;
-    // Each cell is restored only while this removal still owns its exact postimage.
     const restoredRaw = restoring
       ? isDeepStrictEqual(existingRaw ?? null, restoring.after.store)
         ? restoring.before.store
@@ -209,10 +223,17 @@ export function updateAuthProfileStoreInDatabase(
       },
     });
     const payload = restoring
-      ? restoredRaw
+      ? restoredRaw === null &&
+        Object.keys(readAuthProfileAuthorizationLifetimes(existingRaw)).length === 0
+        ? null
+        : prepareAuthProfileAuthorizationWrite(
+            existingRaw,
+            restoredRaw ?? { version: AUTH_STORE_VERSION, profiles: {} },
+          )
       : "deleteEmptyStore" in response &&
           response.deleteEmptyStore &&
-          Object.keys(mutation.payload.profiles).length === 0
+          Object.keys(mutation.payload.profiles).length === 0 &&
+          Object.keys(readAuthProfileAuthorizationLifetimes(mutation.payload)).length === 0
         ? null
         : mutation.payload;
     const statePayload = restoring ? restoredState : mutation.statePayload;
@@ -220,9 +241,14 @@ export function updateAuthProfileStoreInDatabase(
       ...mutation.publication,
       credentialsChanged: !isDeepStrictEqual(existingRaw ?? null, payload),
       stateChanged: !isDeepStrictEqual(existingState, statePayload),
-      ...(restoring ? { selectionChanged: !isDeepStrictEqual(existingState, statePayload) } : {}),
+      ...(restoring
+        ? {
+            selectionChanged: !isDeepStrictEqual(existingState, statePayload),
+            availabilityOnly: false,
+          }
+        : {}),
     };
-    let credentialFacts: AuthStoreUpdateCommitted["credentialFacts"];
+    let credentialOwner: AuthStoreUpdateCommitted["credentialOwner"];
     if (publication.credentialsChanged) {
       const { receipt } = authProfileCredentialPublication.capture(
         sqlPublicationAnchor(database),
@@ -234,7 +260,13 @@ export function updateAuthProfileStoreInDatabase(
           }
         },
       );
-      credentialFacts = authProfileCredentialPublication.bound(receipt);
+      const credentialFacts = authProfileCredentialPublication.bound(receipt);
+      const identity =
+        "source" in credentialFacts ? credentialFacts.source.identity : credentialFacts.identity;
+      if (typeof identity !== "string") {
+        throw new Error("Auth profile credential publication has no admitted owner");
+      }
+      credentialOwner = { identity, canonicalPath: credentialFacts.canonicalPath };
       deferSqliteWorkerCommitReceipt(sqlPublicationAnchor(database), {
         authCredentials: credentialFacts,
       });
@@ -248,8 +280,9 @@ export function updateAuthProfileStoreInDatabase(
     }
     sendAuthProfileUpdateValue(port1, {
       store: markRuntimePersistedProfiles(next),
+      authorizationLifetimes: readAuthProfileAuthorizationLifetimes(payload),
       publication,
-      credentialFacts,
+      credentialOwner,
       ...("captureCompensation" in response && response.captureCompensation
         ? {
             compensation: {
