@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { withTempDir } from "openclaw/plugin-sdk/test-env";
+import { withTempDir } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CodexAppServerClient } from "./app-server/client.js";
 import { resolveCodexAppServerRuntimeOptions } from "./app-server/config.js";
@@ -187,8 +187,6 @@ describeLive("native Codex thread coexistence", () => {
         });
 
         await withClient(clientOptions, async (third) => {
-          // Paginated forks reference inherited history and have no list preview before their
-          // own user turn. Verify cold persistence and archive restoration by exact ID first.
           const read = await third.request(
             "thread/read",
             { threadId: forked.thread.id, includeTurns: true },
