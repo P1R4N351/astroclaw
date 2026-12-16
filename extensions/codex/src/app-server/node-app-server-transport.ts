@@ -1,11 +1,10 @@
-/** A caller-owned app-server client over the placement's authorized node duplex. */
 import { EventEmitter, once } from "node:events";
 import { PassThrough, Writable } from "node:stream";
-import type { EmbeddedRunAttemptParamsV2 } from "openclaw/plugin-sdk/agent-harness-runtime";
-import type { PluginRuntime } from "openclaw/plugin-sdk/plugin-runtime";
-import { createBoundedLineFramer } from "openclaw/plugin-sdk/process-runtime";
-import type { SandboxContext } from "openclaw/plugin-sdk/sandbox";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import type { EmbeddedRunAttemptParamsV2 } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/plugin-runtime";
+import { createBoundedLineFramer } from "astroclaw/plugin-sdk/process-runtime";
+import type { SandboxContext } from "astroclaw/plugin-sdk/sandbox";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { resolveCodexWorkerAppServerCommand } from "../node-app-server-command.js";
 import { applyCodexAppServerAuthProfile } from "./auth-bridge.js";
 import { ensureCodexAppServerClientRuntime } from "./client-runtime.js";
@@ -155,8 +154,6 @@ export function createCodexWorkerClientFactory(params: {
       },
     };
     const client = CodexAppServerClient.fromTransport(transport);
-    // Thread custody belongs to this physical client, but credentials stay on
-    // the worker. Later attempt initialization must not adopt Gateway auth.
     ensureCodexAppServerClientRuntime(client, { config: options?.config });
     trackIsolatedCodexAppServerClient(client);
     const unsubscribe = channel.onMessage(async (frame) => {
@@ -197,7 +194,6 @@ export function createCodexWorkerClientFactory(params: {
       assertCurrent();
       await client.initialize();
       assertCurrent();
-      // Verify the worker-owned account without resolving or transferring host credentials.
       await applyCodexAppServerAuthProfile({
         client,
         authProfileId: null,
