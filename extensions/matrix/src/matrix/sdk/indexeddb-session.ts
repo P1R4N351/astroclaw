@@ -1,6 +1,6 @@
-import { createDeferred } from "openclaw/plugin-sdk/concurrency-runtime";
-import { materializeErrorStack } from "openclaw/plugin-sdk/error-runtime";
-import { resolveGlobalSingleton } from "openclaw/plugin-sdk/global-singleton";
+import { createDeferred } from "astroclaw/plugin-sdk/concurrency-runtime";
+import { materializeErrorStack } from "astroclaw/plugin-sdk/error-runtime";
+import { resolveGlobalSingleton } from "astroclaw/plugin-sdk/global-singleton";
 
 type SessionState = "active" | "retiring" | "retired" | "failed";
 
@@ -43,8 +43,6 @@ function admitConnection(session: Session, database: IDBDatabase): void {
   }
   session.connections.add(database);
   const transaction = database.transaction.bind(database);
-  // Wrap only this SDK connection. Snapshot restore/export use independently
-  // opened connections through the original factory and remain available.
   database.transaction = (...args: Parameters<IDBDatabase["transaction"]>) => {
     if (session.state !== "active") {
       throw retiredError();
@@ -74,8 +72,6 @@ function openForSession(
   request.addEventListener("upgradeneeded", () => {
     admitConnection(session, request.result);
     if (session.state !== "active") {
-      // A blocked open can start its upgrade after retirement. Prevent that
-      // upgrade from publishing state, then join the resulting error event.
       request.transaction?.abort();
     } else if (request.transaction) {
       trackTransaction(session, request.transaction);
@@ -125,13 +121,10 @@ function installSdkFactory(): void {
   globalThis.indexedDB = registry.factory;
 }
 
-/** Own SDK connections through stop; the physical store lock owns publication. */
 export function beginMatrixSdkIndexedDbSession(
   databasePrefix = "matrix-js-sdk",
 ): MatrixSdkIndexedDbSession {
   installSdkFactory();
-  // The public SDK's default prefix is matrix-js-sdk. Rust store operations use
-  // their admitted Database connection; they do not reopen it after close.
   const names = [
     `${databasePrefix}::matrix-sdk-crypto`,
     `${databasePrefix}::matrix-sdk-crypto-meta`,
@@ -171,8 +164,6 @@ export function beginMatrixSdkIndexedDbSession(
             throw session.failure.error;
           }
           session.state = "retired";
-          // Native futures can retain connections, so their wrappers keep this
-          // retired session. The registry remains closed until a successor begins.
           session.connections.clear();
         } catch (error) {
           materializeErrorStack(error);
