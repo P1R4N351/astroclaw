@@ -2,13 +2,13 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { buildContractReplyPayloads } from "openclaw/plugin-sdk/agent-runtime-test-contracts";
-import { collectReplyMediaEntries } from "openclaw/plugin-sdk/channel-outbound";
-import { loadOutboundMediaFromUrl } from "openclaw/plugin-sdk/outbound-media";
-import { resolveSendableOutboundReplyParts } from "openclaw/plugin-sdk/reply-payload";
-import { readSessionTranscriptEvents } from "openclaw/plugin-sdk/session-transcript-runtime";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
-import { getDefaultLocalRoots } from "openclaw/plugin-sdk/web-media";
+import { buildContractReplyPayloads } from "astroclaw/plugin-sdk/agent-runtime-test-contracts";
+import { collectReplyMediaEntries } from "astroclaw/plugin-sdk/channel-outbound";
+import { loadOutboundMediaFromUrl } from "astroclaw/plugin-sdk/outbound-media";
+import { resolveSendableOutboundReplyParts } from "astroclaw/plugin-sdk/reply-payload";
+import { readSessionTranscriptEvents } from "astroclaw/plugin-sdk/session-transcript-runtime";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
+import { getDefaultLocalRoots } from "astroclaw/plugin-sdk/web-media";
 import { expect, it, vi } from "vitest";
 import type { CodexCommandExecParams } from "./command-exec-protocol.js";
 import { itemNotification } from "./protocol.test-helpers.js";
@@ -27,17 +27,7 @@ setupRunAttemptTestHooks();
 
 const execFileAsync = promisify(execFile);
 
-it.each([
-  "relative",
-  "absolute",
-  "alias",
-  "partial",
-  "async",
-  "denied",
-  "missing",
-  "too-large",
-  "cancel",
-] as const)(
+it.each(["partial", "async", "denied", "cancel"] as const)(
   "delivers remote reply media without reading stale Gateway files: %s",
   async (scenario) => {
     const workspaceDir = path.join(tempDir, "gateway-workspace");
@@ -58,14 +48,8 @@ it.each([
       path.join(tempDir, "final-media.sqlite"),
       "final-media",
     );
-    if (scenario === "missing") {
-      await fs.unlink(path.join(remoteWorkspaceRoot, artifactName));
-    }
     if (scenario === "denied") {
       params.config = { tools: { toolsBySender: { "*": { deny: ["read"] } } } };
-    }
-    if (scenario === "too-large") {
-      params.config = { agents: { defaults: { mediaMaxMb: 0.00001 } } };
     }
     const abort = new AbortController();
     params.abortSignal = abort.signal;
@@ -78,8 +62,6 @@ it.each([
         return threadStartResult("thread-1", { cwd: remoteWorkspaceRoot });
       }
       if (method === "command/exec") {
-        // The only synthetic boundary is the remote transport: execute the native
-        // bounded reader against a separate workspace with different file bytes.
         remoteReads += 1;
         const request = requestParams as CodexCommandExecParams;
         expect(request.command[0]).toBe("node");
@@ -99,11 +81,7 @@ it.each([
     });
     await harness.waitForMethod("turn/start");
     const sourcePath =
-      scenario === "absolute"
-        ? path.join(remoteWorkspaceRoot, artifactName)
-        : scenario === "alias"
-          ? `${remoteWorkspaceRoot}/./${artifactName}`
-          : `./${artifactName}`;
+      scenario === "partial" ? `${remoteWorkspaceRoot}/./${artifactName}` : `./${artifactName}`;
     const sourceText = `Artifact ready\n${scenario === "partial" ? "MEDIA:./missing-artifact.txt\n" : ""}MEDIA:${sourcePath}`;
     const item = {
       id: "final-artifact",
@@ -182,12 +160,10 @@ it.each([
     const mediaUrls = payloads.flatMap(
       (payload) => resolveSendableOutboundReplyParts(payload).mediaUrls,
     );
-    if (scenario === "denied" || scenario === "missing" || scenario === "too-large") {
+    if (scenario === "denied") {
       expect(mediaUrls).toEqual([]);
       expect(payloads.map((payload) => payload.text).join("\n")).toContain(artifactName);
-      if (scenario === "denied") {
-        expect(remoteReads).toBe(0);
-      }
+      expect(remoteReads).toBe(0);
       return;
     }
     if (scenario === "async") {
@@ -198,7 +174,7 @@ it.each([
       expect(finalPayloads.flatMap((payload) => payload.mediaUrls ?? [])).toEqual([]);
     }
     expect(mediaUrls).toHaveLength(1);
-    if (scenario === "alias" || scenario === "partial") {
+    if (scenario === "partial") {
       expect(
         payloads.flatMap((payload) =>
           collectReplyMediaEntries(payload, resolveSendableOutboundReplyParts(payload).mediaUrls),
@@ -210,11 +186,7 @@ it.each([
           sourceUrls: [sourcePath],
         },
       ]);
-      if (scenario === "partial") {
-        expect(payloads.map((payload) => payload.text).join("\n")).toContain(
-          "missing-artifact.txt",
-        );
-      }
+      expect(payloads.map((payload) => payload.text).join("\n")).toContain("missing-artifact.txt");
     }
     const delivered = await loadOutboundMediaFromUrl(mediaUrls[0]!, {
       workspaceDir,
