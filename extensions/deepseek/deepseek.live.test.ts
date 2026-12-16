@@ -1,4 +1,3 @@
-// Deepseek tests cover deepseek plugin behavior.
 import { streamSimple, type Context, type Model } from "astroclaw/plugin-sdk/llm";
 import { createSolidPngBuffer, createZeroUsageFixture } from "astroclaw/plugin-sdk/test-fixtures";
 import {
