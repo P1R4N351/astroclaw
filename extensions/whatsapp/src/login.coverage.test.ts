@@ -1,9 +1,8 @@
-// Whatsapp tests cover login.coverage plugin behavior.
 import { rmSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { RuntimeEnv } from "openclaw/plugin-sdk/runtime-env";
-import { sanitizeTerminalText } from "openclaw/plugin-sdk/test-fixtures";
+import type { RuntimeEnv } from "astroclaw/plugin-sdk/runtime-env";
+import { sanitizeTerminalText } from "astroclaw/plugin-sdk/test-fixtures";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loginWeb } from "./login.js";
 import { renderQrTerminal } from "./qr-terminal.js";
@@ -18,22 +17,21 @@ function resolveTestAuthDir() {
   return testState.authDir;
 }
 
-vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", async () => {
+vi.mock("astroclaw/plugin-sdk/runtime-config-snapshot", async () => {
   const actual = await vi.importActual<
-    typeof import("openclaw/plugin-sdk/runtime-config-snapshot")
-  >("openclaw/plugin-sdk/runtime-config-snapshot");
+    typeof import("astroclaw/plugin-sdk/runtime-config-snapshot")
+  >("astroclaw/plugin-sdk/runtime-config-snapshot");
   return {
     ...actual,
-    getRuntimeConfig: () =>
-      ({
-        channels: {
-          whatsapp: {
-            accounts: {
-              default: { enabled: true, authDir: resolveTestAuthDir() },
-            },
+    captureRuntimeConfigAsyncReader: () => async () => ({
+      channels: {
+        whatsapp: {
+          accounts: {
+            default: { enabled: true, authDir: resolveTestAuthDir() },
           },
         },
-      }) as never,
+      },
+    }),
   };
 });
 
@@ -121,26 +119,6 @@ describe("loginWeb coverage", () => {
     rmSync(testState.authDir, { recursive: true, force: true });
   });
 
-  it("restarts once when WhatsApp requests code 515", async () => {
-    waitForWaConnectionMock
-      .mockRejectedValueOnce({ error: { output: { statusCode: 515 } } })
-      .mockResolvedValueOnce(undefined);
-
-    const runtime: RuntimeEnv = { log: vi.fn(), error: vi.fn(), exit: vi.fn() };
-    const pendingLogin = loginWeb(false, waitForWaConnectionMock as never, runtime);
-    await pendingLogin;
-
-    expect(createWaSocketMock).toHaveBeenCalledTimes(2);
-    const firstSock = await createWaSocketMock.mock.results[0]?.value;
-    expect(firstSock.ws.close).toHaveBeenCalled();
-    expect(runtimeMessageCalls(runtime.log)).toContain(
-      "✅ Linked after restart; web session ready.",
-    );
-    vi.runAllTimers();
-    const secondSock = await createWaSocketMock.mock.results[1]?.value;
-    expect(secondSock.ws.close).toHaveBeenCalled();
-  });
-
   it("routes QR output through runtime for initial and restart sockets", async () => {
     waitForWaConnectionMock
       .mockRejectedValueOnce({ error: { output: { statusCode: 515 } } })
@@ -178,6 +156,11 @@ describe("loginWeb coverage", () => {
     );
     expect(renderQrTerminalMock).toHaveBeenCalledWith("initial-qr", { small: true });
     expect(renderQrTerminalMock).toHaveBeenCalledWith("restart-qr", { small: true });
+    const firstSock = await createWaSocketMock.mock.results[0]?.value;
+    expect(firstSock.ws.close).toHaveBeenCalled();
+    vi.runAllTimers();
+    const secondSock = await createWaSocketMock.mock.results[1]?.value;
+    expect(secondSock.ws.close).toHaveBeenCalled();
   });
 
   it("clears stale creds and continues login when logged out", async () => {
