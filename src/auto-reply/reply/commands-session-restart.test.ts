@@ -19,13 +19,11 @@ const mocks = vi.hoisted(() => ({
     threadId: "thread-1",
   })),
   hint: vi.fn(() => "doctor hint"),
-  write: vi.fn(
-    async (payload: RestartSentinelPayload): Promise<RestartSentinel> => ({
-      version: 1,
-      revision: 1,
-      payload,
-    }),
-  ),
+  write: vi.fn(async (payload: RestartSentinelPayload): Promise<RestartSentinel> => ({
+    version: 1,
+    revision: 1,
+    payload,
+  })),
   schedule: vi.fn((_opts?: ScheduleGatewayRestartArgs) => ({
     scheduled: true,
   })),
@@ -139,7 +137,6 @@ describe("handleRestartCommand", () => {
     const adopt = vi.fn();
     const run = () => handleRestartCommand(adoptionParams(adopt), true);
     await (path === "schedule" ? withRestartSignal(run) : run());
-    // An unadopted claim would be replayed by the successor, restarting forever.
     expect(adopt).toHaveBeenCalledOnce();
     expect(restart).toHaveBeenCalledOnce();
     expect(adopt.mock.invocationCallOrder[0]).toBeLessThan(restart.mock.invocationCallOrder[0]!);
