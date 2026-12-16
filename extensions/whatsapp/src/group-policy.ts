@@ -3,8 +3,8 @@ import {
   resolveScopeRequireMention,
   resolveScopeToolsPolicy,
   type GroupToolPolicyConfig,
-} from "openclaw/plugin-sdk/channel-policy";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+} from "astroclaw/plugin-sdk/channel-policy";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 
 type WhatsAppGroupContext = {
   cfg: OpenClawConfig;
@@ -12,6 +12,7 @@ type WhatsAppGroupContext = {
   groupId?: string | null;
   senderPolicyMode?: "always" | "never";
   senderId?: string | null;
+  senderAliases?: readonly string[];
   senderName?: string | null;
   senderUsername?: string | null;
   senderE164?: string | null;
