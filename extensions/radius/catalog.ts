@@ -1,14 +1,14 @@
-import { fetchLiveProviderModelRows } from "openclaw/plugin-sdk/provider-catalog-live-runtime";
+import { fetchLiveProviderModelRows } from "astroclaw/plugin-sdk/provider-catalog-live-runtime";
 import type {
   ModelDefinitionConfig,
   ModelProviderConfig,
-} from "openclaw/plugin-sdk/provider-model-shared";
+} from "astroclaw/plugin-sdk/provider-model-shared";
 import {
   asFiniteNumberInRange,
   asOptionalRecord,
   asPositiveSafeInteger,
   normalizeOptionalString,
-} from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/string-coerce-runtime";
 
 export const RADIUS_BASE_URL = "https://radius.pi.dev/v1";
 
@@ -53,7 +53,6 @@ function readCost(value: unknown): ModelCost | undefined {
     if (!tierRates || threshold === undefined || !Number.isSafeInteger(threshold + 1)) {
       return undefined;
     }
-    // Radius switches only above the threshold; OpenClaw uses half-open ranges.
     thresholds.push({ start: threshold + 1, rates: tierRates });
   }
   thresholds.sort((left, right) => left.start - right.start);
@@ -96,13 +95,10 @@ function readModel(value: unknown): RadiusModel | undefined {
     typeof row.reasoning !== "boolean" ||
     !Array.isArray(row.input) ||
     row.input.length === 0 ||
-    row.input.some((input) => input !== "text" && input !== "image")
+    !row.input.every((input): input is "text" | "image" => input === "text" || input === "image")
   ) {
     return undefined;
   }
-  const input: RadiusModel["input"] = row.input.filter(
-    (item): item is "text" | "image" => item === "text" || item === "image",
-  );
   let thinkingLevelMap: ModelDefinitionConfig["thinkingLevelMap"];
   if (row.thinkingLevelMap !== undefined) {
     const levels = asOptionalRecord(row.thinkingLevelMap);
@@ -124,7 +120,7 @@ function readModel(value: unknown): RadiusModel | undefined {
     id,
     name,
     reasoning: row.reasoning,
-    input,
+    input: row.input,
     cost,
     contextWindow,
     maxTokens,
