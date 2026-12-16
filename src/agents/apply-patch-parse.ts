@@ -1,7 +1,3 @@
-/**
- * Parser for OpenAI-style apply_patch envelopes: add, delete, and update hunks
- * with optional moves and context-anchored update chunks.
- */
 import type { UpdateFileChunk } from "./apply-patch-update.js";
 import { ToolInputError } from "./tool-input-error.js";
 
@@ -43,7 +39,7 @@ export function parsePatchText(input: string): Hunk[] {
 
   const lines = checkPatchBoundaries(trimmed.split(/\r?\n/)).slice(1, -1);
   const hunks: Hunk[] = [];
-  for (let offset = 0; offset < lines.length; ) {
+  for (let offset = 0; offset < lines.length;) {
     const { hunk, consumed } = parseOneHunk(lines.slice(offset), offset + 2);
     hunks.push(hunk);
     offset += consumed;
