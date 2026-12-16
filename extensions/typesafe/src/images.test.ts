@@ -1,6 +1,6 @@
-import type { DecisionBatchV2, DecisionProviderContextV2 } from "openclaw/plugin-sdk/decisions";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
-import type { LookupFn } from "openclaw/plugin-sdk/ssrf-runtime";
+import type { DecisionBatchV2, DecisionProviderContextV2 } from "astroclaw/plugin-sdk/decisions";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/plugin-entry";
+import type { LookupFn } from "astroclaw/plugin-sdk/ssrf-runtime";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import {
   mixedFixture,
@@ -16,10 +16,15 @@ vi.mock("node:crypto", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:crypto")>()),
   randomUUID,
 }));
-vi.mock("node:dns/promises", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("node:dns/promises")>()),
-  lookup,
-}));
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import("node:dns/promises") & { default: typeof import("node:dns/promises") }
+  >();
+  const overrides = {
+    lookup,
+  };
+  return { ...actual, ...overrides, default: { ...actual.default, ...overrides } };
+});
 
 const imageHeader = "TypeSafe-Danger-Zone-Images";
 const hostedUrl = "https://api.typesafe.ai/v1";
@@ -76,7 +81,6 @@ it.each([
     const prepared = context();
     prepared.model.headers = { "x-prepared": "model-header", [imageHeader]: "false" };
     const outcome = await provider({
-      // The prepared route and credential must win, not the original config snapshot.
       baseUrl: "https://original.fixture.invalid/v1",
       headers: { "x-original": "must-not-leak" },
       request: { headers: { [imageHeader.toLowerCase()]: "false" } },
