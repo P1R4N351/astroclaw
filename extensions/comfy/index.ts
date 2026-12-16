@@ -1,7 +1,7 @@
-import type { MusicGenerationSourceImage } from "openclaw/plugin-sdk/music-generation";
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { createProviderApiKeyAuthMethod } from "openclaw/plugin-sdk/provider-auth-api-key";
-import type { VideoGenerationSourceAsset } from "openclaw/plugin-sdk/video-generation";
+import type { MusicGenerationSourceImage } from "astroclaw/plugin-sdk/music-generation";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { createProviderApiKeyAuthMethod } from "astroclaw/plugin-sdk/provider-auth-api-key";
+import type { VideoGenerationSourceAsset } from "astroclaw/plugin-sdk/video-generation";
 import {
   DEFAULT_COMFY_MODEL,
   isComfyCapabilityConfigured,
@@ -20,7 +20,6 @@ function comfyProviderDefaults(capability: "image" | "music" | "video") {
     label: "ComfyUI",
     defaultModel: DEFAULT_COMFY_MODEL,
     models: [DEFAULT_COMFY_MODEL],
-    // Retained for synchronous SDK consumers through 2026-12-31.
     isConfigured: ({ cfg, agentDir }: ComfyReadinessContext) =>
       isComfyCapabilityConfigured({ cfg, agentDir, capability }),
     isConfiguredAsync: ({ cfg, agentDir }: ComfyReadinessContext) =>
