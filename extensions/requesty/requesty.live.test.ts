@@ -1,16 +1,14 @@
-// Requesty live tests prove model discovery, streamed text, and a tool-call round trip.
-import {
-  completeSimple,
-  streamSimple,
-  type AssistantMessage,
-  type Model,
-  type Tool,
-} from "openclaw/plugin-sdk/llm";
-import { registerSingleProviderPlugin } from "openclaw/plugin-sdk/plugin-test-runtime";
-import type { ProviderCatalogContext } from "openclaw/plugin-sdk/provider-catalog-shared";
-import { extractNonEmptyAssistantText, isLiveTestEnabled } from "openclaw/plugin-sdk/test-live";
-import { Type } from "typebox";
+import { completeSimple, streamSimple, type Model } from "astroclaw/plugin-sdk/llm";
+import { registerSingleProviderPlugin } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import type { ProviderCatalogContext } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import { extractNonEmptyAssistantText, isLiveTestEnabled } from "astroclaw/plugin-sdk/test-live";
 import { describe, expect, it } from "vitest";
+import {
+  createLiveValueTool,
+  createLiveToolReplayContext,
+  requireLiveToolCall,
+} from "../test-support/live-value-tool.test-support.js";
+import { makeUserMessage } from "../test-support/message-fixtures.test-support.js";
 import {
   getStaticRequestyModelCatalog,
   REQUESTY_BASE_URL,
@@ -21,7 +19,8 @@ import plugin from "./index.js";
 const REQUESTY_API_KEY = process.env.REQUESTY_API_KEY?.trim() ?? "";
 const LIVE = isLiveTestEnabled(["REQUESTY_LIVE_TEST"]) && REQUESTY_API_KEY.length > 0;
 const describeLive = LIVE ? describe : describe.skip;
-const defaultModelIds = getStaticRequestyModelCatalog().map((model) => model.id);
+const defaultModels = getStaticRequestyModelCatalog();
+const defaultModelIds = defaultModels.map((model) => model.id);
 
 function liveCatalogContext(): ProviderCatalogContext {
   return {
@@ -56,30 +55,14 @@ function liveModel(id: string): Model<"openai-completions"> {
   } as Model<"openai-completions">;
 }
 
-function liveEchoTool(): Tool {
-  return {
-    name: "live_echo",
-    description: "Return the supplied value.",
-    parameters: Type.Object({ value: Type.String() }, { additionalProperties: false }),
-  };
-}
-
-function requireToolCall(message: AssistantMessage) {
-  const toolCall = message.content.find((block) => block.type === "toolCall");
-  if (toolCall?.type !== "toolCall") {
-    throw new Error(`Requesty live model did not call a tool: ${message.stopReason}`);
-  }
-  return toolCall;
-}
-
 describeLive("requesty plugin live", () => {
-  it("discovers the key's managed policies including all three defaults", async () => {
+  it("discovers the key's managed policies including every built-in default", async () => {
     const provider = await discoverLiveCatalog();
     expect(provider.models.every((model) => !model.id.includes("/"))).toBe(true);
-    for (const modelId of defaultModelIds) {
+    for (const { id: modelId, cost } of defaultModels) {
       const model = provider.models.find((candidate) => candidate.id === modelId);
       expect(model, `managed default ${modelId}`).toBeDefined();
-      expect(model?.cost.input).toBeGreaterThan(0);
+      expect((model?.cost.input ?? 0) > 0, `${modelId} is priced`).toBe(cost.input > 0);
       expect(model?.contextWindow).toBeGreaterThan(0);
     }
   }, 30_000);
@@ -130,12 +113,11 @@ describeLive("requesty plugin live", () => {
         throw new Error(`Requesty live catalog did not include ${modelId}`);
       }
       const model = { ...liveModel(modelId), ...definition } as Model<"openai-completions">;
-      const tool = liveEchoTool();
-      const userPrompt = {
-        role: "user" as const,
-        content: "Call live_echo with value requesty. Do not answer directly.",
-        timestamp: Date.now() - 3,
-      };
+      const tool = createLiveValueTool("live_echo");
+      const userPrompt = makeUserMessage(
+        "Call live_echo with value requesty. Do not answer directly.",
+        Date.now() - 3,
+      );
       const first = await completeSimple(
         model,
         { messages: [userPrompt], tools: [tool] },
@@ -144,28 +126,13 @@ describeLive("requesty plugin live", () => {
       if (first.stopReason === "error") {
         throw new Error(first.errorMessage || "Requesty first turn returned an error");
       }
-      const toolCall = requireToolCall(first);
+      const toolCall = requireLiveToolCall(first, "Requesty live model did not call a tool: ");
       expect(toolCall.name).toBe("live_echo");
       expect(toolCall.arguments).toEqual({ value: "requesty" });
 
       const second = await completeSimple(
         model,
-        {
-          messages: [
-            userPrompt,
-            first,
-            {
-              role: "toolResult",
-              toolCallId: toolCall.id,
-              toolName: toolCall.name,
-              content: [{ type: "text", text: "ok" }],
-              isError: false,
-              timestamp: Date.now() - 1,
-            },
-            { role: "user", content: "Reply with exactly: ok", timestamp: Date.now() },
-          ],
-          tools: [tool],
-        },
+        createLiveToolReplayContext(userPrompt, first, toolCall, tool),
         { apiKey: REQUESTY_API_KEY, maxTokens: 2048, reasoning: "low" },
       );
       if (second.stopReason === "error") {
