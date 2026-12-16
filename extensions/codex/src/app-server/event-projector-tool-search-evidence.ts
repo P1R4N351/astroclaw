@@ -1,5 +1,5 @@
-import { pruneMapToMaxSize } from "openclaw/plugin-sdk/collection-runtime";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { pruneMapToMaxSize } from "astroclaw/plugin-sdk/collection-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { isJsonObject, type JsonObject } from "./protocol.js";
 import type { CodexTrajectoryRecorder } from "./trajectory.js";
 
@@ -76,7 +76,6 @@ function collectToolRefs(
   return truncated;
 }
 
-/** Private-QA projection of searchable discovery receipts; never enters chat history. */
 export class CodexToolSearchEvidenceProjection {
   private readonly calls = new Map<string, CodexToolSearchCallReceipt>();
   private readonly outputs = new Map<string, CodexToolSearchOutputReceipt>();
