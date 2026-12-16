@@ -1,4 +1,3 @@
-// Matrix tests cover client bootstrap plugin behavior.
 import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { awaitGateBeforeSettlement } from "astroclaw/plugin-sdk/test-fixtures";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
