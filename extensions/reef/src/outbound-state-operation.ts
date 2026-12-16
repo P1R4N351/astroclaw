@@ -1,7 +1,7 @@
 import type {
   PluginStateOperationCommand,
   PluginStateOperationTransaction,
-} from "openclaw/plugin-sdk/plugin-state-runtime";
+} from "astroclaw/plugin-sdk/plugin-state-runtime";
 import type { Envelope, MessageBody } from "../protocol/envelope.js";
 import type { Verdict } from "../protocol/guard.js";
 import { formatHandleEpoch } from "../protocol/identity.js";
@@ -211,8 +211,6 @@ export function runReefOutboundOperation(
       verdict,
     });
   }
-  // A review changed while the classifier ran. Never treat a fresh approval as
-  // the post-approval classification this attempt did not perform.
   const review = lookupReefReviewDecision(tx, 5, binding.approvalDigest);
   if (
     (afterApproval && (review === "none" || review === "pending" || !review.approved)) ||
