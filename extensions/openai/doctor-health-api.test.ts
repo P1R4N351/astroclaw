@@ -1,5 +1,5 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { createOpenClawTestState, type OpenClawTestState } from "openclaw/plugin-sdk/test-state";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { createOpenClawTestState, type OpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { daybreakAliasHealthCheck } from "./doctor-health-api.js";
 let state: OpenClawTestState;
@@ -18,7 +18,7 @@ const runtime = {
   },
 };
 
-it("warns about retiring references without rewriting models or account pins", async () => {
+it("warns about deprecated aliases without rewriting models or account pins", async () => {
   const cfg: OpenClawConfig = {
     agents: {
       defaults: {
@@ -48,7 +48,10 @@ it("warns about retiring references without rewriting models or account pins", a
   ]) {
     expect(result[0]?.message).toContain(path);
   }
-  expect(result[0]?.message).toContain("October 28, 2026");
+  expect(result[0]?.message).toContain("aliases are deprecated");
+  expect(result[0]?.message).toContain("specific model ID");
+  expect(result[0]?.message).toContain("--fix --replace-model");
+  expect(result[0]?.message).toContain("accessProgram");
   expect(result[0]?.message).toContain("No automatic replacement");
   expect(
     await daybreakAliasHealthCheck.detect({ cfg, env: state.env, mode: "fix", runtime }),
