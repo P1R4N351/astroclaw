@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { assert, vi } from "vitest";
 import {
   holdTelegramMediaTimeouts,
@@ -35,39 +35,38 @@ export function configureTelegramModuleMocks(stateDir: string, cfg: OpenClawConf
   sessionStateDir = stateDir;
 }
 
-vi.mock("openclaw/plugin-sdk/channel-outbound", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/channel-outbound")>()),
-  // This harness proves the direct-delivery fallback, not durable owner admission.
+vi.mock("astroclaw/plugin-sdk/channel-outbound", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/channel-outbound")>()),
   deliverStructuredInboundReplyWithMessageSendContext: async () => ({
     status: "unsupported",
     reason: "missing_outbound_handler",
   }),
 }));
 
-vi.mock("openclaw/plugin-sdk/runtime-config-snapshot", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/runtime-config-snapshot")>()),
+vi.mock("astroclaw/plugin-sdk/runtime-config-snapshot", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/runtime-config-snapshot")>()),
   readRuntimeConfig: () => runtimeConfig,
 }));
 
-vi.mock("openclaw/plugin-sdk/session-store-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/session-store-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/session-store-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/session-store-runtime")>()),
   resolveStorePath: (storePath?: string) =>
     storePath ?? path.join(sessionStateDir, "sessions.json"),
 }));
 
-vi.mock("openclaw/plugin-sdk/conversation-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/conversation-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/conversation-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/conversation-runtime")>()),
   readChannelAllowFromStore: async () => [],
   upsertChannelPairingRequest: async () => ({ code: "PAIRCODE", created: true }),
 }));
 
-vi.mock("openclaw/plugin-sdk/system-event-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/system-event-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/system-event-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/system-event-runtime")>()),
   enqueueRoutedSystemEvent: () => false,
 }));
 
-vi.mock("openclaw/plugin-sdk/models-provider-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/models-provider-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/models-provider-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/models-provider-runtime")>()),
   buildPreparedModelsProviderData: async () => ({
     byProvider: new Map<string, Set<string>>(),
     providers: [],
@@ -77,8 +76,8 @@ vi.mock("openclaw/plugin-sdk/models-provider-runtime", async (importOriginal) =>
   }),
 }));
 
-vi.mock("openclaw/plugin-sdk/skill-commands-runtime", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/skill-commands-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/skill-commands-runtime", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/skill-commands-runtime")>()),
   prepareSkillCommandsForAgents: async () => [],
 }));
 
@@ -87,7 +86,6 @@ vi.mock("./sent-message-cache.js", async (importOriginal) => ({
   wasSentByBot: () => false,
 }));
 
-/** Holds the production forward quiet window; a frozen clock keeps its 1 s delay. */
 export function holdForwardWindow() {
   vi.useFakeTimers({ toFake: ["performance"] });
   const timers = holdTelegramMediaTimeouts(1_000);
@@ -132,7 +130,6 @@ export function photoUpdate(params: MessageIds & { caption?: string }) {
   });
 }
 
-// forward_origin puts the entry on the forward debounce lane (1 s window).
 const forwardOrigin = {
   type: "user" as const,
   date: 1_736_300_000,
@@ -147,6 +144,17 @@ export function forwardedPhotoUpdate(params: MessageIds) {
   return messageUpdate(params, {
     forward_origin: forwardOrigin,
     photo: photoUpdate(params).message.photo,
+  });
+}
+
+export function voiceUpdate(params: MessageIds) {
+  return messageUpdate(params, {
+    voice: {
+      file_id: `voice-${params.messageId}`,
+      file_unique_id: `voice-unique-${params.messageId}`,
+      duration: 11,
+      mime_type: "audio/ogg",
+    },
   });
 }
 
