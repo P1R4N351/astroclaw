@@ -1,6 +1,6 @@
 import path from "node:path";
-import { resolveDefaultAgentDir } from "openclaw/plugin-sdk/agent-runtime";
-import { patchSessionEntry } from "openclaw/plugin-sdk/session-store-runtime";
+import { resolveDefaultAgentDir } from "astroclaw/plugin-sdk/agent-runtime";
+import { patchSessionEntry } from "astroclaw/plugin-sdk/session-store-runtime";
 import { afterEach, expect, it, vi } from "vitest";
 import { CodexAppServerClient } from "./app-server/client.js";
 import { threadStartResult } from "./app-server/codex-app-server.test-fixtures.js";
@@ -54,7 +54,6 @@ it("restores the deleted thread inference route after manual resume without dist
   const pluginConfig = { appServer: { command: process.execPath, args: ["app-server"] } };
   const values = new Map<string, StoredCodexAppServerBinding>();
   const storedBindings = createCodexAppServerBindingStore(createCodexTestBindingStateStore(values));
-  // The host transaction is a memory adapter; native subscription retirement stays real.
   const bindingStore: CodexAppServerBindingStore = {
     ...storedBindings,
     async withSessionDeletion(identity, assertCurrent, run) {
