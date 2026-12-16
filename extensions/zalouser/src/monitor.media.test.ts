@@ -5,10 +5,10 @@ import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/channel-test-helpe
 import { saveMediaBuffer, saveRemoteMedia } from "astroclaw/plugin-sdk/media-runtime";
 import { awaitGateBeforeSettlement, withinTest } from "astroclaw/plugin-sdk/test-fixtures";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
-// Preserve module setup before modules that consume it.
+
 // oxfmt-ignore
 import "./monitor.send.test-mocks.js";
-// Preserve module setup before modules that consume it.
+
 // oxfmt-ignore
 import { startZaloListenerMock } from "./zalo-js.test-mocks.js";
 import {
