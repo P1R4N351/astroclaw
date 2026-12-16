@@ -1,5 +1,5 @@
-import type { HealthFinding } from "openclaw/plugin-sdk/health";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import type { HealthFinding } from "astroclaw/plugin-sdk/health";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { getPolicyPath } from "../policy-value.js";
 import { readExecApprovalAllowlistRequirements } from "./exec-approval-rules.js";
 import type { PolicyRuleMetadata } from "./metadata.js";
@@ -105,7 +105,6 @@ function stringListIssue(
   return index < 0 ? undefined : { kind: "entry", index };
 }
 
-/** Executes primitive checks; callers retain their explicit first/all diagnostic schedule. */
 export function createOrderedPolicyShape(value: unknown, context: PolicyShapeContext) {
   const paths = (path: string) => {
     const parts = path === "" ? [] : path.split(".");
@@ -184,6 +183,16 @@ export function createOrderedPolicyShape(value: unknown, context: PolicyShapeCon
         ? undefined
         : diagnostic(path, {
             message: "{policy} {property} must be a boolean.",
+            hint,
+          });
+    },
+    string(path: string, hint: string, required = false) {
+      const current = paths(path).value;
+      return (current === undefined && !required) ||
+        (typeof current === "string" && current.trim() !== "")
+        ? undefined
+        : diagnostic(path, {
+            message: "{policy} {property} must be a non-empty string.",
             hint,
           });
     },
