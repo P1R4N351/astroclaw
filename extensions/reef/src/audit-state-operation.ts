@@ -1,7 +1,7 @@
 import type {
   PluginStateOperationCommand,
   PluginStateOperationTransaction,
-} from "openclaw/plugin-sdk/plugin-state-runtime";
+} from "astroclaw/plugin-sdk/plugin-state-runtime";
 import { createAuditEntry, type AuditEntry } from "../protocol/audit.js";
 import {
   REEF_AUDIT_HEAD_KEY,
@@ -90,8 +90,6 @@ export function appendReefAuditEvents(
     }
     return rows.get(key);
   };
-  // Released writers can leave an expired staged append or retention orphan.
-  // Their cleanup commits with the replacement chain, never on its own.
   for (const key of [staleEntryKey, head.garbageEntryKey]) {
     if (key) {
       changes.set(key, undefined);
@@ -129,8 +127,6 @@ export function appendReefAuditEvents(
     changes.set(entryKey, { kind: "entry", entry });
     head = { kind: "head", hash: entry.entryHash, seq: entry.event.seq, oldestHash };
   }
-  // Free capacity before inserting the final suffix. Intermediate pruned events
-  // still contribute to the hash chain and returned receipts.
   for (const [key, value] of changes) {
     if (value === undefined && (!rows.has(key) || rows.get(key) !== undefined)) {
       tx.delete(config.entries, key);
