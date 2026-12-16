@@ -1,8 +1,8 @@
 import {
   resolveApprovalOverGateway,
   type ApprovalResolveResult,
-} from "openclaw/plugin-sdk/approval-gateway-runtime";
-import { formatApprovalDecisionLabel } from "openclaw/plugin-sdk/approval-runtime";
+} from "astroclaw/plugin-sdk/approval-gateway-runtime";
+import { formatApprovalDecisionLabel } from "astroclaw/plugin-sdk/approval-runtime";
 import { updateGoogleChatMessage } from "./api.js";
 import { googleChatApprovalAuth } from "./approval-auth.js";
 import {
@@ -109,7 +109,6 @@ export async function maybeHandleGoogleChatApprovalCardClick(params: {
       accountId: params.target.account.accountId,
       senderId: actor,
     });
-    // Render the canonical first-answer result without retaining any actionable buttons.
     const { approval } = result;
     const kindLabel = approval.presentation.kind === "plugin" ? "Plugin" : "Exec";
     const detailLines = [
