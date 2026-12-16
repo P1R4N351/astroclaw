@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { withTempDir } from "openclaw/plugin-sdk/test-env";
+import { withTempDir } from "astroclaw/plugin-sdk/test-env";
 import { expect, it, vi } from "vitest";
 import { createStdioTransport } from "./transport-stdio.js";
 
@@ -16,9 +16,8 @@ vi.mock("./transport-process-registration.js", async (original) => ({
     await once(child, "spawn");
   },
 }));
-// Inject the same native spawn stall into the real worker and the pre-fix main thread.
-vi.mock("openclaw/plugin-sdk/process-runtime", async (original) => {
-  const runtime = await original<typeof import("openclaw/plugin-sdk/process-runtime")>();
+vi.mock("astroclaw/plugin-sdk/process-runtime", async (original) => {
+  const runtime = await original<typeof import("astroclaw/plugin-sdk/process-runtime")>();
   return {
     ...runtime,
     createCpuTrackedWorker: (url: URL, options: import("node:worker_threads").WorkerOptions) =>
