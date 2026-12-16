@@ -1,4 +1,3 @@
-/** Lazy runtime adapter for plugin-owned embedded-agent execution. */
 import { randomUUID } from "node:crypto";
 import {
   createOperationalRunInstanceRef,
@@ -15,27 +14,12 @@ import {
 } from "../../auto-reply/reply-payload.js";
 import { getRuntimeConfig } from "../../config/config.js";
 import { resolveSessionStorePathCore } from "../../config/sessions/paths.js";
+import { drainAgentRunTerminalWrites } from "../../infra/agent-run-terminal-writes.js";
 import { resolveSendableOutboundReplyParts } from "../../infra/outbound/reply-payload-parts.js";
-import {
-  delegateMemoryAudience,
-  isHostMemoryAudience,
-  type MemoryAudienceGrant,
-} from "../memory-audience.js";
+import { runWithGatewayDetachedWorkContinuation } from "../../process/gateway-work-admission.js";
+import { delegateMemoryAudience, isHostMemoryAudience } from "../memory-audience.js";
 import { getPluginRuntimeGatewayRequestScope } from "./gateway-request-scope.js";
 import type { PluginRuntime } from "./types.js";
-
-// Admission preparation is the last step before close() owns the delegated grant.
-function prepareDelegatedRunAdmission<T>(
-  delegated: MemoryAudienceGrant | undefined,
-  prepare: () => T,
-): T {
-  try {
-    return prepare();
-  } catch (error) {
-    delegated?.release();
-    throw error;
-  }
-}
 
 export const runPluginEmbeddedAgent: PluginRuntime["agent"]["runEmbeddedAgent"] = async (
   params,
@@ -49,6 +33,8 @@ export const runPluginEmbeddedAgent: PluginRuntime["agent"]["runEmbeddedAgent"] 
     "preparedRunAdmission" in params ||
     "compactionCountOwner" in params ||
     "onCompactionAccounting" in params ||
+    "beforeRecoveryCompaction" in params ||
+    "disableCompactionRecovery" in params ||
     "onContextAccountingEvent" in params ||
     "onDeferredLifecycleOwner" in params ||
     "onDeferredLifecycleAbort" in params ||
@@ -60,9 +46,18 @@ export const runPluginEmbeddedAgent: PluginRuntime["agent"]["runEmbeddedAgent"] 
     throw new Error("Plugin embedded-agent memory audience must be host-minted.");
   }
   params.abortSignal?.throwIfAborted();
+  return runWithGatewayDetachedWorkContinuation(
+    () => runPluginEmbeddedAgentTurn(pluginId, params),
+    `plugin:${pluginId}:run-embedded-agent`,
+    params.abortSignal,
+  );
+};
+
+async function runPluginEmbeddedAgentTurn(
+  pluginId: string,
+  params: Parameters<PluginRuntime["agent"]["runEmbeddedAgent"]>[0],
+) {
   const config = params.config ?? getRuntimeConfig();
-  // The child run owns its delegated grant: it binds the child's current incarnation
-  // and close() releases it, so a reset child cannot keep reading memory.
   const delegated = params.memoryAudience
     ? await delegateMemoryAudience(params.memoryAudience, {
         sessionKey: params.sessionKey?.trim() ?? params.sessionTarget?.sessionKey ?? "",
@@ -77,8 +72,9 @@ export const runPluginEmbeddedAgent: PluginRuntime["agent"]["runEmbeddedAgent"] 
     : undefined;
   const decisionOccurrenceId = randomUUID();
   let admittedRunContext: AdmittedRunContext | undefined;
-  const preparedRunAdmission = prepareDelegatedRunAdmission(delegated, () =>
-    prepareAgentRunAdmission({
+  let preparedRunAdmission: ReturnType<typeof prepareAgentRunAdmission>;
+  try {
+    preparedRunAdmission = prepareAgentRunAdmission({
       cfg: config,
       operationalRunInstance: createOperationalRunInstanceRef(params.runId),
       facts: {
@@ -114,8 +110,11 @@ export const runPluginEmbeddedAgent: PluginRuntime["agent"]["runEmbeddedAgent"] 
           ]),
         });
       },
-    }),
-  );
+    });
+  } catch (error) {
+    delegated?.release();
+    throw error;
+  }
   let closed = false;
   let legacyReplyCustodyIndex = -1;
   let minimumReplyMessageIndex = 0;
@@ -127,17 +126,12 @@ export const runPluginEmbeddedAgent: PluginRuntime["agent"]["runEmbeddedAgent"] 
       delegated?.release();
     }
   };
-  // Abort owns authority revocation independently of core completion; the
-  // post-registration check closes the prepare-to-listener race.
   params.abortSignal?.addEventListener("abort", close, { once: true });
   try {
     params.abortSignal?.throwIfAborted();
     const { githubPublicationAvailable: _, ...runParams } = params;
     const onBlockReply = runParams.onBlockReply;
     if (onBlockReply && !runParams.resolveReplyDelivery) {
-      // Shipped block callbacks own normal channel messages, unlike partial
-      // previews. Handoff retains caller custody, not proof of delivery: a
-      // callback can throw after sending. Only its observer can prove no send.
       runParams.onBlockReply = async (payload, context) => {
         const messageIndex =
           context?.assistantMessageIndex ??
@@ -182,7 +176,11 @@ export const runPluginEmbeddedAgent: PluginRuntime["agent"]["runEmbeddedAgent"] 
     }
     return result;
   } finally {
-    params.abortSignal?.removeEventListener("abort", close);
-    close();
+    try {
+      await drainAgentRunTerminalWrites(preparedRunAdmission.operationalRunInstance);
+    } finally {
+      params.abortSignal?.removeEventListener("abort", close);
+      close();
+    }
   }
-};
+}
