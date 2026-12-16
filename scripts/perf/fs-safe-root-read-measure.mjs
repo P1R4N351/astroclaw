@@ -1,11 +1,3 @@
-/**
- * Root traversal/read census, CPU, allocation and injected filesystem latency.
- * node --expose-gc scripts/perf/fs-safe-root-read-measure.mjs --fixture <synthetic-dir>
- * --fixture-files 62000 populates 1.116 GB; later passes reuse it. Run five serial
- * A1/B/A2 passes with --package-root selecting each built fs-safe source.
- * --delay-ms 100 delays the first target lstat (sync or async) in each operation.
- * --allocations samples V8 allocations separately from ordinary timings.
- */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -16,6 +8,7 @@ import path from "node:path";
 import { setImmediate as nextTurn, setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { startCollectedHeapSampling, sumSampledHeapBytes } from "../lib/heap-sampling.ts";
 
 const { values } = parseArgs({
   options: {
@@ -142,12 +135,7 @@ try {
     await nextTurn();
     const inspector = new Session();
     if (values.allocations) {
-      inspector.connect();
-      await inspector.post("HeapProfiler.startSampling", {
-        samplingInterval: 4096,
-        includeObjectsCollectedByMajorGC: true,
-        includeObjectsCollectedByMinorGC: true,
-      });
+      await startCollectedHeapSampling(inspector, 4096);
     }
     const sample = { counts: {}, timers: /** @type {Promise<void>[]} */ ([]), timerMs: [] };
     const load = loadavg();
@@ -169,8 +157,7 @@ try {
     let allocatedBytes;
     if (values.allocations) {
       const { profile } = await inspector.post("HeapProfiler.stopSampling");
-      const sum = (node) => node.selfSize + node.children.reduce((n, child) => n + sum(child), 0);
-      allocatedBytes = sum(profile.head);
+      allocatedBytes = sumSampledHeapBytes(profile.head);
       inspector.disconnect();
     }
     await Promise.all(sample.timers);
