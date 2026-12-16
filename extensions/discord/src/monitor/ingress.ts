@@ -1,6 +1,5 @@
-// Discord plugin module owns raw gateway-message durable ingress and replay draining.
 import type { GatewayMessageCreateDispatchData } from "discord-api-types/v10";
-import { prepareChannelIngressEvent } from "openclaw/plugin-sdk/channel-ingress-runtime";
+import { prepareChannelIngressEvent } from "astroclaw/plugin-sdk/channel-ingress-runtime";
 import {
   createChannelIngressError,
   createChannelIngressMonitor,
@@ -8,10 +7,10 @@ import {
   type ChannelIngressQueue,
   type ChannelIngressMonitorDeliveryResult,
   type ChannelIngressMonitorLifecycle,
-} from "openclaw/plugin-sdk/channel-outbound";
-import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
-import { danger, type RuntimeEnv } from "openclaw/plugin-sdk/runtime-env";
-import { normalizeNullableString as nonEmptyString } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/channel-outbound";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/error-runtime";
+import { danger, type RuntimeEnv } from "astroclaw/plugin-sdk/runtime-env";
+import { normalizeNullableString as nonEmptyString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { Client } from "../internal/discord.js";
 import { createMessageDispatchData } from "../internal/gateway-dispatch.js";
 import { getDiscordRuntime } from "../runtime.js";
@@ -131,8 +130,6 @@ export function createDiscordIngressMonitor(params: {
       if (!prepared) {
         return undefined;
       }
-      // The existing provider decoder admits transformed values under the same
-      // identity contract as replayed transport payloads.
       const decoded = decodeDiscordIngressPayload(
         { version: DISCORD_INGRESS_PAYLOAD_VERSION, receivedAt, rawMessage: prepared.event },
         rawMessage.id,
@@ -152,22 +149,18 @@ export function createDiscordIngressMonitor(params: {
             : "Discord message identity changed after durable admission",
         ),
     },
-    // Gateway mapping is intentionally delayed until after the durable claim.
     deliver: async (rawMessage, lifecycle) => {
       const event = createMessageDispatchData(params.client, rawMessage);
       return await params.dispatch(event, lifecycle);
     },
     pollIntervalMs: DISCORD_INGRESS_DRAIN_INTERVAL_MS,
     retention: {
-      // Discord previously pruned before every enqueue rather than on a timed cadence.
       pruneIntervalMs: 0,
       completedMaxEntries: 5_000,
       failedMaxEntries: 5_000,
     },
     appendRetryDelaysMs: [0],
     drain: {
-      // Native mentions can overtake recovery chatter; canonical preflight still
-      // decides access and retains every ambient message for pending history.
       prioritizePending: ({ payload }) => {
         const raw = payload?.rawMessage;
         return Boolean(
