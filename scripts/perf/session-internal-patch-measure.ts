@@ -1,14 +1,3 @@
-/**
- * Internal session patch owner benchmark; no Gateway or production state access.
- * node --expose-gc --import ./scripts/tsx.mjs scripts/perf/session-internal-patch-measure.ts \
- *   --label candidate --iterations 1000 --state-dir .local/internal-patch/candidate-1
- * Repeat on base, alternating arms; add --allocations for a separate sampling pass.
- * Accept identical final entry digests, fewer writer requests, and lower main-thread
- * CPU/allocation. GC/timing from allocation passes is context, not an acceptance gate.
- * Four warm synthetic entries carry 40 skill/tool records. Each simulated turn
- * repeats channel metadata/route, progress, lifecycle and cron producers. This is
- * an owner workload, not evidence of production producer frequency or Gateway tails.
- */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,6 +8,7 @@ import { parseArgs } from "node:util";
 import { GCProfiler } from "node:v8";
 import type { SessionEntryPatchOperation } from "../../src/config/sessions/session-entry-patch-operation.js";
 import type { InternalSessionEntry } from "../../src/config/sessions/types.js";
+import { startCollectedHeapSampling } from "../lib/heap-sampling.ts";
 
 const { values } = parseArgs({
   options: {
@@ -73,36 +63,34 @@ await withOpenClawTestState({ scenario: "minimal" }, async () => {
   });
   const names = ["channel", "subagent", "lifecycle", "cron"];
   const anchor = Date.UTC(2026, 9, 25);
-  const entries = names.map(
-    (name): InternalSessionEntry => ({
-      sessionId: `patch-${name}`,
-      updatedAt: anchor,
-      label: `Synthetic ${name}`,
-      createdAt: anchor,
-      createdVia: "internal",
-      status: "done",
-      skillsSnapshot: {
-        prompt: "Synthetic skill instructions. ".repeat(2048),
-        skills: Array.from({ length: 40 }, (_, index) => ({ name: `skill-${index}` })),
+  const entries = names.map((name): InternalSessionEntry => ({
+    sessionId: `patch-${name}`,
+    updatedAt: anchor,
+    label: `Synthetic ${name}`,
+    createdAt: anchor,
+    createdVia: "internal",
+    status: "done",
+    skillsSnapshot: {
+      prompt: "Synthetic skill instructions. ".repeat(2048),
+      skills: Array.from({ length: 40 }, (_, index) => ({ name: `skill-${index}` })),
+    },
+    systemPromptReport: {
+      source: "run",
+      generatedAt: anchor,
+      systemPrompt: { chars: 61440, projectContextChars: 0, nonProjectContextChars: 61440 },
+      injectedWorkspaceFiles: [],
+      skills: { promptChars: 61440, entries: [] },
+      tools: {
+        listChars: 4000,
+        schemaChars: 16000,
+        entries: Array.from({ length: 40 }, (_, index) => ({
+          name: `tool-${index}`,
+          summaryChars: 100,
+          schemaChars: 400,
+        })),
       },
-      systemPromptReport: {
-        source: "run",
-        generatedAt: anchor,
-        systemPrompt: { chars: 61440, projectContextChars: 0, nonProjectContextChars: 61440 },
-        injectedWorkspaceFiles: [],
-        skills: { promptChars: 61440, entries: [] },
-        tools: {
-          listChars: 4000,
-          schemaChars: 16000,
-          entries: Array.from({ length: 40 }, (_, index) => ({
-            name: `tool-${index}`,
-            summaryChars: 100,
-            schemaChars: 400,
-          })),
-        },
-      },
-    }),
-  );
+    },
+  }));
   names.forEach((name, index) => replaceSessionEntrySync(scope(name), entries[index]!));
   const ctx = { Provider: "reef", From: "reef:synthetic", ChatType: "direct" };
   const route = { channel: "reef", to: "user:synthetic", ctx };
@@ -132,7 +120,6 @@ await withOpenClawTestState({ scenario: "minimal" }, async () => {
       preserveActivity: true,
       skipMaintenance: true,
       replaceEntry,
-      // Lifecycle callers consume commit effects even when the terminal event repeats.
       onCommitted: name === "lifecycle" ? () => {} : undefined,
     });
   async function run(count: number, offset = 0) {
@@ -184,12 +171,7 @@ await withOpenClawTestState({ scenario: "minimal" }, async () => {
     await run(8, -8);
     globalThis.gc?.();
     if (inspector) {
-      inspector.connect();
-      await inspector.post("HeapProfiler.startSampling", {
-        samplingInterval: 4096,
-        includeObjectsCollectedByMajorGC: true,
-        includeObjectsCollectedByMinorGC: true,
-      });
+      await startCollectedHeapSampling(inspector, 4096);
     }
     const gc = new GCProfiler();
     gc.start();
