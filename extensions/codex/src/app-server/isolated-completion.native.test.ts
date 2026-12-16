@@ -2,9 +2,9 @@ import { once } from "node:events";
 import fs from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
-import type { Model } from "openclaw/plugin-sdk/llm";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
-import { type ClientOptions, WebSocketServer } from "openclaw/plugin-sdk/websocket-runtime";
+import type { Model } from "astroclaw/plugin-sdk/llm";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
+import { type ClientOptions, WebSocketServer } from "astroclaw/plugin-sdk/websocket-runtime";
 import { afterEach, expect, it, vi } from "vitest";
 import { runCodexIsolatedCompletion } from "./isolated-completion.js";
 import { isolatedParams } from "./isolated-completion.params-test-support.js";
@@ -17,8 +17,8 @@ const transport = vi.hoisted(() => ({
   paths: [] as string[],
 }));
 vi.unmock("node:child_process");
-vi.mock("openclaw/plugin-sdk/websocket-runtime", async (original) => {
-  const actual = await original<typeof import("openclaw/plugin-sdk/websocket-runtime")>();
+vi.mock("astroclaw/plugin-sdk/websocket-runtime", async (original) => {
+  const actual = await original<typeof import("astroclaw/plugin-sdk/websocket-runtime")>();
   return {
     ...actual,
     WebSocket: class extends actual.WebSocket {
@@ -32,12 +32,12 @@ vi.mock("openclaw/plugin-sdk/websocket-runtime", async (original) => {
     },
   };
 });
-vi.mock("openclaw/plugin-sdk/fetch-runtime", async (original) => ({
-  ...(await original<typeof import("openclaw/plugin-sdk/fetch-runtime")>()),
+vi.mock("astroclaw/plugin-sdk/fetch-runtime", async (original) => ({
+  ...(await original<typeof import("astroclaw/plugin-sdk/fetch-runtime")>()),
   createNodeProxyAgent: () => undefined,
 }));
-vi.mock("openclaw/plugin-sdk/ssrf-runtime", async (original) => {
-  const actual = await original<typeof import("openclaw/plugin-sdk/ssrf-runtime")>();
+vi.mock("astroclaw/plugin-sdk/ssrf-runtime", async (original) => {
+  const actual = await original<typeof import("astroclaw/plugin-sdk/ssrf-runtime")>();
   return {
     ...actual,
     resolvePinnedHostnameWithPolicy: async () => ({ lookup: undefined }),
@@ -98,7 +98,6 @@ it.skipIf(process.platform === "win32")(
     const root = await fs.realpath(dirs.make("codex-isolated-native-"));
     const native = await createCodexNativeTestState(root);
     const catalogPath = path.join(root, "models.json");
-    // Offline catalog is synthetic; this proves dispatch, not model entitlement.
     await fs.writeFile(
       catalogPath,
       JSON.stringify({
@@ -126,7 +125,6 @@ it.skipIf(process.platform === "win32")(
     for (const [key, value] of Object.entries(native.env)) {
       vi.stubEnv(key, value);
     }
-    // Managed resolution must select the pinned package, not a newer host Codex.
     const bin = path.join(root, "bin");
     await fs.mkdir(bin);
     await fs.symlink(process.execPath, path.join(bin, "node"));
@@ -203,7 +201,6 @@ it.skipIf(process.platform === "win32")(
       content: [{ type: "text", text: "NATIVE_BOUNDARY_OK" }],
     });
     expect(transport.models).toEqual(["gpt-5.4"]);
-    // Native startup may prepare multiple sockets; models records actual inference calls.
     expect(transport.paths.length).toBeGreaterThan(0);
     for (const target of transport.paths) {
       expect(target).toMatch(/^(?:wss|https):\/\/api\.openai\.com\/v1\/responses$/);
