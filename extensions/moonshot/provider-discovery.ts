@@ -1,5 +1,4 @@
-// Moonshot provider module implements model/runtime integration.
-import type { ProviderPlugin } from "openclaw/plugin-sdk/provider-model-shared";
+import type { ProviderPlugin } from "astroclaw/plugin-sdk/provider-model-shared";
 import { buildMoonshotProvider } from "./provider-catalog.js";
 
 const moonshotProviderDiscovery: ProviderPlugin = {
@@ -10,8 +9,8 @@ const moonshotProviderDiscovery: ProviderPlugin = {
   auth: [],
   staticCatalog: {
     order: "simple",
-    run: async () => ({
-      provider: buildMoonshotProvider(),
+    run: async (ctx) => ({
+      provider: buildMoonshotProvider(ctx.manifestModelDefaults),
     }),
   },
 };
