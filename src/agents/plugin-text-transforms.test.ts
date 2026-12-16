@@ -1,7 +1,4 @@
-import {
-  getRuntimeContextDataRanges,
-  setRuntimeContextDataRanges,
-} from "@astroclaw/llm-core/types";
+import { getRuntimeContextDataRanges, setRuntimeContextDataRanges } from "@astroclaw/llm-core/types";
 import type { AssistantMessageEvent, Context, Model, ToolCall } from "astroclaw/plugin-sdk/llm";
 import { expect, it } from "vitest";
 import { mergePluginTextTransforms, wrapStreamFnTextTransforms } from "./plugin-text-transforms.js";
@@ -160,7 +157,6 @@ it("applies output replacements to structured tool-call arguments", async () => 
       entries: ["John", 7],
     },
   };
-  // Raw JSON deltas stay untouched; structured arguments are transformed.
   expect(deltaEvent?.delta).toBe('{"query":"[MASKED]"}');
   expect(deltaEvent?.partial?.content[0]).toMatchObject(expectedTool);
 
