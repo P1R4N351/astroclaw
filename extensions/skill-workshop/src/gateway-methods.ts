@@ -8,16 +8,16 @@ import {
   validateSkillsWorkshopUndoParams,
   type ValidationError,
 } from "@astroclaw/gateway-protocol";
-import { listAgentIds, resolveDefaultAgentId } from "openclaw/plugin-sdk/agent-scope-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import { listAgentIds, resolveDefaultAgentId } from "astroclaw/plugin-sdk/agent-scope-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   ErrorCodes,
   errorShape,
   type GatewayRequestHandlerOptions,
-} from "openclaw/plugin-sdk/gateway-runtime";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
-import { normalizeAgentId } from "openclaw/plugin-sdk/routing";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/gateway-runtime";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
+import { normalizeAgentId } from "astroclaw/plugin-sdk/routing";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { applyWorkshopDraft, discardWorkshopDraft, viewWorkshopDraft } from "./drafts.js";
 import {
   archiveWorkshopSkill,
@@ -32,7 +32,6 @@ import { buildSkillsWorkshopListResult } from "./workshop-list.js";
 type Validator<T> = ((params: unknown) => params is T) & { errors?: ValidationError[] | null };
 type ResolvedWorkshopAgent = { cfg: OpenClawConfig; agentId: string };
 
-/** The selected agent, or an INVALID_REQUEST answer naming why none could be selected. */
 function resolveWorkshopAgent(
   params: { agentId?: string },
   cfg: OpenClawConfig,
@@ -47,7 +46,6 @@ function resolveWorkshopAgent(
           hint: "Pass agentId to select a configured agent.",
         });
   } catch (error) {
-    // AgentSelectionRequiredError: several agents and no default under explicit ownership.
     if (
       !(error instanceof Error) ||
       !("code" in error) ||
@@ -63,9 +61,6 @@ function resolveWorkshopAgent(
   return { ok: true, resolved: { cfg, agentId } };
 }
 
-/**
- * Keep final file effects inside the request lifetime and session mutation fence.
- */
 function captureRequesterAuthority(invocation: GatewayRequestHandlerOptions): () => void {
   const { signal, sessionMutationCommitGuard } = invocation;
   return () => {
@@ -128,11 +123,9 @@ function defineWorkshopMethod<TParams extends { agentId?: string } & Record<stri
   };
 }
 
-// Reads need operator.read, changes operator.admin; none depend on a person profile.
 const READ = { scope: "operator.read", profileAccess: "independent" } as const;
 const ADMIN = { scope: "operator.admin", profileAccess: "independent" } as const;
 
-/** The `skills.workshop.*` Gateway methods, unchanged in name, params, results and scope. */
 export function registerSkillWorkshopGatewayMethods(api: OpenClawPluginApi): void {
   const register = (
     method: string,
@@ -216,7 +209,6 @@ export function registerSkillWorkshopGatewayMethods(api: OpenClawPluginApi): voi
     ),
     ADMIN,
   );
-  // Draft methods take the read params: `name` is the skill the caller reviewed.
   register(
     "skills.workshop.applyDraft",
     defineWorkshopMethod(
