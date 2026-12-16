@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { readStringValue } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { readStringValue } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { describe, expect, it } from "vitest";
 import { runQaSuite } from "./suite-launch.runtime.js";
 
@@ -210,8 +210,6 @@ describe("Discord Crabline real-plugin roundtrip", () => {
         ),
       ).toBe(false);
 
-      // The suite returns only after Gateway, WebSocket, HTTP, recorder, and temporary runtime
-      // owners have all completed their ordered cleanup.
       await expect(fs.readFile(recorderPath, "utf8")).resolves.toContain(EXPECTED_MARKER);
     },
     180_000,
