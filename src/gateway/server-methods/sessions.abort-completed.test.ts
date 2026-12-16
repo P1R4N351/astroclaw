@@ -1,4 +1,3 @@
-// Preserve registry fixtures before the cancellation entrypoint loads.
 // oxfmt-ignore
 import { useChatAbortRegistryFixture } from "./chat.abort-registry.test-support.js";
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
