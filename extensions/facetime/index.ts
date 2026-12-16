@@ -1,14 +1,14 @@
-import { formatErrorMessage } from "openclaw/plugin-sdk/error-runtime";
+import { formatErrorMessage } from "astroclaw/plugin-sdk/error-runtime";
 import {
   ErrorCodes,
   errorShape,
   type GatewayRequestHandlerOptions,
-} from "openclaw/plugin-sdk/gateway-runtime";
+} from "astroclaw/plugin-sdk/gateway-runtime";
 import {
   definePluginEntry,
   type OpenClawPluginApi,
   type OpenClawPluginDefinition,
-} from "openclaw/plugin-sdk/plugin-entry";
+} from "astroclaw/plugin-sdk/plugin-entry";
 import { resolveFaceTimeConfig, validateFaceTimeConfig } from "./src/config.js";
 import { inspectFaceTimeDriver, uninstallFaceTimeDriver } from "./src/driver-setup.js";
 import { inspectFaceTimeNativePackage } from "./src/plugin-paths.js";
@@ -60,9 +60,7 @@ const faceTimePlugin: OpenClawPluginDefinition = definePluginEntry({
       if (current) {
         try {
           return await (await current).status();
-        } catch {
-          // Static status remains available after a failed or interrupted activation.
-        }
+        } catch {}
       }
       return await inspectFaceTimeStaticStatus({
         config,
