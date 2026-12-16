@@ -1,12 +1,11 @@
 import type { IncomingHttpHeaders } from "node:http";
-import { asBoolean, isRecord, readStringValue } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { asBoolean, isRecord, readStringValue } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { JsonObject } from "./protocol-json.js";
 
 const MAX_NATIVE_METADATA_BYTES = 1024 * 1024;
 const MAX_METADATA_FIELD_BYTES = 256;
 export const CODEX_INFERENCE_GENERATION_KEY = "openclaw_inference_generation";
 
-/** Native request facts; their consistency does not grant execution authority. */
 export type CodexInferenceMetadata = Readonly<{
   sessionId?: string;
   threadId?: string;
@@ -25,7 +24,6 @@ export type CodexInferenceMetadata = Readonly<{
   nativeImageTurnId?: string;
 }>;
 
-/** Call only after authenticating the private transport that supplied these carriers. */
 export function readCodexInferenceMetadata(
   body: JsonObject,
   headers?: IncomingHttpHeaders,
@@ -33,7 +31,6 @@ export function readCodexInferenceMetadata(
   path?: string,
 ): CodexInferenceMetadata {
   if (transport === "http" && (path === "/images/generations" || path === "/images/edits")) {
-    // Native Images carries its real tool-call turn in this header, without Responses metadata.
     const nativeImageTurnId = readId("image turn", headers?.["x-codex-image-turn-id"]);
     if (!nativeImageTurnId) {
       throw new Error("Codex image inference has no native turn metadata");
@@ -45,23 +42,15 @@ export function readCodexInferenceMetadata(
     throw new Error("Codex inference request has invalid native metadata");
   }
   const nested = readNativeMetadata(flat?.["x-codex-turn-metadata"]);
-  // HTTP headers describe this request. A reused WebSocket's handshake describes an older turn.
   const httpHeaders = transport === "http" ? headers : undefined;
   const compatibility = readNativeMetadata(httpHeaders?.["x-codex-turn-metadata"]);
   if (!nested && !compatibility) {
     throw new Error("Codex inference request is missing bounded native metadata");
   }
-  const requestKind = reconcileMetadataStrings(
-    "request kind",
-    nested?.request_kind,
-    compatibility?.request_kind,
-  );
-  const generation = readId(
-    "parent generation",
-    nested?.[CODEX_INFERENCE_GENERATION_KEY],
-    compatibility?.[CODEX_INFERENCE_GENERATION_KEY],
-  );
-  const nativeThreadId = readId("thread", nested?.thread_id, compatibility?.thread_id);
+  const nativeField = (key: string) => [nested?.[key], compatibility?.[key]];
+  const requestKind = reconcileMetadataStrings("request kind", ...nativeField("request_kind"));
+  const generation = readId("parent generation", ...nativeField(CODEX_INFERENCE_GENERATION_KEY));
+  const nativeThreadId = readId("thread", ...nativeField("thread_id"));
   if (
     !nativeThreadId &&
     (requestKind === "turn" ||
@@ -70,57 +59,40 @@ export function readCodexInferenceMetadata(
     throw new Error("Codex inference request has no native thread metadata");
   }
   const readTurnId = (field: string, key: string) =>
-    readId(field, flat?.[key], nested?.[key], compatibility?.[key]);
+    readId(field, flat?.[key], ...nativeField(key));
+  const sessionId = readId("session", flat?.session_id, ...nativeField("session_id"));
+  const routingSessionId = readId("routing session", httpHeaders?.["session-id"]);
   return Object.freeze({
-    sessionId: readId(
-      "session",
-      flat?.session_id,
-      nested?.session_id,
-      compatibility?.session_id,
-      httpHeaders?.["session-id"],
-    ),
+    sessionId: sessionId ?? routingSessionId,
     threadId: readId("thread", flat?.thread_id, nativeThreadId, httpHeaders?.["thread-id"]),
     turnId: readTurnId("turn", "turn_id"),
     parentThreadId: readId(
       "parent thread",
       flat?.["x-codex-parent-thread-id"],
-      nested?.parent_thread_id,
-      compatibility?.parent_thread_id,
+      ...nativeField("parent_thread_id"),
       httpHeaders?.["x-codex-parent-thread-id"],
     ),
     parentTurnId: readTurnId("parent turn", "parent_turn_id"),
     rootTurnId: readTurnId("root turn", "root_turn_id"),
     requestKind,
-    threadSource: reconcileMetadataStrings(
-      "thread source",
-      nested?.thread_source,
-      compatibility?.thread_source,
-    ),
-    // SessionSource is fixed for this native model client, including across reused WS turns.
+    threadSource: reconcileMetadataStrings("thread source", ...nativeField("thread_source")),
     subagent: reconcileMetadataStrings(
       "subagent",
       flat?.["x-openai-subagent"],
       headers?.["x-openai-subagent"],
     ),
-    subagentKind: reconcileMetadataStrings(
-      "subagent kind",
-      nested?.subagent_kind,
-      compatibility?.subagent_kind,
-    ),
+    subagentKind: reconcileMetadataStrings("subagent kind", ...nativeField("subagent_kind")),
     guardianClassifierSourceThreadId: readId(
       "Guardian classifier source thread",
-      nested?.guardian_classifier_source_thread_id,
-      compatibility?.guardian_classifier_source_thread_id,
+      ...nativeField("guardian_classifier_source_thread_id"),
     ),
     autoReviewEnabled: reconcileMetadataBooleans(
       "automatic review",
-      nested?.auto_review_enabled,
-      compatibility?.auto_review_enabled,
+      ...nativeField("auto_review_enabled"),
     ),
     nodeReplAutoReviewRequired: reconcileMetadataBooleans(
       "model-required review",
-      nested?.node_repl_auto_review_required,
-      compatibility?.node_repl_auto_review_required,
+      ...nativeField("node_repl_auto_review_required"),
     ),
     generation,
   });
