@@ -1,5 +1,5 @@
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { textResult } from "openclaw/plugin-sdk/tool-results";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { textResult } from "astroclaw/plugin-sdk/tool-results";
 import { parseGitHubSearchParams } from "./src/search-params.js";
 import {
   GITHUB_COMMIT_PATH_PATTERN,
@@ -7,7 +7,6 @@ import {
   parseGitHubReadParams,
 } from "./src/targets.js";
 
-// Tool factories run per invocation; shared schemas keep host schema caches warm.
 const GITHUB_READ_PARAMETERS = {
   type: "object",
   properties: {
@@ -52,7 +51,7 @@ async function wrappedGitHubResult(
   context: { assertInvocationCurrent: () => void },
   signal?: AbortSignal,
 ) {
-  const { wrapExternalContent } = await import("openclaw/plugin-sdk/security-runtime");
+  const { wrapExternalContent } = await import("astroclaw/plugin-sdk/security-runtime");
   context.assertInvocationCurrent();
   signal?.throwIfAborted();
   return textResult(
@@ -87,7 +86,6 @@ export default definePluginEntry({
             const document = await api.runtime.gateway.request(
               "tools.github.read",
               { ...parsed.target, refresh: parsed.refresh },
-              // The bounded reader may make several sequential upstream requests.
               { scopes: ["operator.sessions.read"], timeoutMs: 120_000, signal },
             );
             return wrappedGitHubResult(document, context, signal);
@@ -173,10 +171,6 @@ export default definePluginEntry({
         );
       }
     }
-    // Metadata registration stays cheap. Disabling the plugin removes both the
-    // descriptors and methods; HTTP readers load only on their first request.
-    // The shipped controlUi.githubPreview host adapter retains managed identity
-    // selection and calls this plugin's public data API; it is not re-registered.
     for (const method of ["github.preview", "github.detail", "github.image"] as const) {
       api.registerGatewayMethod(
         method,
@@ -184,8 +178,6 @@ export default definePluginEntry({
           const { githubHandlers } = await import("./src/handlers.js");
           await githubHandlers[method](options);
         },
-        // Public GitHub data does not depend on the caller's user profile.
-        // Gateway connect/role/operator.read checks still own admission.
         { scope: "operator.read", profileAccess: "independent" },
       );
     }
