@@ -1,5 +1,5 @@
-import type { ProviderAuthContext } from "openclaw/plugin-sdk/plugin-entry";
-import type { OAuthCredential } from "openclaw/plugin-sdk/provider-auth";
+import type { ProviderAuthContext } from "astroclaw/plugin-sdk/plugin-entry";
+import type { OAuthCredential } from "astroclaw/plugin-sdk/provider-auth";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { loginOpencodeConsole, refreshOpencodeConsoleCredential } from "./console-oauth.js";
 
@@ -8,9 +8,8 @@ const { guardedFetch, release } = vi.hoisted(() => ({
   release: vi.fn(async () => {}),
 }));
 // mock-isolation: every Console request is answered here; the real guarded fetch would reach opencode.ai.
-vi.mock("openclaw/plugin-sdk/ssrf-runtime", () => ({ fetchWithSsrFGuard: guardedFetch }));
+vi.mock("astroclaw/plugin-sdk/ssrf-runtime", () => ({ fetchWithSsrFGuard: guardedFetch }));
 
-// Console's real device answer: a path on its own origin, not an absolute URL.
 const devicePayload = {
   device_code: "device-secret",
   user_code: "ABCD-EFGH",
