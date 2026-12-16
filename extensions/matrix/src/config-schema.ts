@@ -12,7 +12,7 @@ import {
   MarkdownConfigSchema,
   MentionPatternsPolicySchema,
 } from "astroclaw/plugin-sdk/channel-config-schema";
-import { createChannelConfigUiHints } from "astroclaw/plugin-sdk/channel-core";
+import { createChannelConfigUiHints } from "astroclaw/plugin-sdk/channel-config-ui-hints";
 import type { ChannelConfigUiHint } from "astroclaw/plugin-sdk/channel-core";
 import { buildSecretInputSchema } from "astroclaw/plugin-sdk/secret-input";
 import { z } from "zod";
