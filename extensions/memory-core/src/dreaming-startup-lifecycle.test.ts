@@ -1,13 +1,13 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import type { OpenClawPluginServiceContext } from "openclaw/plugin-sdk/plugin-entry";
-import { createTestPluginServiceScheduler } from "openclaw/plugin-sdk/plugin-test-api";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import type { OpenClawPluginServiceContext } from "astroclaw/plugin-sdk/plugin-entry";
+import { createTestPluginServiceScheduler } from "astroclaw/plugin-sdk/plugin-test-api";
 import {
   createHookRunner,
   createPluginRecord,
   createPluginRegistry,
   createPluginRuntimeMock,
   disposePluginRegistryInstances,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerShortTermPromotionDreaming } from "./dreaming.js";
 
@@ -78,7 +78,6 @@ async function createStartedPlugin(
     scheduler,
   };
   await service.start(context);
-  // Match the real hot-replacement owner: errors propagate, and each start hook has 5 seconds.
   const hooks = createHookRunner(builder.registry, {
     logger,
     catchErrors: false,
@@ -258,7 +257,6 @@ describe("dreaming startup lifecycle", () => {
       } finally {
         await successor.dispose();
       }
-      // One admitted retired-instance scrub plus the successor's two agents.
       expect(scrub).toHaveBeenCalledTimes(3);
       await vi.advanceTimersByTimeAsync(300_000);
       expect(scrub).toHaveBeenCalledTimes(3);
