@@ -37,8 +37,8 @@ const operations = Object.fromEntries(
   ]),
 );
 const auxiliaryNames = Array.from({ length: 70 }, (_, index) => `feature_diagnostic_${index}`);
-const source = `const { defineFeatureContract } = require("openclaw/plugin-sdk/feature-contract");
-const { defineFeaturePlugin } = require("openclaw/plugin-sdk/feature-plugin");
+const source = `const { defineFeatureContract } = require("astroclaw/plugin-sdk/feature-contract");
+const { defineFeaturePlugin } = require("astroclaw/plugin-sdk/feature-plugin");
 const contract = defineFeatureContract(${JSON.stringify({ pluginId, operations, events: {} })});
 const feature = defineFeaturePlugin({ contract, name: "Synthetic feature proof", description: "Synthetic runtime evidence", setup: () => Object.fromEntries(Object.keys(contract.operations).map(id => [id, input => input])) });
 let preparationDelayed = false;
@@ -55,7 +55,6 @@ module.exports = { ...feature, register(api) {
   }, { names: ${JSON.stringify(auxiliaryNames)} });
 } };`;
 
-// Explicit runtime tier: genuine controlled delays, a built CLI process, and a synthetic HTTP model.
 it(
   "accepts large feature contracts and records real advisory diagnostics in a built Gateway",
   { timeout: 120_000 },
@@ -106,7 +105,6 @@ it(
           entrypoint: ["dist/index.js", "--profile", profile],
           gatewayToken: "synthetic-feature-proof-token",
           config: {
-            // This is fresh current-version policy, not a legacy built-in Workshop configuration.
             meta: { migrations: { skillWorkshopPlugin: true } },
             agents: {
               ownership: "explicit",
@@ -160,7 +158,6 @@ it(
           file: gateway.state.path("gateway.log"),
         };
         await gateway.state.writeConfig(config);
-        // The helper owns this process and profile; no installed service is inspected or changed.
         gateway.env.OPENCLAW_GATEWAY_PORT = String(gateway.port);
         await gateway.startGateway();
         await expect
