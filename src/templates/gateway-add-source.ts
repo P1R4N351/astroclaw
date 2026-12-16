@@ -9,7 +9,7 @@ import {
   MAX_TEMPLATE_UPLOAD_ENTRIES,
 } from "../../packages/gateway-protocol/src/template-source-limits.js";
 import { withExtractedArchiveRoot } from "../infra/install-flow.js";
-import { resolvePreferredOpenClawTmpDir } from "../infra/tmp-openclaw-dir.js";
+import { resolvePreferredAstroclawTmpDir } from "../infra/tmp-astroclaw-dir.js";
 import {
   ClawHubSourceError,
   persistExtractedSource,
@@ -36,7 +36,6 @@ export type TemplateAddStageHook = (stage: TemplateAddDiagnosticStage) => void;
 type SourceTrust = { trustWarning?: string; riskAcknowledgementRequired: boolean };
 type Source = Awaited<ReturnType<typeof readVerifiedArtifactSource>>;
 
-/** Local paths are interpreted on the Gateway host, after operator-admin admission. */
 export async function withResolvedTemplateAddSource<T>(
   params: Omit<Parameters<typeof withResolvedClawHubSource<T>>[0], "coordinate" | "run"> & {
     coordinate: TemplateAddSource;
@@ -70,7 +69,7 @@ export async function withResolvedTemplateAddSource<T>(
       throw invalidUpload();
     }
     await using staging = await tempWorkspace({
-      rootDir: resolvePreferredOpenClawTmpDir(),
+      rootDir: resolvePreferredAstroclawTmpDir(),
       prefix: "openclaw-template-upload-",
     });
     const archivePath = staging.path("template.tgz");
@@ -143,7 +142,7 @@ export async function withResolvedTemplateAddSource<T>(
     throw new Error("Local Template project paths must be absolute paths on the Gateway host.");
   }
   await using staging = await tempWorkspace({
-    rootDir: resolvePreferredOpenClawTmpDir(),
+    rootDir: resolvePreferredAstroclawTmpDir(),
     prefix: "openclaw-template-local-",
   });
   const built = await buildTemplateProject(params.coordinate.path, staging.path("template.tgz"));
