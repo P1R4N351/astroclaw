@@ -1,11 +1,10 @@
+import OpenAI from "openai";
 import { AuthStorage, ModelRegistry } from "astroclaw/plugin-sdk/agent-sessions";
 import { streamSimple } from "astroclaw/plugin-sdk/llm";
 import {
   registerProviderPlugin,
   requireRegisteredProvider,
 } from "astroclaw/plugin-sdk/plugin-test-runtime";
-// Openrouter tests cover openrouter plugin behavior.
-import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
 import { makeUserMessage } from "../test-support/message-fixtures.test-support.js";
 import plugin from "./index.js";
