@@ -10,7 +10,7 @@ import {
   isValidInboundPathRootPattern,
   refineChannelDmPolicy,
 } from "astroclaw/plugin-sdk/channel-config-schema";
-import { createChannelConfigUiHints } from "astroclaw/plugin-sdk/channel-core";
+import { createChannelConfigUiHints } from "astroclaw/plugin-sdk/channel-config-ui-hints";
 import type { ChannelConfigUiHint } from "astroclaw/plugin-sdk/core";
 import { z } from "zod";
 
