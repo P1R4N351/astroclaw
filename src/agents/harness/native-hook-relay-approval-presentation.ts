@@ -1,26 +1,18 @@
-import { stripAnsi } from "../../../packages/terminal-core/src/ansi.js";
-import type {
-  NativeHookRelayPermissionApprovalRequest,
-  NativeHookRelayProvider,
-} from "./native-hook-relay-types.js";
+import { sanitizeExecApprovalDisplayText } from "../../infra/exec-approval-text-sanitize.js";
+import {
+  PLUGIN_APPROVAL_TITLE_MAX_LENGTH,
+  PLUGIN_APPROVAL_DESCRIPTION_MAX_LENGTH,
+} from "../../infra/plugin-approvals.js";
+import type { NativeHookRelayPermissionApprovalRequest } from "./native-hook-relay-types.js";
 import { readOptionalNonEmptyString, truncateRelayText } from "./native-hook-relay-utils.js";
-
-const MAX_APPROVAL_TITLE_LENGTH = 80;
-const MAX_APPROVAL_DESCRIPTION_LENGTH = 700;
 
 export function formatNativeHookRelayApprovalPresentation(
   request: NativeHookRelayPermissionApprovalRequest,
 ): { title: string; description: string } {
-  return {
-    title: truncateRelayText(
-      `${nativeHookRelayProviderDisplayName(request.provider)} permission request`,
-      MAX_APPROVAL_TITLE_LENGTH,
-    ),
-    description: truncateRelayText(
-      formatPermissionApprovalDescription(request),
-      MAX_APPROVAL_DESCRIPTION_LENGTH,
-    ),
-  };
+  return formatHarnessApprovalPresentation({
+    title: "Codex permission request",
+    description: formatPermissionApprovalDescription(request),
+  });
 }
 
 export function formatPermissionApprovalDescription(
@@ -38,7 +30,7 @@ export function formatPermissionApprovalDescription(
 function formatToolInputPreview(toolInput: Record<string, unknown>): string | undefined {
   const command = readOptionalNonEmptyString(toolInput.command);
   if (command) {
-    return `Command: ${truncateRelayText(sanitizeApprovalText(command), 240)}`;
+    return `Command: ${truncateRelayText(sanitizeApprovalLines(command), 240)}`;
   }
   const keys = Object.keys(toolInput).map(sanitizeApprovalText).filter(Boolean).toSorted();
   if (!keys.length) {
@@ -49,27 +41,31 @@ function formatToolInputPreview(toolInput: Record<string, unknown>): string | un
   return `Input keys: ${shownKeys}${omitted}`;
 }
 
+// An allowed request runs these values unchanged, so escape control and format characters in
+// place. Deleting a terminal sequence or folding a line break would hide text that still runs.
 function sanitizeApprovalText(value: string): string {
-  let sanitized = "";
-  for (const char of stripAnsi(value)) {
-    const codePoint = char.codePointAt(0);
-    sanitized += codePoint != null && isUnsafeApprovalCodePoint(codePoint) ? " " : char;
-  }
-  return sanitized.replace(/\s+/g, " ").trim();
+  return sanitizeExecApprovalDisplayText(value).trim();
 }
 
-function isUnsafeApprovalCodePoint(codePoint: number): boolean {
-  return (
-    (codePoint >= 0 && codePoint <= 8) ||
-    codePoint === 11 ||
-    codePoint === 12 ||
-    (codePoint >= 14 && codePoint <= 31) ||
-    (codePoint >= 127 && codePoint <= 159) ||
-    (codePoint >= 0x202a && codePoint <= 0x202e) ||
-    (codePoint >= 0x2066 && codePoint <= 0x2069)
-  );
+// Line breaks stay card lines, one character each, so more of a command fits the preview.
+// Only the block edges are trimmed: indentation on later lines can be part of the command.
+function sanitizeApprovalLines(value: string): string {
+  return value
+    .split("\n")
+    .map((line) => sanitizeExecApprovalDisplayText(line))
+    .join("\n")
+    .trim();
 }
 
-function nativeHookRelayProviderDisplayName(provider: NativeHookRelayProvider): string {
-  return provider === "codex" ? "Codex" : provider;
+export function formatHarnessApprovalPresentation(input: { title: string; description: string }): {
+  title: string;
+  description: string;
+} {
+  return {
+    title: truncateRelayText(sanitizeApprovalText(input.title), PLUGIN_APPROVAL_TITLE_MAX_LENGTH),
+    description: truncateRelayText(
+      sanitizeApprovalLines(input.description),
+      PLUGIN_APPROVAL_DESCRIPTION_MAX_LENGTH,
+    ),
+  };
 }
