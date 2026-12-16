@@ -1,25 +1,25 @@
 import type {
   ProviderAuthContext,
   ProviderAuthMethodNonInteractiveContext,
-} from "openclaw/plugin-sdk/plugin-entry";
+} from "astroclaw/plugin-sdk/plugin-entry";
 import {
   applyProviderAuthConfigPatch,
   normalizeOptionalSecretInput,
-} from "openclaw/plugin-sdk/provider-auth";
+} from "astroclaw/plugin-sdk/provider-auth";
 import {
   applyAuthProfileConfig,
   buildApiKeyCredential,
   captureProviderApiKey,
   persistProviderApiKey,
-} from "openclaw/plugin-sdk/provider-auth-api-key";
-import { resolveMergedModelProviderConfig } from "openclaw/plugin-sdk/provider-catalog-shared";
-import type { ModelDefinitionConfig, OpenClawConfig } from "openclaw/plugin-sdk/provider-onboard";
+} from "astroclaw/plugin-sdk/provider-auth-api-key";
+import { resolveMergedModelProviderConfig } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import type { ModelDefinitionConfig, OpenClawConfig } from "astroclaw/plugin-sdk/provider-onboard";
 import {
   applyProviderDefaultModel,
   SELF_HOSTED_DEFAULT_CONTEXT_WINDOW,
   SELF_HOSTED_DEFAULT_COST,
   SELF_HOSTED_DEFAULT_MAX_TOKENS,
-} from "openclaw/plugin-sdk/provider-setup";
+} from "astroclaw/plugin-sdk/provider-setup";
 import {
   BIFROST_BASE_URL,
   normalizeBifrostBaseUrl,
@@ -96,10 +96,10 @@ export async function configureBifrostInteractive(ctx: ProviderAuthContext) {
           signal: ctx.signal,
           beforeRequest: ctx.assertCurrent,
         })
-      ).models;
-    } catch {
-      // Discovery is advisory; authority and cancellation remain terminal below.
-    }
+      ).models.filter(
+        (entry) => entry.inference?.chat !== false && entry.inference?.chatEvidence !== "unlikely",
+      );
+    } catch {}
     ctx.signal?.throwIfAborted();
     ctx.assertCurrent?.();
     const selected = models.length
@@ -114,7 +114,7 @@ export async function configureBifrostInteractive(ctx: ProviderAuthContext) {
       : "";
     if (!models.length) {
       await ctx.prompter.note(
-        "No models were discovered. Check the gateway URL and authentication, or enter a model ID manually.",
+        "No declared chat models were discovered. Check the gateway URL and authentication, or enter a known chat model ID manually.",
         "Bifrost models",
       );
     }
@@ -190,14 +190,14 @@ export async function configureBifrostNonInteractive(ctx: ProviderAuthMethodNonI
   let model = explicitId ? manualModel(config, explicitId) : undefined;
   if (!model) {
     try {
-      model = (await listBifrostModels({ config, apiKey: resolved?.key })).models[0];
-    } catch {
-      // The failure below gives non-interactive callers an actionable next step.
-    }
+      model = (await listBifrostModels({ config, apiKey: resolved?.key })).models.find(
+        (entry) => entry.inference?.chat !== false && entry.inference?.chatEvidence !== "unlikely",
+      );
+    } catch {}
   }
   if (!model) {
     ctx.runtime.error(
-      "No Bifrost models were discovered. Check the gateway or pass --custom-model-id.",
+      "No Bifrost chat models were discovered. Check the gateway or pass --custom-model-id for a known chat model.",
     );
     ctx.runtime.exit(1);
     return null;
