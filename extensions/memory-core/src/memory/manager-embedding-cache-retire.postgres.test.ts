@@ -6,25 +6,24 @@ import {
   openEngineStore,
   withEngineStoreAdmission,
   type EngineConnection,
-} from "openclaw/plugin-sdk/database-engine-worker-runtime";
-import { resolveEmbeddingInputFormatVersion } from "openclaw/plugin-sdk/memory-core-host-engine-indexing";
+} from "astroclaw/plugin-sdk/database-engine-worker-runtime";
+import { resolveEmbeddingInputFormatVersion } from "astroclaw/plugin-sdk/memory-core-host-engine-indexing";
 import {
   encodeMemoryEmbedding,
   isPostgresSqlConnection,
   requireNodeSqlite,
-} from "openclaw/plugin-sdk/memory-core-host-engine-storage";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-storage";
 import {
   runSqliteImmediateTransactionSync,
   type SynchronousSqliteCallback,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   retirePublishedMemoryEmbeddingCacheRows,
   type MemoryEmbeddingCacheRetirement,
 } from "./manager-embedding-cache-retire.js";
 
-/** Rows per cache.retire page, as in manager-embedding-cache-retire.ts. */
 const RETIRE_PAGE = 256;
 
 const configured: unknown = getEnvironmentData("openclaw.test.workboard.connection");
@@ -177,20 +176,16 @@ describe.skipIf(!connection)("PostgreSQL memory embedding cache retirement", () 
       chunk("same", vector(1));
       chunk("same", vector(1), { source: "sessions" });
       cache("same", vector(1));
-      // A provider that is not bit-deterministic: the published variants disagree.
       chunk("ambiguous", vector(2));
       chunk("ambiguous", vector(2.0001));
       cache("ambiguous", vector(2));
-      // The cache row differs from the only published variant.
       chunk("different", vector(3));
       cache("different", vector(3.0001));
       cache("unpublished", vector(4));
-      // Session-only hashes have no memory-file read-through.
       chunk("session", vector(5), { source: "sessions" });
       cache("session", vector(5));
       chunk("other-model", vector(6), { model: "other" });
       cache("other-model", vector(6));
-      // Rows written before this run, and rows of another identity, are out of scope.
       chunk("older", vector(7));
       cache("older", vector(7), 49);
       chunk("alias", vector(8));
@@ -244,7 +239,6 @@ describe.skipIf(!connection)("PostgreSQL memory embedding cache retirement", () 
       for (let i = 0; i < total; i += 1) {
         const hash = `h${String(i).padStart(4, "0")}`;
         chunk(hash, vector(i));
-        // Odd rows keep a different vector, so pages advance past retained rows.
         cache(hash, i % 2 === 0 ? vector(i) : vector(i + 0.25), 60 + (i % 7));
       }
     });
