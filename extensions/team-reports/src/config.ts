@@ -1,7 +1,9 @@
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
+import { extractErrorCode } from "astroclaw/plugin-sdk/error-runtime";
+import { readFileHandleBounded } from "astroclaw/plugin-sdk/file-access-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/plugin-entry";
 import { z } from "zod";
-import type { DiscordSourceConfig, GithubSourceConfig, Person } from "./types.js";
 
 const nonempty = z.string().min(1).regex(/\S/);
 const secretInputSchema = z.union([
@@ -46,6 +48,7 @@ const summariesSchema = z.strictObject({
   agentId: nonempty.optional(),
 });
 const scheduleSchema = z.strictObject({
+  enabled: z.boolean().default(true),
   closedDayUtc: z
     .string()
     .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
@@ -127,7 +130,6 @@ export function parseTeamReportsConfig(
   const config = teamReportsConfigSchema.parse(value);
   config.basePath = config.basePath.replace(/\/+$/, "");
   const controlPath = controlUiBasePath?.replace(/\/+$/, "");
-  // The root UI shares the Gateway with plugin routes; only an explicitly mounted UI reserves a prefix.
   if (
     controlPath &&
     (config.basePath === controlPath || config.basePath.startsWith(`${controlPath}/`))
@@ -139,16 +141,31 @@ export function parseTeamReportsConfig(
 
 const peopleFileSchema = z.strictObject({ people: z.array(personSchema) });
 const MAX_PEOPLE_FILE_BYTES = 2 * 1024 * 1024;
+const peopleFileDecoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-async function readPeopleFile(filePath: string): Promise<Person[]> {
-  const handle = await open(filePath, "r");
+async function readPeopleFile(filePath: string) {
+  const handle = await open(filePath, constants.O_RDONLY | constants.O_NONBLOCK);
+  const invalidFileMessage =
+    "team-reports.peopleFile must be a regular JSON file of at most 2 MiB.";
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > MAX_PEOPLE_FILE_BYTES) {
-      throw new Error("team-reports.peopleFile must be a regular JSON file of at most 2 MiB.");
+    if (!stat.isFile()) {
+      throw new Error(invalidFileMessage);
     }
-    const data: unknown = JSON.parse(await handle.readFile("utf8"));
+    const bytes = await readFileHandleBounded(handle, MAX_PEOPLE_FILE_BYTES);
+    let text: string;
+    try {
+      text = peopleFileDecoder.decode(bytes);
+    } catch (error) {
+      throw new Error(
+        "team-reports.peopleFile must be valid UTF-8. Correct the file encoding and reload the plugin.",
+        { cause: error },
+      );
+    }
+    const data: unknown = JSON.parse(text);
     return peopleFileSchema.parse(data).people;
+  } catch (error) {
+    throw extractErrorCode(error) === "too-large" ? new Error(invalidFileMessage) : error;
   } finally {
     await handle.close();
   }
@@ -157,12 +174,12 @@ async function readPeopleFile(filePath: string): Promise<Person[]> {
 export async function resolveTeamReportsConfig(
   config: TeamReportsConfig,
   fullConfig: OpenClawConfig,
-): Promise<{ github: GithubSourceConfig; discord?: DiscordSourceConfig; people: Person[] }> {
+) {
   const people = config.peopleFile
     ? await readPeopleFile(config.peopleFile)
     : (config.people ?? []);
   const { applyResolvedAssignments, createResolverContext, resolveSecretRefValues } =
-    await import("openclaw/plugin-sdk/secret-ref-runtime");
+    await import("astroclaw/plugin-sdk/secret-ref-runtime");
   const context = createResolverContext({ sourceConfig: fullConfig, env: process.env });
   const tokens: Record<"github" | "discord", string> = { github: "", discord: "" };
   for (const name of ["github", "discord"] as const) {
@@ -202,7 +219,6 @@ export async function resolveTeamReportsConfig(
       );
       applyResolvedAssignments({ assignments: context.assignments, resolved });
     } catch {
-      // Provider errors can include secret identifiers or material; expose only the affected capability.
       throw new Error(
         "Team Reports could not resolve its source credentials. Check the configured SecretRefs and restart the Gateway.",
       );
