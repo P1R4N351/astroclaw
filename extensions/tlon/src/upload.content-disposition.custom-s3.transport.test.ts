@@ -1,16 +1,13 @@
-// End-to-end: real Content-Disposition download → production uploadImageFromUrl →
-// production uploadFile → loopback custom S3 PUT/GET with encoded delimiter filenames.
-// Urbit auth/scry are stubbed only to point signing at the local S3 fixture.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { readRemoteMediaBuffer } from "openclaw/plugin-sdk/media-runtime";
+import { readRemoteMediaBuffer } from "astroclaw/plugin-sdk/media-runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authenticate } from "./urbit/auth.js";
 import { scryUrbitPath } from "./urbit/channel-ops.js";
 
 // mock-isolation: Loopback downloads need an allowlisted origin; keep the real downloader.
-vi.mock("openclaw/plugin-sdk/media-runtime", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/media-runtime")>();
+vi.mock("astroclaw/plugin-sdk/media-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("astroclaw/plugin-sdk/media-runtime")>();
   return {
     ...actual,
     readRemoteMediaBuffer: vi.fn((opts: Parameters<typeof actual.readRemoteMediaBuffer>[0]) => {
