@@ -1,8 +1,8 @@
 import { ChannelType, PermissionFlagsBits } from "discord-api-types/v10";
-import { reportChannelRoomJoin } from "openclaw/plugin-sdk/channel-join-intro-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { resolveAgentRoute } from "openclaw/plugin-sdk/routing";
-import type { createSubsystemLogger } from "openclaw/plugin-sdk/runtime-env";
+import { reportChannelRoomJoin } from "astroclaw/plugin-sdk/channel-join-intro-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { resolveAgentRoute } from "astroclaw/plugin-sdk/routing";
+import type { createSubsystemLogger } from "astroclaw/plugin-sdk/runtime-env";
 import { Guild, GuildCreateListener, type Client } from "../internal/discord.js";
 import { readMessagesDiscord } from "../send.messages.js";
 import { canViewDiscordGuildChannel, hasAnyChannelPermissionDiscord } from "../send.permissions.js";
@@ -49,7 +49,6 @@ export class DiscordGuildJoinIntroductionListener extends GuildCreateListener {
       return;
     }
     const joinAgeMs = Date.now() - Date.parse(data.joined_at);
-    // Fresh joined_at excludes startup snapshots; the core durable claim suppresses reconnect replay.
     if (
       !Number.isFinite(joinAgeMs) ||
       joinAgeMs < 0 ||
@@ -88,7 +87,6 @@ export class DiscordGuildJoinIntroductionListener extends GuildCreateListener {
           discordOptions,
         ))
       ) {
-        // Keep the first denied room for a recorded skip, but keep seeking an allowed destination.
         targetChannel ??= channel;
         const channelConfig = resolveDiscordChannelConfig({
           guildInfo,
@@ -108,7 +106,7 @@ export class DiscordGuildJoinIntroductionListener extends GuildCreateListener {
             guildInfo,
             channelConfig,
             channelMatchMeta: `guild=${data.id} channel=${channel.id}`,
-          }).allowed;
+          });
         if (roomAllowed) {
           targetChannel = channel;
           break;
@@ -184,7 +182,6 @@ export class DiscordGuildJoinIntroductionListener extends GuildCreateListener {
 
   async stop(): Promise<void> {
     this.stopped = true;
-    // Accepted reports own delivery and its durable claim; permission reads own neither.
     await Promise.allSettled(this.pendingReports);
   }
 }
