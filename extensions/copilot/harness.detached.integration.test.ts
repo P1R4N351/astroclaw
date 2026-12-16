@@ -1,20 +1,20 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { CopilotClient } from "@github/copilot-sdk";
-import type { AgentHarnessV2 } from "openclaw/plugin-sdk/agent-harness-runtime";
-import { SessionManager } from "openclaw/plugin-sdk/agent-sessions";
-import type { OpenKeyedStoreOptions } from "openclaw/plugin-sdk/plugin-state-runtime";
-import { createPluginStateKeyedStoreForTests } from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { createTestPluginApi, type TestPluginApiInput } from "openclaw/plugin-sdk/plugin-test-api";
+import type { AgentHarnessV2 } from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { SessionManager } from "astroclaw/plugin-sdk/agent-sessions";
+import type { OpenKeyedStoreOptions } from "astroclaw/plugin-sdk/plugin-state-runtime";
+import { createPluginStateKeyedStoreForTests } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { createTestPluginApi, type TestPluginApiInput } from "astroclaw/plugin-sdk/plugin-test-api";
 import {
   loadUserTurnTranscriptRecorderFactoryForTest,
   runInHarnessToolAuthorityForTest,
-} from "openclaw/plugin-sdk/plugin-test-runtime";
+} from "astroclaw/plugin-sdk/plugin-test-runtime";
 import {
   clearRuntimeConfigSnapshot,
   setRuntimeConfigSnapshot,
-} from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { createOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterEach, expect, it, vi } from "vitest";
 import { asAttemptParams } from "./harness.test-support.js";
 import plugin from "./index.js";
@@ -27,8 +27,6 @@ const transport = vi.hoisted(() => ({
   sessionId: undefined as string | undefined,
 }));
 
-// Only provider I/O is synthetic. The registered harness, pool, SDK stdio runtime,
-// native session files and worker-backed binding store are real.
 vi.mock("./src/sdk-loader.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./src/sdk-loader.js")>();
   return {
