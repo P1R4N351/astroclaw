@@ -1,11 +1,11 @@
 import path from "node:path";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
-import * as sessionStore from "openclaw/plugin-sdk/session-store-runtime";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
+import * as sessionStore from "astroclaw/plugin-sdk/session-store-runtime";
 import {
   closeOpenClawAgentDatabasesAsync,
   observeHostDataSql,
   useSessionStoreTempDirs,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
 import { afterAll, afterEach, expect, it, vi } from "vitest";
 import type { CodexServerNotification } from "./protocol.js";
 import { projectCodexSessionWarning } from "./session-warnings.js";
@@ -176,7 +176,6 @@ it("allows independent chats and same-id reset generations their own first warni
     update: () => ({ lifecycleRevision: "generation-2" }),
     skipMaintenance: true,
   });
-  // A stale attempt must not consume the successor's first notification.
   await deliver(session, project);
   expect(project).toHaveBeenCalledTimes(2);
   await deliver({ ...session, expectedLifecycleRevision: "generation-2" }, project);
