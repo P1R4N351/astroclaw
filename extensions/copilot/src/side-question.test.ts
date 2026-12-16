@@ -1,8 +1,8 @@
 import {
   buildAgentRuntimePlan,
   type AgentHarnessSideQuestionParamsV2,
-} from "openclaw/plugin-sdk/agent-harness-runtime";
-import { AuthStorage, ModelRegistry } from "openclaw/plugin-sdk/agent-sessions";
+} from "astroclaw/plugin-sdk/agent-harness-runtime";
+import { AuthStorage, ModelRegistry } from "astroclaw/plugin-sdk/agent-sessions";
 import { expect, it } from "vitest";
 import { asAttemptParams } from "../harness.test-support.js";
 import {
@@ -93,9 +93,8 @@ it("answers native side questions with Fusion and ordered context image attachme
     expect(f.createSession).toHaveBeenCalledWith(
       expect.objectContaining({
         model: "fusion",
-        capi: { fusionTier: "high" },
-        availableTools: [],
-        tools: [],
+        github: expect.objectContaining({ capi: { fusionTier: "high" } }),
+        tools: expect.objectContaining({ definitions: [], availableTools: [] }),
       }),
     );
     expect(f.session.sendAndWait).toHaveBeenCalledWith(
