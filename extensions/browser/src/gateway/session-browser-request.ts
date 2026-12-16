@@ -1,9 +1,14 @@
-import { asNullableRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import {
+  ErrorCodes,
+  errorShape,
+  type GatewayRequestHandlers,
+} from "astroclaw/plugin-sdk/gateway-runtime";
+import { asNullableRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { z } from "zod";
 import { createBrowserControlContext } from "../browser-control-state.js";
 import { applyBrowserTabToolBinding } from "../browser-tool-binding.js";
 import { createBrowserRouteDispatcher } from "../browser/routes/dispatcher.js";
-import { ErrorCodes, errorShape, withTimeout, type GatewayRequestHandlers } from "../core-api.js";
+import { withTimeout } from "../sdk-node-runtime.js";
 import { accessSessionBrowserDashboard } from "../session-browser-dashboard.js";
 
 const identitySchema = z.strictObject({
@@ -30,6 +35,7 @@ const routes = new Set([
   "POST /navigate",
   "POST /tabs/focus",
   "POST /act",
+  "POST /operator/input",
   "POST /screencast",
 ]);
 const actions = new Set([
@@ -49,7 +55,6 @@ const actions = new Set([
 ]);
 const selectors = ["targetId", "profile", "target", "node"];
 
-/** Closed session route: it never forwards profile, tab, file, cookie or host administration. */
 export const handleSessionBrowserGatewayRequest: GatewayRequestHandlers[string] = async (
   options,
 ) => {
@@ -185,7 +190,6 @@ export const handleSessionBrowserGatewayRequest: GatewayRequestHandlers[string] 
             },
           },
         });
-        // Publish in the same turn as the resident authority check; yielding can revoke access.
         assertCurrent();
         if (result.status >= 400) {
           const payload = asNullableRecord(result.body);
