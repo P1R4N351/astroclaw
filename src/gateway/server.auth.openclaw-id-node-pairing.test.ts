@@ -1,5 +1,4 @@
-// Exercise the tunnel connect boundary with the real SQLite pairing broker.
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import http, { type IncomingMessage } from "node:http";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { writeConfigFile } from "../config/config.js";
@@ -28,6 +27,7 @@ import { NODE_CLIENT, openWs } from "./server.auth.test-helpers.js";
 import {
   connectReq,
   createGatewaySuiteHarness,
+  rpcReq,
   installGatewayTestHooks,
   testState,
 } from "./test-helpers.js";
@@ -57,6 +57,12 @@ function nodePeer() {
     authority: { clawId: "test-claw", rootPub: "test-root", listedSeq: nextPeer },
   });
   return peerKey;
+}
+function relist(peerKey: string) {
+  const principal = peers.get(peerKey)!;
+  const listedSeq = principal.authority!.listedSeq + 1000;
+  peers.set(peerKey, { ...principal, authority: { ...principal.authority!, listedSeq } });
+  return listedSeq;
 }
 beforeAll(async () => {
   vi.spyOn(http.Server.prototype, "emit").mockImplementation(function (
@@ -89,12 +95,16 @@ beforeAll(async () => {
   setOpenClawIdTunnelPrincipalResolver(async (key) => peers.get(key));
   setOpenClawIdTunnelPrincipalLookup((key) => peers.get(key));
   setOpenClawIdNodeDescriptionLookup((key) => (peers.has(key) ? description : undefined));
-  // The service publishes its binding writer before the tunnel admits a device.
   const bindings = new Map<string, string>();
   setDeviceTokenBindingOwner({
     lookup: (deviceId, role) => bindings.get(`${deviceId}:${role}`),
     record: async (deviceId, role, peerKey) => {
       bindings.set(`${deviceId}:${role}`, peerKey);
+    },
+    forget: async (tokens) => {
+      for (const token of tokens) {
+        bindings.delete(`${token.deviceId}:${token.role}`);
+      }
     },
     reportMismatch: () => {},
   });
@@ -112,10 +122,12 @@ async function connect(
   path: string,
   commands = ["system.run"],
   caps = ["approved"],
+  ws?: Awaited<ReturnType<typeof openWs>>,
+  permissions?: Record<string, boolean>,
 ) {
-  const ws = await openWs(started.port, { [header]: peerKey });
+  const socket = ws ?? (await openWs(started.port, { [header]: peerKey }));
   try {
-    return await connectReq(ws, {
+    return await connectReq(socket, {
       client: { ...NODE_CLIENT, platform: "linux", displayName: description.display_name },
       role: "node",
       scopes: [],
@@ -123,9 +135,12 @@ async function connect(
       deviceIdentityPath: path,
       commands,
       caps,
+      permissions,
     });
   } finally {
-    ws.close();
+    if (!ws) {
+      socket.close();
+    }
   }
 }
 
@@ -165,7 +180,6 @@ test("approves the reviewed subset, prompts for additions, and never re-pairs af
   await approveDevicePairing(repair.requestId, { callerScopes: ["operator.admin"] });
   expect((await connect(peer, path)).ok).toBe(true);
   expect((await getPairedDevice(deviceId))?.tokens?.node?.approval?.peerKey).toBe(peer);
-  // A second installation using the same admitted W also remains manual, but binds on connect.
   const secondPath = identityPath("ocid-node-manual-second");
   const secondId = loadOrCreateDeviceIdentity({ path: secondPath }).deviceId;
   expect((await connect(peer, secondPath)).ok).toBe(false);
@@ -178,6 +192,35 @@ test("approves the reviewed subset, prompts for additions, and never re-pairs af
   expect(await getPairedDevice(deviceId)).toBeNull();
   expect(await getPairedDevice(secondId)).toBeNull();
   expect(ssh).not.toHaveBeenCalled();
+});
+
+test("records first-connect OS permissions so the same or a narrower reconnect needs no approval", async () => {
+  const peer = nodePeer();
+  const path = identityPath("ocid-node-permissions");
+  const deviceId = loadOrCreateDeviceIdentity({ path }).deviceId;
+  const pendingFor = async () =>
+    (await listNodePairing()).pending.filter((node) => node.nodeId === deviceId);
+  const granted = { notifications: true, screenRecording: false };
+  try {
+    expect((await connect(peer, path, undefined, undefined, undefined, granted)).ok).toBe(true);
+    expect((await getPairedDevice(deviceId))?.nodeSurface?.permissions).toEqual(granted);
+    expect(await pendingFor()).toEqual([]);
+    expect((await connect(peer, path, [], [], undefined, { notifications: false })).ok).toBe(true);
+    expect(await pendingFor()).toEqual([]);
+    expect(
+      (
+        await connect(peer, path, undefined, undefined, undefined, {
+          notifications: true,
+          screenRecording: true,
+        })
+      ).ok,
+    ).toBe(true);
+    expect(await pendingFor()).toMatchObject([
+      { permissions: { notifications: true, screenRecording: true } },
+    ]);
+  } finally {
+    await removeNodePairings([peer]);
+  }
 });
 
 test("keeps removal manual when the first tunnel connection used an existing pairing", async () => {
@@ -203,6 +246,31 @@ test("keeps removal manual when the first tunnel connection used an existing pai
     (await listDevicePairing()).pending.find((entry) => entry.deviceId === identity.deviceId)
       ?.silent,
   ).not.toBe(true);
+  const listedSeq = relist(peer);
+  expect((await connect(peer, path)).ok).toBe(true);
+  expect(
+    (await getPairedDevice(identity.deviceId))?.tokens?.node?.approval?.authority,
+  ).toMatchObject({ listedSeq });
+  await removeNodePairings([peer]);
+});
+
+test("pairs once per owner-approved listing after removal, never again under that listing", async () => {
+  const peer = nodePeer();
+  const path = identityPath("ocid-node-relisted");
+  expect((await connect(peer, path)).ok).toBe(true);
+  const deviceId = loadOrCreateDeviceIdentity({ path }).deviceId;
+  await removeNodePairings([peer]);
+  const listedSeq = relist(peer);
+  expect((await connect(peer, path)).ok).toBe(true);
+  expect(await getPairedDevice(deviceId)).toMatchObject({
+    approvedVia: "openclaw-id-node",
+    tokens: { node: { approval: { peerKey: peer, authority: { listedSeq } } } },
+  });
+  expect((await connect(peer, identityPath("ocid-node-relisted-second"))).ok).toBe(false);
+  await removePairedDeviceRole({ deviceId });
+  await closeOpenClawStateDatabaseAsync();
+  expect((await connect(peer, path)).ok).toBe(false);
+  expect(await getPairedDevice(deviceId)).toBeNull();
 });
 
 test("removes only peer-granted node roles, preserving unrelated operator grants and repeat cleanup", async () => {
@@ -251,7 +319,6 @@ test("does not approve merged operator requests or stale principals", async () =
   const revokedPeer = nodePeer();
   const revokedPath = identityPath("ocid-node-revoked");
   const revokedIdentity = loadOrCreateDeviceIdentity({ path: revokedPath });
-  // Revoke after the connect has prepared its reviewed surface, before worker admission.
   setOpenClawIdNodeDescriptionLookup((key) => {
     if (key === revokedPeer) {
       queueMicrotask(() => peers.delete(key));
@@ -265,6 +332,25 @@ test("does not approve merged operator requests or stale principals", async () =
     setOpenClawIdNodeDescriptionLookup((key) => (peers.has(key) ? description : undefined));
   }
   expect(ssh).not.toHaveBeenCalled();
+});
+
+test("refuses an unlisted node before pairing and closes a live session once its listing is removed", async () => {
+  const pendingPath = identityPath("ocid-node-unlisted");
+  const unlisted = `iroh:${"f".repeat(64)}`;
+  expect((await connect(unlisted, pendingPath)).ok).toBe(false);
+  expect(
+    await getPairedDevice(loadOrCreateDeviceIdentity({ path: pendingPath }).deviceId),
+  ).toBeNull();
+  const peer = nodePeer();
+  const ws = await openWs(started.port, { [header]: peer });
+  expect((await connect(peer, identityPath("ocid-node-live"), undefined, undefined, ws)).ok).toBe(
+    true,
+  );
+  peers.delete(peer);
+  const closed = once(ws, "close");
+  void rpcReq(ws, "node.event", { event: "probe" }).catch(() => {});
+  expect((await closed)[0]).toBe(4001);
+  await removeNodePairings([peer]);
 });
 
 test("reconciles orphaned listing provenance while retaining current nodes", async () => {
