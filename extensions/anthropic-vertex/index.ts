@@ -1,6 +1,6 @@
-import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { readConfiguredProviderCatalogEntries } from "openclaw/plugin-sdk/provider-catalog-shared";
-import { buildProviderReplayFamilyHooks } from "openclaw/plugin-sdk/provider-model-shared";
+import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
+import { readConfiguredProviderCatalogEntries } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import { buildProviderReplayFamilyHooks } from "astroclaw/plugin-sdk/provider-model-shared";
 import { runAnthropicVertexCatalog } from "./provider-catalog-runtime.js";
 import {
   normalizeAnthropicVertexResolvedModel,
@@ -28,6 +28,10 @@ export default definePluginEntry({
       ...buildProviderReplayFamilyHooks({ family: "native-anthropic-by-model" }),
       normalizeResolvedModel: ({ modelId, model }) =>
         normalizeAnthropicVertexResolvedModel(modelId, model),
+      async resolveRequestOutputTokens(model, options) {
+        const { resolveAnthropicVertexOptions } = await import("./stream-runtime.js");
+        return resolveAnthropicVertexOptions(model, options).opts.maxTokens;
+      },
       resolveThinkingProfile,
       augmentModelCatalog: ({ config }) =>
         readConfiguredProviderCatalogEntries({
