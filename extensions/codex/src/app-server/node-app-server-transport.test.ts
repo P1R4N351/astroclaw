@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
-import * as authRuntime from "openclaw/plugin-sdk/agent-runtime";
-import type { PluginRuntime } from "openclaw/plugin-sdk/plugin-runtime";
-import { createSandboxTestContext } from "openclaw/plugin-sdk/test-fixtures";
+import * as authRuntime from "astroclaw/plugin-sdk/agent-runtime";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/plugin-runtime";
+import { createSandboxTestContext } from "astroclaw/plugin-sdk/test-fixtures";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { useCodexWorkerProvisioningFixture } from "../node-app-server-command.test-support.js";
 import { startCodexAttemptThread } from "./attempt-startup.js";
@@ -193,7 +193,6 @@ it("rejects request effects after the admitted owner retires", async () => {
   expect(settled).toBe(true);
 });
 
-// Factory-only proof misses the late attempt initializer installing host auth.
 it("keeps worker refresh outside host auth after attempt startup without losing thread custody", async () => {
   const paths = createAttemptPaths(tempRoots);
   const readHostProfiles = vi.fn(
