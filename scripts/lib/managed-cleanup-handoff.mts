@@ -10,7 +10,6 @@ type Parent = { fd: number; pid: number; token: string };
 
 function readParent(): Parent | undefined {
   const value = process.env[HANDOFF_ENV];
-  // Worker threads share the PID and descriptors, but cannot receive OS signals.
   if (!isMainThread || process.platform === "win32" || !value) {
     return undefined;
   }
@@ -31,9 +30,7 @@ function readParent(): Parent | undefined {
     if (fstatSync(fd).isSocket()) {
       return { fd, pid, token };
     }
-  } catch {
-    // Inherited environment without the directly supplied descriptor is not authority.
-  }
+  } catch {}
   return undefined;
 }
 
@@ -61,7 +58,6 @@ function cleanupClient() {
   if (!parent) {
     return undefined;
   }
-  // A child can pass its environment onward, but never this parent's authority.
   delete process.env[HANDOFF_ENV];
   return (client = createCleanupClient(parent));
 }
@@ -132,15 +128,23 @@ function createCleanupClient(parent: Parent) {
       resolve();
     }
   });
-  // An aborted admission may exit before its claim/release acknowledgement.
-  // The terminal receipt follows those frames and certifies no remaining work.
+  if (process.versions.bun) {
+    tail = new Promise<void>((resolve, reject) => {
+      channel.once("connect", resolve);
+      channel.once("error", reject);
+      channel.once("close", () =>
+        reject(new Error("Managed cleanup channel closed before opening")),
+      );
+    });
+    void tail.catch(fail);
+    // @ts-expect-error Bun supports connect({ fd }); Node types only describe path/port connects.
+    channel.connect({ fd: parent.fd });
+  }
   process.once("exit", () => {
     if ((owned || pending?.kind === "claim") && operations === 0 && !failedCleanup && !error) {
       try {
         writeSync(parent.fd, `finished ${parent.token}\n`);
-      } catch {
-        // Parent loss cannot grant a different process cleanup authority.
-      }
+      } catch {}
     }
   });
   const request = (kind: "claim" | "release") => {
@@ -203,23 +207,23 @@ function createCleanupClient(parent: Parent) {
       signal?.throwIfAborted();
       operations++;
       let released = false;
-      const release = (joined: boolean) => {
+      const release = (joined: boolean, waitForRelease = false) => {
         if (released) {
-          return;
+          return Promise.resolve();
         }
         released = true;
         operations--;
         if (!joined) {
           markFailed();
-          return;
+          return Promise.resolve();
         }
-        // Physical joining completes this operation. The ordered exchange still
-        // fences later admission, without extending the command's own lifetime.
-        void serialize(() =>
+        const completion = serialize(() =>
           operations === 0 && !permanent && owned && !failedCleanup
             ? request("release")
             : Promise.resolve(),
-        ).catch(fail);
+        );
+        void completion.catch(fail);
+        return waitForRelease ? waitForAcknowledgement(completion) : completion;
       };
       try {
         await waitForAcknowledgement(
@@ -227,9 +231,7 @@ function createCleanupClient(parent: Parent) {
           signal,
         );
       } catch (failure) {
-        // No command started. Relinquish this reservation immediately, but keep
-        // the shared claim/release exchange ordered for concurrent or later work.
-        release(true);
+        void release(true);
         throw failure;
       }
       return release;
@@ -237,7 +239,6 @@ function createCleanupClient(parent: Parent) {
   };
 }
 
-/** Call only after installing the implementation's lifetime cancellation owner. */
 export function claimManagedCleanup(): Promise<boolean> {
   return cleanupClient()?.claim() ?? Promise.resolve(false);
 }
@@ -259,7 +260,6 @@ export type ManagedCleanupHandoff = {
   close: () => void;
 };
 
-/** Each descriptor belongs to exactly the ChildProcess passed to attach. */
 export function prepareManagedCleanupHandoff(
   stdio: StdioOptions,
   env: NodeJS.ProcessEnv,
@@ -285,8 +285,6 @@ export function prepareManagedCleanupHandoff(
   return {
     stdio: descriptors,
     attach(child: ChildProcess): ManagedCleanupHandoff | undefined {
-      // Descriptor exhaustion can fail spawn before Node initializes stdio.
-      // Without a spawned child there is no process to accept cleanup custody.
       if (!child.pid) {
         return undefined;
       }
@@ -332,8 +330,6 @@ export function prepareManagedCleanupHandoff(
       channel.on("end", finishChannel);
       channel.on("close", finishChannel);
       child.once("exit", () => {
-        // An ordinary command never accepted this contract. Its descendants
-        // must not acquire a new close-based lifetime by inheriting an unused FD.
         if (!participated) {
           channel.destroy();
         }
