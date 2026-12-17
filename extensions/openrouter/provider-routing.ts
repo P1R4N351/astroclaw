@@ -1,6 +1,7 @@
 import { resolveAgentConfig } from "astroclaw/plugin-sdk/agent-scope-runtime";
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import type { ProviderPlugin } from "astroclaw/plugin-sdk/plugin-entry";
+import { resolveMergedModelProviderConfig } from "astroclaw/plugin-sdk/provider-catalog-shared";
 import { normalizeOpenRouterApiModelId } from "./models.js";
 
 type OpenRouterModelParamsContext = { config?: OpenClawConfig; agentId?: string; modelId: string };
@@ -79,7 +80,9 @@ export function resolveOpenRouterExtraParamsForTransport(
     model?: Pick<NonNullable<OpenRouterTransportContext["model"]>, "params">;
   },
 ): { patch?: Record<string, unknown> } | undefined {
-  const providerConfigParams = readRecord(ctx.config?.models?.providers?.[ctx.provider]?.params);
+  const providerConfigParams = readRecord(
+    resolveMergedModelProviderConfig(ctx.config, ctx.provider)?.params,
+  );
   const modelParams = readRecord(ctx.model?.params);
   if (!providerConfigParams && !modelParams && !readRecord(ctx.extraParams?.provider)) {
     return undefined;
