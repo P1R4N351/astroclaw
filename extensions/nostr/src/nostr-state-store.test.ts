@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { Event } from "nostr-tools";
 import { createChannelIngressQueueForTests } from "astroclaw/plugin-sdk/channel-ingress-test-runtime";
 import { createPluginRuntimeMock } from "astroclaw/plugin-sdk/channel-test-helpers";
 import type { OpenAsyncKeyedStoreOptions } from "astroclaw/plugin-sdk/plugin-state-runtime";
@@ -9,7 +10,6 @@ import {
   resetPluginStateStoreForTests,
 } from "astroclaw/plugin-sdk/plugin-state-test-runtime";
 import { closeOpenClawStateDatabaseAsync } from "astroclaw/plugin-sdk/sqlite-runtime-testing";
-import type { Event } from "nostr-tools";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateNostrLegacyRecentEventIds } from "./nostr-ingress-state.js";
 import { createNostrIngress } from "./nostr-ingress.js";
@@ -87,7 +87,6 @@ afterEach(async () => {
       await ingress.stop();
     }
   } finally {
-    // Release cached handles before deleting SQLite files on Windows.
     await closeOpenClawStateDatabaseAsync();
     resetPluginStateStoreForTests();
     vi.restoreAllMocks();
