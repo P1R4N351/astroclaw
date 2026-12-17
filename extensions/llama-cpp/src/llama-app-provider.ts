@@ -1,8 +1,8 @@
 import type {
   OpenClawPluginApi,
   ProviderWrapStreamFnContext,
-} from "openclaw/plugin-sdk/plugin-entry";
-import { buildProviderToolCompatFamilyHooks } from "openclaw/plugin-sdk/provider-tools";
+} from "astroclaw/plugin-sdk/plugin-entry";
+import { buildProviderToolCompatFamilyHooks } from "astroclaw/plugin-sdk/provider-tools";
 import { llamaAppProviderDiscovery } from "../provider-discovery.js";
 import { LLAMA_APP_SERVER } from "./external-server/defaults.js";
 import { createLlamaServerAuthMethod } from "./external-server/registration.js";
@@ -23,6 +23,7 @@ export function registerLlamaAppProvider(api: OpenClawPluginApi): void {
         LLAMA_APP_SERVER,
       ),
     wrapSimpleCompletionStreamFn: wrapStream,
+    resolveRequestOutputTokens: (_model, _options, transportLimit) => transportLimit,
     wrapStreamFn: wrapStream,
     ...buildProviderToolCompatFamilyHooks("llamacpp-gbnf"),
     wizard: {
