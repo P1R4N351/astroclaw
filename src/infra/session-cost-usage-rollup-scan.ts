@@ -1,7 +1,6 @@
 import type { ModelCostConfig } from "@astroclaw/llm-core";
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { normalizeOptionalString } from "@astroclaw/normalization-core/string-coerce";
-import { unmeasuredCacheInput } from "../agents/usage.js";
 import { sha256Base64Url } from "./crypto-digest.js";
 import {
   selectBilledUsageEntries,
@@ -53,7 +52,6 @@ export function usageEntryTotals(entry: ParsedTranscriptEntry): CostUsageTotals 
   const usageTotals: CostUsageTotals = {
     ...emptyTotals(),
     ...computeUsageTokenTotals(entry.usage),
-    cacheUnmeasuredInput: unmeasuredCacheInput(entry.usage),
   };
   const cost = entry.costBreakdown;
   if (cost?.total !== undefined) {
