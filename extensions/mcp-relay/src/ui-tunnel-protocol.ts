@@ -1,9 +1,9 @@
 import {
   GatewayControlUiIngressError,
   type GatewayPluginReadCookieV1,
-} from "openclaw/plugin-sdk/gateway-ingress";
-import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
-import { containsAsciiControlCharacter } from "openclaw/plugin-sdk/string-normalization-runtime";
+} from "astroclaw/plugin-sdk/gateway-ingress";
+import { isRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
+import { containsAsciiControlCharacter } from "astroclaw/plugin-sdk/string-normalization-runtime";
 import { MAX_FRAME_BYTES, RelayError } from "./protocol.js";
 
 export const UI_CHUNK_BYTES = 512 * 1024;
@@ -178,8 +178,6 @@ export function tunnelHeaders(
     filtered.push([name, value]);
   }
   if (direction === "response") {
-    // Compressed bodies and the Gateway's cache policy pass through; the relay keeps
-    // every tunneled response out of shared caches (private) and owns that policy.
     filtered.push(["referrer-policy", "no-referrer"], ["origin-agent-cluster", "?1"]);
   }
   return filtered;
