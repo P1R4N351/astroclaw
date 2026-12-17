@@ -1,15 +1,3 @@
-/**
- * Compare provider request preparation against a Git revision using the real owners.
- * node --expose-gc --import ./scripts/tsx.mjs scripts/perf/provider-request-preparation-measure.ts \
- *   --base <commit> --iterations 2000 --pairs 5 --output .local/provider-preparation.json
- *
- * Uses synthetic 40-tool / 12-message requests and an in-process terminal stream,
- * never a provider or Gateway. Five counterbalanced pairs measure untraced CPU;
- * separate inspector passes sample allocations, including collected objects.
- * Baseline owner modules temporarily live beside their originals so unchanged
- * relative imports use the same dependencies. Only these three owner files vary.
- * A/A control: pass --candidate <same commit as --base>. No Gateway-scale claim.
- */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -20,15 +8,16 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import type { StreamFn } from "openclaw/plugin-sdk/agent-core";
+import type { StreamFn } from "astroclaw/plugin-sdk/agent-core";
 import {
   createAssistantMessageEventStream,
   type AssistantMessage,
   type Context,
   type Model,
   type ProviderStreamOptions,
-} from "openclaw/plugin-sdk/llm";
-import { createEmptyTransportUsage } from "openclaw/plugin-sdk/provider-transport-runtime";
+} from "astroclaw/plugin-sdk/llm";
+import { createEmptyTransportUsage } from "astroclaw/plugin-sdk/provider-transport-runtime";
+import { startCollectedHeapSampling } from "../lib/heap-sampling.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const { values } = parseArgs({
@@ -213,12 +202,7 @@ async function measure(workload: Workload, allocation: boolean) {
   const inspector = allocation ? new Session() : undefined;
   try {
     if (inspector) {
-      inspector.connect();
-      await inspector.post("HeapProfiler.startSampling", {
-        samplingInterval: 4096,
-        includeObjectsCollectedByMajorGC: true,
-        includeObjectsCollectedByMinorGC: true,
-      });
+      await startCollectedHeapSampling(inspector, 4096);
     }
     const hostLoad = loadavg();
     const started = performance.now();
