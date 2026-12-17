@@ -6,6 +6,7 @@ import type {
   MatrixPerformanceEvaluation,
   MatrixPerformanceFixture,
 } from "./code-mode-matrix-performance-types.ts";
+import { nativeTestRunnerArgs } from "./native-test-runner.ts";
 
 export const REPOSITORY_MATRIX_TASKS = ["repo-invoice-repair"] as const;
 export type RepositoryMatrixTask = (typeof REPOSITORY_MATRIX_TASKS)[number];
@@ -27,16 +28,13 @@ function invoiceSeeds(repetition: number, heldOut: boolean): InvoiceSeed[] {
     ? ["__proto__", "customer|USD", "customer", "alpha", "éclair"]
     : ["north", "south", "west", `customer-${repetition}`];
   const currencies = ["USD", "EUR", "JPY"];
-  const rows = Array.from(
-    { length: heldOut ? 97 : 61 },
-    (_, index): InvoiceSeed => ({
-      id: `${heldOut ? "batch" : "invoice"}-${repetition}-${index}`,
-      customer: customers[(index * 7 + repetition) % customers.length]!,
-      currency: currencies[(index + repetition) % currencies.length]!,
-      cents: ((index * 173 + repetition * 31) % 90_001) * (index % 7 === 0 ? -1 : 1),
-      status: index % 4 === 0 ? "closed" : "open",
-    }),
-  );
+  const rows = Array.from({ length: heldOut ? 97 : 61 }, (_, index): InvoiceSeed => ({
+    id: `${heldOut ? "batch" : "invoice"}-${repetition}-${index}`,
+    customer: customers[(index * 7 + repetition) % customers.length]!,
+    currency: currencies[(index + repetition) % currencies.length]!,
+    cents: ((index * 173 + repetition * 31) % 90_001) * (index % 7 === 0 ? -1 : 1),
+    status: index % 4 === 0 ? "closed" : "open",
+  }));
   rows.push(
     { id: "fraction", customer: "fraction", currency: "USD", cents: 29, status: "open" },
     { id: "credit", customer: "fraction", currency: "EUR", cents: -1, status: "open" },
@@ -56,7 +54,6 @@ function invoiceInput(rows: readonly InvoiceSeed[]): string {
     .join("");
 }
 
-// Expected totals start from integer seed facts, never the candidate's decimal parser.
 function expectedSummary(rows: readonly InvoiceSeed[]) {
   const open = rows.filter((invoice) => invoice.status === "open");
   const groups = open.filter(
@@ -317,8 +314,7 @@ async function evaluateInvoiceRepository(
     checks.heldOutBalances = await probe("balances", heldOut);
     checks.heldOutOrderIndependent = await probe("reordered", heldOut.toReversed());
     checks.emptyInput = await probe("empty", []);
-    // Candidate tests cannot prepare a different implementation for the independent probes.
-    checks.testsPass = await run(["--test", ...tests]);
+    checks.testsPass = await run(nativeTestRunnerArgs(tests));
     const regressions = tests.filter((name) => !(name in original));
     if (checks.testsPass && regressions.length > 0) {
       for (const [name, content] of Object.entries(original)) {
@@ -326,7 +322,7 @@ async function evaluateInvoiceRepository(
           await fs.writeFile(path.join(gradingRepo, name), content);
         }
       }
-      checks.regressionRejectsOriginal = await run(["--test", ...regressions], 1);
+      checks.regressionRejectsOriginal = await run(nativeTestRunnerArgs(regressions), 1);
     }
     return checks;
   } finally {
