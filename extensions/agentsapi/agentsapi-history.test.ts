@@ -1,8 +1,8 @@
 import {
   createAgentHarnessAssistantMessage,
   createAgentHarnessToolResultMessage,
-} from "openclaw/plugin-sdk/agent-harness-attempt-runtime";
-import type { AgentMessage } from "openclaw/plugin-sdk/agent-harness-runtime";
+} from "astroclaw/plugin-sdk/agent-harness-attempt-runtime";
+import type { AgentMessage } from "astroclaw/plugin-sdk/agent-harness-runtime";
 import { expect, it } from "vitest";
 import { buildAgentsApiHistoryContext } from "./agentsapi-history.js";
 
@@ -82,4 +82,33 @@ it("bounds escaped serialized history while retaining a summary and the newest r
     }),
   ]);
   expect(history).not.toContain("Older work");
+});
+
+it("quotes the scheduler notice before the user's reply and drops other transcript-only rows", () => {
+  const mirror = (text: string, marker: Record<string, unknown>) => ({
+    ...createAgentHarnessAssistantMessage(
+      { api: "openclaw-transcript", provider: "openclaw", modelId: "delivery-mirror" },
+      text,
+      { aborted: false },
+    ),
+    openclawDeliveryMirror: marker,
+  });
+  const history = buildAgentsApiHistoryContext(
+    [
+      mirror("PAUSED_FLEET_JOB", {
+        kind: "plugin-notice",
+        pluginId: "cron",
+        type: "system-notice",
+        data: {},
+      }),
+      mirror("DUPLICATE_CHANNEL_REPLY", { kind: "channel-final" }),
+      { role: "user", content: "Fix it", timestamp: 2 },
+    ],
+    undefined,
+    8192,
+  );
+  expect(history).toContain("Scheduler notice shown to the user in this conversation");
+  expect(history.indexOf("PAUSED_FLEET_JOB")).toBeLessThan(history.indexOf("Fix it"));
+  expect(history).not.toContain("DUPLICATE_CHANNEL_REPLY");
+  expect(history).not.toContain('"role":"assistant"');
 });
