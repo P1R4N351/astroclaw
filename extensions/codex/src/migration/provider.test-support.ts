@@ -3,17 +3,17 @@ import path from "node:path";
 import {
   clearRuntimeAuthProfileStoreSnapshots,
   loadAuthProfileStoreForSecretsRuntime,
-} from "openclaw/plugin-sdk/agent-runtime";
-import type { MigrationProviderContext } from "openclaw/plugin-sdk/plugin-entry";
+} from "astroclaw/plugin-sdk/agent-runtime";
+import type { MigrationProviderContext } from "astroclaw/plugin-sdk/plugin-entry";
 import {
   closeOpenClawAgentDatabasesAsync,
   closeOpenClawStateDatabaseAsync,
-} from "openclaw/plugin-sdk/sqlite-runtime-testing";
+} from "astroclaw/plugin-sdk/sqlite-runtime-testing";
 import {
-  resolvePreferredOpenClawTmpDir,
+  resolvePreferredAstroclawTmpDir,
   tempWorkspace,
   type TempWorkspace,
-} from "openclaw/plugin-sdk/temp-path";
+} from "astroclaw/plugin-sdk/temp-path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { defaultCodexAppInventoryCache } from "../app-server/app-inventory-cache.js";
 import type { CodexAppServerCloseResult } from "../app-server/transport.js";
@@ -41,7 +41,6 @@ vi.mock("../app-server/client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../app-server/client.js")>()),
   CodexAppServerClient: {
     async start(options: { env: { CODEX_HOME: string } }) {
-      // Native startup loads the selected credential store before accepting requests.
       nativeCredentialReaderStart(credentialStorage.requiredMode ?? credentialStorage.mode);
       return {
         initialize: async () => undefined,
@@ -167,7 +166,7 @@ function loadTargetAuthStore(fixture: { stateDir: string }, agentId = "main") {
 
 async function createCodexTestRoot(): Promise<string> {
   const workspace = await tempWorkspace({
-    rootDir: resolvePreferredOpenClawTmpDir(),
+    rootDir: resolvePreferredAstroclawTmpDir(),
     prefix: "openclaw-migrate-codex-",
   });
   tempWorkspaces.push(workspace);
