@@ -1,23 +1,22 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { deleteSessionEntry, upsertSessionEntry } from "openclaw/plugin-sdk/session-store-runtime";
-import { appendSessionTranscriptMessageByIdentity } from "openclaw/plugin-sdk/session-transcript-runtime";
-import { openOpenClawAgentDatabase } from "openclaw/plugin-sdk/sqlite-runtime";
+import { deleteSessionEntry, upsertSessionEntry } from "astroclaw/plugin-sdk/session-store-runtime";
+import { appendSessionTranscriptMessageByIdentity } from "astroclaw/plugin-sdk/session-transcript-runtime";
+import { openOpenClawAgentDatabase } from "astroclaw/plugin-sdk/sqlite-runtime";
 import { afterEach, beforeEach, vi } from "vitest";
 import {
   readMemoryCoreWorkspaceEntries,
   writeMemoryCoreWorkspaceEntries,
   writeMemoryCoreWorkspaceEntry,
 } from "./dreaming-state.js";
-import {
-  listMemoryEntryOrigins,
-  recordMemoryEntryOrigins,
-  type MemoryEntryOrigin,
-} from "./memory-entry-origins.js";
+import { listMemoryEntryOrigins, type MemoryEntryOrigin } from "./memory-entry-origins.js";
 import { forgetMemoryEntries } from "./memory-forget.js";
 import { createMemoryForgetFixture } from "./memory-forget.test-helpers.js";
-import { readMemoryForgetTombstonesForTest } from "./test-helpers.js";
+import {
+  readMemoryForgetTombstonesForTest,
+  seedMemoryEntryOriginsForTest,
+} from "./test-helpers.js";
 
 export function memoryForgetHarness() {
   let fixture: Awaited<ReturnType<typeof createMemoryForgetFixture>>;
@@ -56,9 +55,9 @@ export function memoryForgetHarness() {
       fs.writeFile(path.join(fixture.workspaceDir, file), content),
     read: (file: string) => fs.readFile(path.join(fixture.workspaceDir, file), "utf8"),
     recordOrigins: (
-      origins: Parameters<typeof recordMemoryEntryOrigins>[0]["origins"],
+      origins: Parameters<typeof seedMemoryEntryOriginsForTest>[0]["origins"],
       agentId = "main",
-    ) => recordMemoryEntryOrigins({ agentId, origins }),
+    ) => seedMemoryEntryOriginsForTest({ agentId, origins }),
     readEntries: <T>(namespace: string) =>
       readMemoryCoreWorkspaceEntries<T>({ namespace, workspaceDir: fixture.workspaceDir }),
     writeEntries: (namespace: string, entries: Array<{ key: string; value: unknown }>) =>
