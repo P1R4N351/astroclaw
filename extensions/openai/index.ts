@@ -1,5 +1,4 @@
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
-import { resolvePluginConfigObject } from "astroclaw/plugin-sdk/plugin-config-runtime";
 import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
 import { resolveGpt5SystemPromptContribution } from "astroclaw/plugin-sdk/provider-model-metadata";
 import { buildProviderToolCompatFamilyHooks } from "astroclaw/plugin-sdk/provider-tools";
@@ -33,12 +32,9 @@ export default definePluginEntry({
         if (ctx.profilePromptOrigins) {
           return undefined;
         }
-        const pluginConfig =
-          resolvePluginConfigObject(ctx.config, "openai") ??
-          (ctx.config ? undefined : (api.pluginConfig as Record<string, unknown>));
         return resolveGpt5SystemPromptContribution({
           config: ctx.config,
-          legacyPluginConfig: pluginConfig,
+          legacyPluginConfig: ctx.config ? undefined : api.pluginConfig,
           modelId: ctx.modelId,
           trigger: ctx.trigger,
         });
