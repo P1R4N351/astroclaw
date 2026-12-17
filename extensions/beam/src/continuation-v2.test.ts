@@ -1,17 +1,17 @@
 import { createHash } from "node:crypto";
-import { createDeferred } from "openclaw/plugin-sdk/extension-shared";
+import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import type {
   dispatchGatewayMethod,
   sendToResolvedSession,
-} from "openclaw/plugin-sdk/gateway-method-runtime";
-import type { GatewayRequestAuthorityV1 } from "openclaw/plugin-sdk/gateway-request-authority";
-import type { PluginRuntime } from "openclaw/plugin-sdk/plugin-runtime";
+} from "astroclaw/plugin-sdk/gateway-method-runtime";
+import type { GatewayRequestAuthorityV1 } from "astroclaw/plugin-sdk/gateway-request-authority";
+import type { PluginRuntime } from "astroclaw/plugin-sdk/plugin-runtime";
 import {
   createPluginStateKeyedStoreV2ForTests,
   resetPluginStateStoreForTests,
-} from "openclaw/plugin-sdk/plugin-state-test-runtime";
-import { closeOpenClawStateDatabaseAsync } from "openclaw/plugin-sdk/sqlite-runtime-testing";
-import { createOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+} from "astroclaw/plugin-sdk/plugin-state-test-runtime";
+import { closeOpenClawStateDatabaseAsync } from "astroclaw/plugin-sdk/sqlite-runtime-testing";
+import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { expect, it } from "vitest";
 import {
   BEAM_MAX_SENDS_PER_PUBLICATION,
@@ -290,7 +290,7 @@ it("checks the admitted request lifetime for status", async () => {
   await gate.entered.promise;
   gate.release.resolve();
   await expect(inFlight).resolves.toMatchObject({ state: "accepted" });
-  guest.assertCurrent("visitor-access"); // The HTTP route admits this GET before calling the service.
+  guest.assertCurrent("visitor-access");
   const beforeRead = checked.length;
   const refreshesBeforeRead = guestRefreshes;
   expect(await f.service().status(source, request.requestId, guest)).toMatchObject({
