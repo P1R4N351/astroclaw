@@ -1,13 +1,17 @@
-// Codex catalog terminal ownership: validated native start/resume commands and plans.
-import { resolveDefaultAgentDir } from "openclaw/plugin-sdk/agent-harness-registration";
-import { resolveAgentDir } from "openclaw/plugin-sdk/agent-scope-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { decodeNodePtyResumeParams, decodeNodePtyStartParams } from "openclaw/plugin-sdk/node-host";
+import { resolveDefaultAgentDir } from "astroclaw/plugin-sdk/agent-harness-registration";
+import { resolveAgentDir } from "astroclaw/plugin-sdk/agent-scope-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import {
+  decodeNodePtyResumeParams,
+  decodeNodePtyStartParams,
+  resolveNodeHostExecutable,
+  runNodePtyCommand,
+} from "astroclaw/plugin-sdk/node-host";
 import type {
   OpenClawPluginApi,
   OpenClawPluginNodeHostCommand,
-} from "openclaw/plugin-sdk/plugin-entry";
-import type { SessionCatalogTerminalPlan } from "openclaw/plugin-sdk/session-catalog";
+} from "astroclaw/plugin-sdk/plugin-entry";
+import type { SessionCatalogTerminalPlan } from "astroclaw/plugin-sdk/session-catalog";
 import { resolveCodexAppServerLocalHomeDir } from "./app-server/auth-start-options.js";
 import { readCodexPluginConfig } from "./app-server/config-parsing.js";
 import type { resolveCodexSupervisionAppServerRuntimeOptions } from "./app-server/config-runtime.js";
@@ -20,7 +24,6 @@ import {
   CODEX_LOCAL_SESSION_HOST_ID,
   isInteractiveThreadSource,
 } from "./session-catalog-parsing.js";
-import { resolveNodeHostExecutable, runNodePtyCommand } from "./session-catalog-pty.runtime.js";
 import type {
   CodexSessionCatalogControl,
   CodexSessionCatalogControlFactory,
@@ -47,7 +50,6 @@ export function createCodexTerminalStartNodeHostCommand(): OpenClawPluginNodeHos
       if (!resolution) {
         throw new Error("Codex CLI is unavailable; install codex on this node and reconnect");
       }
-      // A fresh native CLI owns its account and configuration, not a Gateway agent home.
       return JSON.stringify(
         await runNodePtyCommand(
           {
@@ -87,7 +89,7 @@ function resolveCodexCatalogTerminalHome(
   const startOptions =
     sources.source?.appServer.start ??
     sources.resolveRuntimeOptions({
-      pluginConfig: sources.getPluginConfig(),
+      pluginConfig: readCodexPluginConfig(sources.getPluginConfig()),
     }).start;
   if (startOptions.transport !== "stdio") {
     throw new CatalogParamsError("Native terminal requires a local Codex source");
@@ -214,8 +216,6 @@ export async function openCodexCatalogTerminal(
   ) {
     const record = await params.control.requireEligibleThread(params.threadId);
     const resolution = resolveLocalCodexTerminalResolution();
-    // A managed app-server may exist without a local CLI. Fail closed so
-    // terminal resume never targets a different machine or missing binary.
     if (!resolution) {
       throw new CatalogParamsError("Codex CLI is unavailable");
     }
