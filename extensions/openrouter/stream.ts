@@ -1,6 +1,5 @@
 import type { StreamFn } from "astroclaw/plugin-sdk/agent-core";
 import { rejectsClaudeAssistantPrefill } from "astroclaw/plugin-sdk/claude-model-runtime";
-import { normalizeOpenRouterModelFamilyId } from "astroclaw/plugin-sdk/model-ref-parse";
 import type { ProviderWrapStreamFnContext } from "astroclaw/plugin-sdk/plugin-entry";
 import { buildProviderStreamFamilyHooks } from "astroclaw/plugin-sdk/provider-stream-family";
 import {
@@ -12,7 +11,7 @@ import {
 import { createSubsystemLogger } from "astroclaw/plugin-sdk/runtime-env";
 import { asNonArrayRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { OPENROUTER_DEEPSEEK_V4_DEFAULT_THINKING_LEVEL } from "./model-profiles/deepseek-v4.generated.js";
-import { isOpenRouterDeepSeekV4ModelId } from "./models.js";
+import { isOpenRouterDeepSeekV4ModelId, resolveOpenRouterModelFamilyId } from "./models.js";
 import {
   isOpenRouterProxyReasoningUnsupportedModel,
   normalizeOpenRouterBaseUrl,
@@ -142,7 +141,7 @@ export function wrapOpenRouterProviderStream(
       ((streamFn) =>
         wrapStreamFn({
           ...ctx,
-          modelId: normalizeOpenRouterModelFamilyId(ctx.modelId) ?? ctx.modelId,
+          modelId: resolveOpenRouterModelFamilyId(ctx.modelId) ?? ctx.modelId,
           streamFn,
           thinkingLevel: isOpenRouterProxyReasoningUnsupportedModel(ctx.modelId)
             ? undefined
@@ -205,7 +204,7 @@ export function wrapOpenRouterProviderStream(
         {
           shouldPatch: ({ model }) =>
             shouldPatchOpenRouterPayload(model, sourceApi) &&
-            normalizeOpenRouterModelFamilyId(model.id)?.startsWith("anthropic/") === true,
+            resolveOpenRouterModelFamilyId(model.id)?.startsWith("anthropic/") === true,
         },
       );
     },
