@@ -1,5 +1,5 @@
-import type { GatewayRequestHandlerOptions } from "openclaw/plugin-sdk/gateway-runtime";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
+import type { GatewayRequestHandlerOptions } from "astroclaw/plugin-sdk/gateway-runtime";
+import type { OpenClawPluginApi } from "astroclaw/plugin-sdk/plugin-entry";
 import { expect, it, vi } from "vitest";
 import { registerSessionBackfillGatewayMethods } from "./session-backfill-gateway.js";
 
@@ -22,7 +22,7 @@ it("loads session backfill execution only for the first valid request", async ()
       config: {
         current: () => ({
           agents: {
-            entries: { main: { default: true, workspace: "/tmp/main-workspace" } },
+            entries: { main: { workspace: "/tmp/main-workspace" } },
           },
         }),
       },
@@ -56,12 +56,9 @@ it("loads session backfill execution only for the first valid request", async ()
       agentId: "main",
       workspaceDir: "/tmp/main-workspace",
       applied: false,
-      rem: false,
       days: [],
       candidateCount: 0,
       stagedEntries: 0,
-      writtenDiaryEntries: 0,
-      replacedDiaryEntries: 0,
     },
     continuation: { advanced: false, hasMore: false },
   });
