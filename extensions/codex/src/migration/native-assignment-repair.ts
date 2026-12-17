@@ -1,11 +1,11 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
-import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
+import { createLazyRuntimeModule } from "astroclaw/plugin-sdk/lazy-runtime";
 import type {
   PluginDoctorStateMigration,
   PluginDoctorStateMigrationContext,
-} from "openclaw/plugin-sdk/runtime-doctor-migrations";
-import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+} from "astroclaw/plugin-sdk/runtime-doctor-migrations";
+import { asOptionalRecord } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import { codexNativeSubagentRunId } from "../app-server/native-subagent-assignment.js";
 import { codexNativeSubagentHistoryConnectionFingerprint } from "../app-server/native-subagent-history-owner.js";
 import { normalizeNativePendingAssignments } from "../app-server/native-subagent-pending-assignments.js";
@@ -15,7 +15,7 @@ import { readStoredCodexAppServerBinding } from "../app-server/session-binding-r
 
 const loadSessionStoreRuntime = createLazyRuntimeModule(async () => {
   const { getSessionEntryByIdAsync, resolveStorePath } =
-    await import("openclaw/plugin-sdk/session-store-runtime");
+    await import("astroclaw/plugin-sdk/session-store-runtime");
   return { getSessionEntryByIdAsync, resolveStorePath };
 });
 const loadSessionBindingRecord = createLazyRuntimeModule(
@@ -118,10 +118,6 @@ async function normalizeRow(
           sessionId: current.entry.sessionId,
           ...(requester.kind === "session-key" ? { sessionKey: current.sessionKey } : {}),
         });
-        // Keep exactly what native recovery can still deliver: it requires equal
-        // revisions, including both absent on shipped legacy owners. A revision on
-        // only one side means a reset or cut minted a new lifecycle, and revisions
-        // are never reissued, so that assignment is obsolete.
         assignments = assignments.filter(
           (assignment) =>
             currentKey === entry.key &&
@@ -203,11 +199,8 @@ async function* inspect(params: Params) {
     let evidence: IdentityEvidence[] = [];
     if (requested.length && params.context.readSessionIdentityEvidenceBatch) {
       try {
-        // The host verifies each legacy source once within this bounded page.
         evidence = await params.context.readSessionIdentityEvidenceBatch(requested);
-      } catch {
-        // Missing evidence preserves every affected row with its existing warning.
-      }
+      } catch {}
     }
     let evidenceIndex = 0;
     for (const row of prepared) {
@@ -224,7 +217,6 @@ async function* inspect(params: Params) {
       return;
     }
     after = rows.at(-1)?.key;
-    // Synchronous evidence reads and settled promises must still admit timers and owner messages.
     await nextTurn();
   }
 }
