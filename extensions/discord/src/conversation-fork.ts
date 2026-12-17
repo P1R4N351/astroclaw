@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { ChannelFlags, ChannelType, Routes, type APIThreadChannel } from "discord-api-types/v10";
-import type { ChannelPlugin } from "openclaw/plugin-sdk/channel-core";
-import { getSessionBindingService } from "openclaw/plugin-sdk/conversation-binding-runtime";
-import { createRuntimeConfigReader } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { truncateUtf16Safe } from "openclaw/plugin-sdk/text-utility-runtime";
+import type { ChannelPlugin } from "astroclaw/plugin-sdk/channel-core";
+import { getSessionBindingService } from "astroclaw/plugin-sdk/conversation-binding-runtime";
+import { createRuntimeConfigReader } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { truncateUtf16Safe } from "astroclaw/plugin-sdk/text-utility-runtime";
 import {
   isDiscordAccountEnabledForRuntime,
   listDiscordAccountIds,
@@ -24,7 +24,6 @@ type PrepareFork = NonNullable<
   NonNullable<ChannelPlugin<ResolvedDiscordAccount>["conversationBindings"]>["prepareFork"]
 >;
 
-/** Native placement only: core owns transcript copying and excerpt selection. */
 export const prepareDiscordConversationFork: PrepareFork = async (params) => {
   const sourceId = params.source.conversationId;
   const senderId = params.senderId;
@@ -178,7 +177,6 @@ export const prepareDiscordConversationFork: PrepareFork = async (params) => {
   return {
     ok: true,
     assertCurrent,
-    // Break mention tokens rather than relying on client rendering or a later send option.
     formatRecap: (text) => {
       const literal = text.replace(/@/gu, "@\u200b").replace(/</gu, "‹");
       const runs = literal.match(/`+/gu) ?? [];
