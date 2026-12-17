@@ -1,12 +1,12 @@
-import type { ProviderWrapStreamFnContext } from "openclaw/plugin-sdk/plugin-entry";
-import { readConfiguredProviderCatalogEntries } from "openclaw/plugin-sdk/provider-catalog-shared";
-import { defineSingleProviderPluginEntry } from "openclaw/plugin-sdk/provider-entry";
-import { buildProviderReplayFamilyHooks } from "openclaw/plugin-sdk/provider-model-shared";
+import type { ProviderWrapStreamFnContext } from "astroclaw/plugin-sdk/plugin-entry";
+import { readConfiguredProviderCatalogEntries } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
+import { buildProviderReplayFamilyHooks } from "astroclaw/plugin-sdk/provider-model-shared";
 import {
   applyOpenAICompletionsToolReasoning,
   createPayloadPatchStreamWrapper,
-} from "openclaw/plugin-sdk/provider-stream-shared";
-import { buildProviderToolCompatFamilyHooks } from "openclaw/plugin-sdk/provider-tools";
+} from "astroclaw/plugin-sdk/provider-stream-shared";
+import { buildProviderToolCompatFamilyHooks } from "astroclaw/plugin-sdk/provider-tools";
 import manifest from "./astroclaw.plugin.json" with { type: "json" };
 
 const PROVIDER_ID = "gmi";
@@ -48,6 +48,7 @@ export default defineSingleProviderPluginEntry({
       dropReasoningFromHistory: false,
     }),
     ...buildProviderToolCompatFamilyHooks("openai"),
+    resolveRequestOutputTokens: (_model, _options, transportLimit) => transportLimit,
     wrapStreamFn: wrapGmiOpenAIToolReasoning,
     wrapSimpleCompletionStreamFn: wrapGmiOpenAIToolReasoning,
   },
