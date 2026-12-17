@@ -1,10 +1,10 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import {
   buildOpenAICompatibleLiveModels,
   LiveModelCatalogHttpError,
-} from "openclaw/plugin-sdk/provider-catalog-live-runtime";
-import { resolveMergedModelProviderConfig } from "openclaw/plugin-sdk/provider-catalog-shared";
-import { discoverOpenAICompatibleLocalModels } from "openclaw/plugin-sdk/provider-setup";
+} from "astroclaw/plugin-sdk/provider-catalog-live-runtime";
+import { resolveMergedModelProviderConfig } from "astroclaw/plugin-sdk/provider-catalog-shared";
+import { discoverOpenAICompatibleLocalModels } from "astroclaw/plugin-sdk/provider-setup";
 import { BIFROST_BASE_URL, normalizeBifrostBaseUrl } from "./defaults.js";
 
 export async function listBifrostModels(params: {
@@ -43,7 +43,7 @@ export async function listBifrostModels(params: {
   return {
     ...provider,
     models: buildOpenAICompatibleLiveModels(
-      result.rows.map(({ model }) => model),
+      result.catalogRows.map(({ model }) => model),
       provider,
     ),
   };
