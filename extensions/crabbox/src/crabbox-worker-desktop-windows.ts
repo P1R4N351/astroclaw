@@ -1,4 +1,4 @@
-import type { WorkerDesktopEndpoint } from "openclaw/plugin-sdk/plugin-entry";
+import type { WorkerDesktopEndpoint } from "astroclaw/plugin-sdk/plugin-entry";
 
 const WINDOWS_POWERSHELL = String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`;
 const WINDOWS_DESKTOP_ROOT = String.raw`C:\ProgramData\OpenClaw\cloud-workers`;
@@ -54,8 +54,6 @@ $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if ($userSid -ne [OpenClawActiveSession]::UserSid($consoleSession)) { throw 'Cloud worker active Windows account changed; reprovision the desktop worker' }
 `;
 
-// Crabbox owns the privileged session switch. Keep one request producer for setup
-// and enrollment, and retain cancellation evidence when the service outcome is unknown.
 function interactiveScript(script: string, preparation = ""): string {
   const inner = `param([string]$ResultPath)
 $ErrorActionPreference = 'Stop'
@@ -144,8 +142,6 @@ function Get-WorkerVnc([string]$sid, [int]$session) {
 }
 `;
 
-// Only OpenClaw's exclusive desktop leases hand VNC to the interactive account.
-// Service credentials stay in this administrative context, outside launcher requests.
 const prepareVnc = `${vncIdentity}
 if (-not (Test-Path -LiteralPath $vncExecutable -PathType Leaf)) { throw 'Crabbox TightVNC is unavailable; reprovision the Windows desktop worker' }
 $serviceKey = Get-Item -LiteralPath 'HKLM:\\Software\\TightVNC\\Server'
