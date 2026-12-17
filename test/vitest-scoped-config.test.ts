@@ -18,6 +18,7 @@ import { createCliProcessVitestConfig } from "./vitest/vitest.cli-process.config
 import { createCliVitestConfig } from "./vitest/vitest.cli.config.ts";
 import { databaseWorkerCoreTestFiles } from "./vitest/vitest.database-worker-core-paths.mjs";
 import { createDatabaseWorkerWatchVitestConfig } from "./vitest/vitest.database-worker-watch.config.ts";
+import { createExtensionBrowserVitestConfig } from "./vitest/vitest.extension-browser.config.ts";
 import { databaseWorkerExtensionTestFiles } from "./vitest/vitest.extension-database-workers-paths.mjs";
 import { createExtensionDatabaseWorkersVitestConfig } from "./vitest/vitest.extension-database-workers.config.ts";
 import { createExtensionMatrixVitestConfig } from "./vitest/vitest.extension-matrix.config.ts";
@@ -35,7 +36,10 @@ import { sharedVitestConfig } from "./vitest/vitest.shared.config.ts";
 import { toolingIsolatedTestFiles } from "./vitest/vitest.tooling-isolated-paths.mjs";
 import { createToolingIsolatedVitestConfig } from "./vitest/vitest.tooling-isolated.config.ts";
 import { createUiVitestConfig } from "./vitest/vitest.ui.config.ts";
-import { isUnitFastTestFile } from "./vitest/vitest.unit-fast-paths.mjs";
+import {
+  isUnitFastIsolatedTestFile,
+  isUnitFastTestFile,
+} from "./vitest/vitest.unit-fast-paths.mjs";
 import { createWizardVitestConfig } from "./vitest/vitest.wizard.config.ts";
 
 function matchingExcludePatterns(patterns: string[], file: string): string[] {
@@ -245,6 +249,15 @@ describe("scoped vitest configs", () => {
     });
   });
 
+  it.each([
+    "src/cli/agent-local-followup-exec.process.test.ts",
+    "src/cli/agent-local-subagent-spawn.process.test.ts",
+  ])("keeps local-agent process workflow %s out of fast unit workers", (file) => {
+    expect(requireTestConfig(defaultCliProcessConfig).include).toContain(file);
+    expect(isUnitFastTestFile(file)).toBe(false);
+    expect(isUnitFastIsolatedTestFile(file)).toBe(false);
+  });
+
   it("keeps native SQLite runtime config tests in forked workers", () => {
     expectForkedNonIsolatedRunner(defaultRuntimeConfig);
   });
@@ -295,6 +308,12 @@ describe("scoped vitest configs", () => {
     expect(productionBoundaryConfig.runner).toBeUndefined();
   });
 
+  it("keeps browser listeners out of sibling test processes", () => {
+    expect(requireTestConfig(createExtensionBrowserVitestConfig({})).pool).toBe(
+      diagnosticForksPool,
+    );
+  });
+
   it("isolates Telegram extension mocks while inheriting file scheduling", () => {
     expectDefaultIsolatedRunner(defaultExtensionTelegramConfig);
     expect(requireTestConfig(defaultExtensionTelegramConfig).fileParallelism).toBe(
@@ -328,7 +347,7 @@ describe("scoped vitest configs", () => {
       createOwner: createAgentsVitestConfig,
       workerFiles: databaseWorkerCoreTestFiles,
       names: ["agents", "infra"],
-      existing: "src/agents/memory-write-provenance.test.ts",
+      existing: "src/agents/embedded-agent-runner/run.session-permissions.test.ts",
       createWorker: createInfraVitestConfig,
     },
     {
