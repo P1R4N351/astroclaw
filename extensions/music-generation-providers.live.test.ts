@@ -1,4 +1,3 @@
-// Music Generation Providers.Live.Test.Ts tests cover music generation providers plugin behavior.
 import {
   resolveApiKeyForProvider,
   resolveDefaultAgentDir,
@@ -19,10 +18,7 @@ import {
   isTruthyEnvValue,
   readLiveTestConfig,
 } from "astroclaw/plugin-sdk/test-live";
-import {
-  collectProviderApiKeys,
-  getShellEnvAppliedKeys,
-} from "astroclaw/plugin-sdk/test-live-auth";
+import { collectProviderApiKeys, getShellEnvAppliedKeys } from "astroclaw/plugin-sdk/test-live-auth";
 import {
   DEFAULT_LIVE_MUSIC_MODELS,
   parseCsvFilter,
@@ -264,7 +260,8 @@ describeLive("music generation provider live", () => {
           continue;
         }
 
-        if (!provider.capabilities.edit?.enabled) {
+        const edit = provider.capabilities.edit;
+        if (!edit?.enabled || edit.maxInputImagesByModel?.[providerModel] === 0) {
           continue;
         }
 
