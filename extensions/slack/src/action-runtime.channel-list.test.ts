@@ -1,4 +1,4 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { beforeEach, expect, it, vi } from "vitest";
 import { handleSlackAction, type SlackActionContext } from "./action-runtime.js";
 import { createSlackActions } from "./channel-actions.js";
@@ -229,10 +229,8 @@ it.each([
   const details = await listChannels(cfg, { readAs });
   expect(details.channels.map((channel) => channel.id)).toEqual(ids);
 
-  // A delegated DM read resolves the DM owner, so both lookups prove the selected token.
   await handleSlackAction({ action: "readMessages", channelId: dm, readAs }, cfg, {});
   expect(createSlackReadClient.mock.calls.map(([used]) => used)).toEqual([token]);
-  // channel-list: auth.test + conversations.list; read: conversations.history.
   expect(lookupTokens()).toEqual([token, token, token]);
 });
 
