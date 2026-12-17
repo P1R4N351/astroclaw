@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { lstatSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { root } from "@openclaw/fs-safe/root";
 import { extractErrorCode } from "astroclaw/plugin-sdk/error-runtime";
+import { root } from "astroclaw/plugin-sdk/memory-core-host-engine-fs";
 import {
   legacyMemoryHostEventParser,
   memoryHostGenerationKey,
