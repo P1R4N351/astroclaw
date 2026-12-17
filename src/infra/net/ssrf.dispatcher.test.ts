@@ -1,5 +1,3 @@
-// Pinned dispatcher tests cover undici family policy, pinned lookup injection,
-// timeout propagation, and proxy dispatcher construction.
 import { createRequireRecord } from "astroclaw/plugin-sdk/test-fixtures";
 import type { Dispatcher } from "undici";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
