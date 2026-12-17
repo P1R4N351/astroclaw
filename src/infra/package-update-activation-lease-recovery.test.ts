@@ -18,7 +18,7 @@ import {
   runPackageActivationRecovery,
   settlePendingPackageActivation,
 } from "./package-update-activation.js";
-import * as temporaryRoot from "./tmp-openclaw-dir.js";
+import * as temporaryRoot from "./tmp-astroclaw-dir.js";
 import * as managedHandoff from "./update-managed-service-handoff-lease.js";
 
 const fixtures = createPackageActivationLifetimeFixture();
@@ -49,7 +49,7 @@ function replaceLeaseDirectoryOwner(databasePath: string) {
   });
   const privateDirectory = path.join(root, "current-private-tmp");
   fs.mkdirSync(privateDirectory, { mode: 0o700 });
-  vi.mocked(temporaryRoot.resolvePreferredOpenClawTmpDir).mockReturnValue(privateDirectory);
+  vi.mocked(temporaryRoot.resolvePreferredAstroclawTmpDir).mockReturnValue(privateDirectory);
   const currentDatabase = path.join(privateDirectory, "managed-update-handoffs.sqlite");
   vi.mocked(managedHandoff.resolveManagedUpdateLeaseDatabasePath).mockReturnValue(currentDatabase);
   return { directory, currentDatabase };
@@ -129,7 +129,6 @@ describe.skipIf(process.platform === "win32")(
           "interrupted npm stage\n",
         );
         expect(fs.readFileSync(path.join(retained, "candidate/package.json"))).toEqual(candidate);
-        // The journal records closure; the helper's inode and bytes survive archival.
         const helper = control.find((file) => file.name === "recovery.mjs")!;
         expect(fs.readFileSync(path.join(retained, "control/recovery.mjs"))).toEqual(helper.bytes);
         expect(fs.readFileSync(path.join(f.packageRoot, "package.json"))).toEqual(manifest);
