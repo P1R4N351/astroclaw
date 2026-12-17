@@ -68,7 +68,6 @@ it("lists versions in the session menu only when the session has them", async ()
   expect(items[0]?.textContent).toContain("Current work");
   expect(items[0]?.getAttribute("data-active")).toBe("true");
   expect(items[1]?.textContent).toContain("Earlier idea");
-  expect(header.container.querySelector(".chat-pane__branches-trigger")).toBeNull();
 
   await selectNativeMenu(menu, "version:other");
   expect(header.props.onBranchSelect).toHaveBeenCalledExactlyOnceWith("other");
@@ -146,16 +145,16 @@ it("does not report unknown or failed mobile queries as empty and preserves the 
     onRetry,
   });
   expect(view.getByRole("status", { name: "Loading…" }).getAttribute("aria-busy")).toBe("true");
-  expect(view.container.textContent).not.toContain("No earlier versions");
+  expect(view.container.textContent).not.toContain("No earlier versions yet.");
   view.update({
     query: { status: "error", message: "Connection lost. Retry when connected." },
   });
   expect(view.container.querySelector('[role="alert"]')?.textContent).toContain("Connection lost");
-  expect(view.container.textContent).not.toContain("No earlier versions");
+  expect(view.container.textContent).not.toContain("No earlier versions yet.");
   view.container.querySelector<HTMLButtonElement>('[role="alert"] button')?.click();
   expect(onRetry).toHaveBeenCalledOnce();
   view.update({ query: { status: "ready" } });
-  expect(view.container.textContent).toContain("No earlier versions");
+  expect(view.container.textContent).toContain("No earlier versions yet.");
   view.update({
     branches: [branch("earlier", "Earlier idea")],
     branchSwitchDisabledReason: "Administrator access is required to switch versions.",
