@@ -1,13 +1,13 @@
-import { resolveSessionAgentIdStrict } from "openclaw/plugin-sdk/agent-scope-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { isPluginOwnedSessionBindingRecord } from "openclaw/plugin-sdk/conversation-binding-runtime";
-import { resolveAgentIdFromSessionKey } from "openclaw/plugin-sdk/session-key-runtime";
-import { normalizeOptionalString } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { resolveSessionAgentIdStrict } from "astroclaw/plugin-sdk/agent-scope-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { isPluginOwnedSessionBindingRecord } from "astroclaw/plugin-sdk/conversation-binding-runtime";
+import { resolveAgentIdFromSessionKey } from "astroclaw/plugin-sdk/session-key-runtime";
+import { normalizeOptionalString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import {
   resolveThreadBindingFarewellText,
   resolveThreadBindingTargetKind,
   type SessionBindingAdapterV2,
-} from "openclaw/plugin-sdk/thread-bindings-session-runtime";
+} from "astroclaw/plugin-sdk/thread-bindings-session-runtime";
 import type { MatrixClient } from "./sdk.js";
 import { sendMessageMatrix } from "./send.js";
 import {
@@ -138,7 +138,6 @@ export function createMatrixSessionBindingAdapter(
   };
   const projectCommittedBinding = (record: MatrixThreadBindingRecord) => {
     const observed = manager.getByConversation(record);
-    // Only activity may precede persistence; binding ownership and policy stay committed.
     return toSessionBindingRecord(
       observed && sameBindingIncarnation(record, observed)
         ? { ...record, lastActivityAt: Math.max(record.lastActivityAt, observed.lastActivityAt) }
@@ -269,7 +268,6 @@ export function createMatrixSessionBindingAdapter(
 
       return toSessionBindingRecord(record, defaults);
     },
-    // Matrix reads its worker-hydrated owner projection; no SQLite runs here.
     listBySessionAsync: async (targetSessionKey) => {
       assertManagerCurrent();
       return [...committedBindings.values()]
