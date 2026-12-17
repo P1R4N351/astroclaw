@@ -8,12 +8,12 @@ import { setRuntimeConfigSnapshot } from "astroclaw/plugin-sdk/runtime-config-sn
 import { patchSessionEntry } from "astroclaw/plugin-sdk/session-store-runtime";
 import { openOpenClawAgentDatabase } from "astroclaw/plugin-sdk/sqlite-runtime";
 import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
-import { configureMemoryCoreDreamingStateForTests } from "./test-helpers.js";
+import { configureMemoryCoreStateForTests } from "./test-helpers.js";
 
 export async function createMemoryForgetFixture(prefix = "openclaw-memory-forget-") {
   const state = await createOpenClawTestState({ prefix, layout: "state-only" });
   const { stateDir, workspaceDir } = state;
-  await configureMemoryCoreDreamingStateForTests();
+  await configureMemoryCoreStateForTests();
   const cfg: OpenClawConfig = {
     agents: { defaults: { workspace: workspaceDir }, entries: { main: {} } },
   };
