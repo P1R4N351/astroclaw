@@ -1,7 +1,7 @@
 import { expectDefined } from "@astroclaw/normalization-core";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { describeWebSearchProviderContracts } from "openclaw/plugin-sdk/provider-test-contracts";
-import { jsonResponse, mockPinnedHostnameResolution } from "openclaw/plugin-sdk/test-env";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
+import { describeWebSearchProviderContracts } from "astroclaw/plugin-sdk/provider-test-contracts";
+import { jsonResponse, mockPinnedHostnameResolution } from "astroclaw/plugin-sdk/test-env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEEPSEEK_MODEL_CATALOG } from "./models.js";
 import { createDeepSeekWebSearchProvider } from "./web-search-provider.js";
@@ -25,7 +25,6 @@ function modelKey(baseUrl?: string, modelBaseUrl?: string): OpenClawConfig {
   return { models: { providers: { deepseek } } } as OpenClawConfig;
 }
 const CHAT_PROXY = "https://chat-proxy.example/v1";
-// The model-provider key belongs to chat's routes; only DeepSeek's own API origin may reuse it.
 const CHAT_ROUTES = [
   [undefined, undefined, true],
   ["", undefined, true],
@@ -139,7 +138,6 @@ describe("DeepSeek search execution", () => {
     "does not reuse a model key while any entry for the provider routes chat elsewhere (%s, %s)",
     async (first, second) => {
       vi.stubEnv("DEEPSEEK_API_KEY", undefined);
-      // Whitespace variants of one provider id: chat reads key and route through different views.
       const providers = {
         deepseek: { apiKey: "model-key", baseUrl: first, models: [] },
         " deepseek ": { baseUrl: second, models: [] },
