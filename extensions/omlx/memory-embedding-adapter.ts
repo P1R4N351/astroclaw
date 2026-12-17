@@ -1,5 +1,6 @@
-import type { MemoryEmbeddingProviderAdapter } from "openclaw/plugin-sdk/embedding-provider-adapter";
-import { findNormalizedProviderKey } from "openclaw/plugin-sdk/provider-model-metadata";
+import type { MemoryEmbeddingProviderAdapter } from "astroclaw/plugin-sdk/embedding-provider-adapter";
+import { getEmbeddingProvider } from "astroclaw/plugin-sdk/embedding-providers";
+import { findNormalizedProviderKey } from "astroclaw/plugin-sdk/provider-model-metadata";
 import {
   OMLX_API_KEY_ENV_VAR,
   OMLX_DEFAULT_BASE_URL,
@@ -11,10 +12,16 @@ export const omlxEmbeddingProvider: MemoryEmbeddingProviderAdapter = {
   id: OMLX_PROVIDER_ID,
   transport: "remote",
   authProviderId: OMLX_PROVIDER_ID,
+  // Project through the same adapter as create. A second prefix can be part of the model ID.
+  resolveIndexModel: (model, provider) =>
+    getEmbeddingProvider("openai-compatible")?.resolveIndexModel?.(
+      model,
+      provider?.trim() || OMLX_PROVIDER_ID,
+    ) ?? model,
   create: async (options) => {
-    const { embeddingProviderOwnsDestination, getMemoryEmbeddingProvider } =
-      await import("openclaw/plugin-sdk/memory-core-host-engine-embeddings");
-    const adapter = getMemoryEmbeddingProvider("openai-compatible", options.config);
+    const { embeddingProviderOwnsDestination } =
+      await import("astroclaw/plugin-sdk/memory-core-host-engine-embeddings");
+    const adapter = getEmbeddingProvider("openai-compatible", options.config);
     if (!adapter) {
       throw new Error("The OpenAI-compatible embedding provider is unavailable.");
     }
@@ -50,7 +57,7 @@ export const omlxEmbeddingProvider: MemoryEmbeddingProviderAdapter = {
         apiKey = process.env[OMLX_API_KEY_ENV_VAR];
         if (!apiKey) {
           const { resolveApiKeyForProvider } =
-            await import("openclaw/plugin-sdk/provider-auth-runtime");
+            await import("astroclaw/plugin-sdk/provider-auth-runtime");
           apiKey = (
             await resolveApiKeyForProvider({
               provider: providerId,
