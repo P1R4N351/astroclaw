@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/memory-core-host-runtime-core";
-import { setRuntimeConfigSnapshot } from "openclaw/plugin-sdk/runtime-config-snapshot";
-import { createOpenClawTestState } from "openclaw/plugin-sdk/test-state";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/memory-core-host-runtime-core";
+import { setRuntimeConfigSnapshot } from "astroclaw/plugin-sdk/runtime-config-snapshot";
+import { createOpenClawTestState } from "astroclaw/plugin-sdk/test-state";
 import { afterAll, beforeAll } from "vitest";
 import { postgresProductScope } from "../postgres-product.test-support.js";
-import {
-  configureMemoryCoreDreamingStateForTests,
-  resetMemoryCoreDreamingStateForTests,
-} from "../test-helpers.js";
+import { configureMemoryCoreStateForTests, resetMemoryCoreStateForTests } from "../test-helpers.js";
 import { closeAllMemorySearchManagers } from "./index.js";
 
 export function createPostgresIndexFixture(
@@ -27,7 +24,7 @@ export function createPostgresIndexFixture(
       return;
     }
     state = await createOpenClawTestState({ label: `${name}-${engine}`, layout: "state-only" });
-    await configureMemoryCoreDreamingStateForTests();
+    await configureMemoryCoreStateForTests();
     if (engine === "postgres") {
       await database.connect();
       connected = true;
@@ -40,7 +37,7 @@ export function createPostgresIndexFixture(
     try {
       await run(async () => {
         await closeAllMemorySearchManagers();
-        resetMemoryCoreDreamingStateForTests();
+        resetMemoryCoreStateForTests();
         await state?.cleanup();
       });
     } finally {
