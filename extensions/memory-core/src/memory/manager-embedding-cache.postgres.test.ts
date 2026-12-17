@@ -6,17 +6,17 @@ import {
   openEngineStore,
   withEngineStoreAdmission,
   type EngineConnection,
-} from "openclaw/plugin-sdk/database-engine-worker-runtime";
+} from "astroclaw/plugin-sdk/database-engine-worker-runtime";
 import {
   encodeMemoryEmbedding,
   isPostgresSqlConnection,
   requireNodeSqlite,
-} from "openclaw/plugin-sdk/memory-core-host-engine-storage";
+} from "astroclaw/plugin-sdk/memory-core-host-engine-storage";
 import {
   runSqliteImmediateTransactionSync,
   type SynchronousSqliteCallback,
-} from "openclaw/plugin-sdk/sqlite-worker-runtime";
-import { useAutoCleanupTempDirTracker } from "openclaw/plugin-sdk/test-env";
+} from "astroclaw/plugin-sdk/sqlite-worker-runtime";
+import { useAutoCleanupTempDirTracker } from "astroclaw/plugin-sdk/test-env";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearMemoryEmbeddingCacheIdentities,
@@ -273,7 +273,6 @@ describe.skipIf(!connection)("PostgreSQL memory embedding cache", () => {
   }
 
   it("evicts preferred unreferenced rows before older live rows by the canonical key", () => {
-    // pending-at-fence is not older than the oldest published chunk.
     const remaining = seedEviction(
       [
         ["openai", "k", "live", 1],
@@ -326,11 +325,9 @@ describe.skipIf(!connection)("PostgreSQL memory embedding cache", () => {
         cacheSize: { size: 4, exact: true },
         unreferencedFirst: { identities },
       });
-    // Both listed identities are preferred before the live row, oldest first.
     insert("new-1", [a, b]);
     insert("new-2", [a, b]);
     expect(remaining()).toEqual(["live", "new-1", "new-2", "pending"]);
-    // Without preferred identities the reservation takes the oldest row.
     insert("new-3", []);
     expect(remaining()).toEqual(["new-1", "new-2", "new-3", "pending"]);
   });
