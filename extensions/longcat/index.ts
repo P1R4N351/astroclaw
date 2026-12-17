@@ -1,7 +1,6 @@
-// LongCat plugin entrypoint registers its OpenClaw integration.
-import { defineSingleProviderPluginEntry } from "openclaw/plugin-sdk/provider-entry";
-import { buildProviderReplayFamilyHooks } from "openclaw/plugin-sdk/provider-model-shared";
-import { buildProviderToolCompatFamilyHooks } from "openclaw/plugin-sdk/provider-tools";
+import { defineSingleProviderPluginEntry } from "astroclaw/plugin-sdk/provider-entry";
+import { buildProviderReplayFamilyHooks } from "astroclaw/plugin-sdk/provider-model-shared";
+import { buildProviderToolCompatFamilyHooks } from "astroclaw/plugin-sdk/provider-tools";
 import { LONGCAT_DEFAULT_MODEL_REF } from "./models.js";
 import { applyLongCatConnectionConfig } from "./onboard.js";
 import manifest from "./astroclaw.plugin.json" with { type: "json" };
@@ -30,6 +29,7 @@ export default defineSingleProviderPluginEntry({
       dropReasoningFromHistory: false,
     }),
     ...buildProviderToolCompatFamilyHooks("openai"),
+    resolveRequestOutputTokens: (_model, _options, transportLimit) => transportLimit,
     wrapStreamFn: (ctx) => createLongCatThinkingWrapper(ctx.streamFn, ctx.thinkingLevel),
   },
 });
