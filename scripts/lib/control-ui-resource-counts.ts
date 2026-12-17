@@ -32,10 +32,11 @@ export type ControlUiResourceCounts = {
   };
   listeners: { window: number; document: number; mediaQuery: number; fontFaceSet: number };
   listenerCallbacks: { window: number; document: number; mediaQuery: number; fontFaceSet: number };
+  listenerTypes: Record<keyof ControlUiResourceCounts["listeners"], Record<string, number>>;
+  listenerCallbackTypes: Record<keyof ControlUiResourceCounts["listeners"], Record<string, number>>;
   mediaQueries: number;
 };
 
-/** Browser init script; counts registrations without changing visibility or scheduling. */
 export function installControlUiResourceCounts() {
   if (window !== window.top) {
     return;
@@ -80,6 +81,8 @@ export function installControlUiResourceCounts() {
     },
     listeners: { window: 0, document: 0, mediaQuery: 0, fontFaceSet: 0 },
     listenerCallbacks: { window: 0, document: 0, mediaQuery: 0, fontFaceSet: 0 },
+    listenerTypes: { window: {}, document: {}, mediaQuery: {}, fontFaceSet: {} },
+    listenerCallbackTypes: { window: {}, document: {}, mediaQuery: {}, fontFaceSet: {} },
     mediaQueries: 0,
   };
   Object.defineProperty(window, "openclawResourceCounts", {
@@ -101,7 +104,6 @@ export function installControlUiResourceCounts() {
             counts.observers[name].callbacks++;
             Reflect.apply(callback, this, values);
           };
-          // Native constructors share observe/disconnect; only resize/intersection unobserve.
           // SAFETY: Each constructor in this fixed inventory implements these native methods.
           const observer = Reflect.construct(constructor, args, newTarget) as {
             observe(target: Node, options?: unknown): void;
@@ -151,7 +153,6 @@ export function installControlUiResourceCounts() {
     );
   }
 
-  // The init script runs in a browser, even though this module also has Node types.
   const browser: Window = window;
   const timeouts = new Set<number>();
   const intervals = new Set<number>();
@@ -164,7 +165,6 @@ export function installControlUiResourceCounts() {
         const pending = repeating ? intervals : timeouts;
         const total = repeating ? counts.intervals : counts.timeouts;
         if (typeof handler !== "function") {
-          // Keep string evaluation, directive prologues and native argument coercion unchanged.
           const timer: number = Reflect.apply(schedule, receiver, args);
           counts.schedulingCoverage.callbacksComplete = false;
           counts.schedulingCoverage.activeComplete = false;
@@ -213,7 +213,6 @@ export function installControlUiResourceCounts() {
       }
     }
     if (opaqueTimeouts.delete(timer)) {
-      // A string timeout may already have run; this records a clear, not confirmed cancellation.
       counts.opaqueTimers.timeouts.cleared++;
       counts.opaqueTimers.timeouts.unresolved = opaqueTimeouts.size;
     }
@@ -237,14 +236,12 @@ export function installControlUiResourceCounts() {
         ) {
           retire(args[0]);
         } else if (args[0] !== undefined) {
-          // Forward unusual Web IDL handles once, without repeating user-defined coercion.
           counts.schedulingCoverage.activeComplete = false;
           counts.schedulingCoverage.cancellationsComplete = false;
         }
         return result;
       },
     });
-  // Browser timeout and interval handles share a pool and either clearer can cancel them.
   // oxlint-disable-next-line typescript/unbound-method -- The Proxy forwards the call receiver through Reflect.apply.
   browser.clearTimeout = instrumentCancel(browser.clearTimeout, retireTimer);
   // oxlint-disable-next-line typescript/unbound-method -- The Proxy forwards the call receiver through Reflect.apply.
@@ -340,6 +337,9 @@ export function installControlUiResourceCounts() {
       if (existing) {
         return add(type, existing.wrapped, options);
       }
+      const key = `${type}:${capture ? "capture" : "bubble"}`;
+      const activeTypes = counts.listenerTypes[kind];
+      const callbackTypes = counts.listenerCallbackTypes[kind];
       const signal = typeof options === "object" ? options.signal : undefined;
       const once = typeof options === "object" && options.once;
       const entry: Registration = {
@@ -348,6 +348,7 @@ export function installControlUiResourceCounts() {
         capture,
         wrapped(event) {
           counts.listenerCallbacks[kind]++;
+          callbackTypes[key] = (callbackTypes[key] ?? 0) + 1;
           if (once) {
             entry.remove();
           }
@@ -362,6 +363,7 @@ export function installControlUiResourceCounts() {
           if (index >= 0) {
             entries.splice(index, 1);
             counts.listeners[kind]--;
+            activeTypes[key] = (activeTypes[key] ?? 0) - 1;
             signal?.removeEventListener("abort", entry.remove);
           }
         },
@@ -369,6 +371,7 @@ export function installControlUiResourceCounts() {
       add(type, entry.wrapped, options);
       entries.push(entry);
       counts.listeners[kind]++;
+      activeTypes[key] = (activeTypes[key] ?? 0) + 1;
       signal?.addEventListener("abort", entry.remove, { once: true });
     };
     target.removeEventListener = (type, listener, options) => {
