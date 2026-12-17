@@ -1,16 +1,14 @@
-// Real webhook, reply dispatcher, OAuth, and Google HTTP transport.
-// Authorization/admission and model execution are simulated to keep the fixture isolated.
 import { generateKeyPairSync } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { ChannelInboundTurnPlan } from "openclaw/plugin-sdk/channel-inbound";
-import { setReplyPayloadMetadata } from "openclaw/plugin-sdk/reply-payload-testing";
-import { createReplyDispatcher } from "openclaw/plugin-sdk/reply-runtime";
-import { withServer } from "openclaw/plugin-sdk/test-env";
+import type { ChannelInboundTurnPlan } from "astroclaw/plugin-sdk/channel-inbound";
+import { setReplyPayloadMetadata } from "astroclaw/plugin-sdk/reply-payload-testing";
+import { createReplyDispatcher } from "astroclaw/plugin-sdk/reply-runtime";
+import { withServer } from "astroclaw/plugin-sdk/test-env";
 import {
   createFixedWindowRateLimiter,
   createWebhookInFlightLimiter,
   WEBHOOK_RATE_LIMIT_DEFAULTS,
-} from "openclaw/plugin-sdk/webhook-ingress";
+} from "astroclaw/plugin-sdk/webhook-ingress";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResolvedGoogleChatAccount } from "./accounts.js";
 import type { GoogleChatIngressLifecycle } from "./monitor-ingress.js";
@@ -44,15 +42,15 @@ vi.mock("./monitor-routing.js", () => ({
     mocks.processEvent = processEvent;
   },
 }));
-vi.mock("openclaw/plugin-sdk/channel-inbound", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/channel-inbound")>()),
+vi.mock("astroclaw/plugin-sdk/channel-inbound", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/channel-inbound")>()),
   createChannelInboundEnvelopeBuilderAsync:
     async () =>
     ({ body }: { body: string }) =>
       body,
 }));
-vi.mock("openclaw/plugin-sdk/routing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("openclaw/plugin-sdk/routing")>()),
+vi.mock("astroclaw/plugin-sdk/routing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("astroclaw/plugin-sdk/routing")>()),
   resolveAgentRoute: ({ accountId }: { accountId: string }) => ({
     agentId: "agent-1",
     accountId,
@@ -99,7 +97,6 @@ function googleStub(invalidPatchResponse: boolean) {
         messageText = undefined;
         response.writeHead(204).end();
       } else if (request.method === "PATCH") {
-        // The mutation succeeds but the caller cannot decode its response.
         messageText = payload.text;
         if (invalidPatchResponse) {
           response.setHeader("Content-Type", "application/json");
@@ -188,7 +185,6 @@ async function runWebhookTurn(
       };
       return;
     }
-    // The agent lifecycle settles before dispatch finalizes its buffered reply.
     await turnAdoptionLifecycle?.onSettled?.();
     await dispatch();
   };
@@ -233,7 +229,6 @@ async function runWebhookTurn(
           if (!mocks.processEvent) {
             throw new Error("Expected registered event processor");
           }
-          // Admission storage is outside this proof; dispatch the authenticated event immediately.
           await mocks.processEvent(
             raw as GoogleChatEvent,
             target,
