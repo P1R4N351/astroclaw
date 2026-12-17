@@ -1,10 +1,7 @@
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { resolvePluginConfigObject } from "astroclaw/plugin-sdk/plugin-config-runtime";
 import { definePluginEntry } from "astroclaw/plugin-sdk/plugin-entry";
-import {
-  resolveGpt5PromptOverlayMode,
-  resolveGpt5SystemPromptContribution,
-} from "astroclaw/plugin-sdk/provider-model-metadata";
+import { resolveGpt5SystemPromptContribution } from "astroclaw/plugin-sdk/provider-model-metadata";
 import { buildProviderToolCompatFamilyHooks } from "astroclaw/plugin-sdk/provider-tools";
 import { buildOpenAIDecisionProvider } from "./decision-provider.js";
 import { buildOpenAIImageGenerationProvider } from "./image-generation-provider.js";
@@ -31,30 +28,20 @@ export default definePluginEntry({
       ...provider,
       ...openAIToolCompatHooks,
       resolveSystemPromptContribution: (ctx) => {
-        const runtimePluginConfig = resolvePluginConfigObject(ctx.config, "openai");
+        // The prepared profile already applied personality and any section
+        // suppression. Registration defaults belong only to standalone calls.
+        if (ctx.profilePromptOrigins) {
+          return undefined;
+        }
         const pluginConfig =
-          runtimePluginConfig ??
+          resolvePluginConfigObject(ctx.config, "openai") ??
           (ctx.config ? undefined : (api.pluginConfig as Record<string, unknown>));
-        const contribution = resolveGpt5SystemPromptContribution({
+        return resolveGpt5SystemPromptContribution({
           config: ctx.config,
-          legacyPluginConfig: {
-            personality: resolveGpt5PromptOverlayMode(undefined, pluginConfig),
-          },
+          legacyPluginConfig: pluginConfig,
           modelId: ctx.modelId,
           trigger: ctx.trigger,
         });
-        if (!contribution || !ctx.profilePromptOrigins) {
-          return contribution;
-        }
-        return {
-          ...(ctx.profilePromptOrigins.instructions === "openclaw/gpt-5"
-            ? { stablePrefix: contribution.stablePrefix }
-            : {}),
-          sectionOverrides:
-            ctx.profilePromptOrigins.sectionReplacements?.interaction_style === "openclaw/gpt-5"
-              ? contribution.sectionOverrides
-              : {},
-        };
       },
     });
     api.registerEmbeddingProvider(openAiMemoryEmbeddingProviderAdapter);
