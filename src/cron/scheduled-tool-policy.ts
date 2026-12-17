@@ -1,6 +1,7 @@
 import { isRecord } from "@astroclaw/normalization-core/record-coerce";
 import { normalizeOptionalString } from "@astroclaw/normalization-core/string-coerce";
 import { normalizeOptionalAccountId } from "../routing/account-id.js";
+import type { ToolGrant } from "../shared/tool-grant.js";
 import { snapshotOwnCronRecord } from "./own-record.js";
 
 export type CronScheduledToolCallerOrigin =
@@ -223,7 +224,7 @@ export function normalizeCronScheduledToolPolicy(
 }
 
 export function resolveCronScheduledToolPolicy(params: {
-  toolsAllow?: readonly string[];
+  toolsAllow?: ToolGrant<readonly string[]>;
   scheduledToolPolicy?: unknown;
   owner?: { sessionKey?: string; accountId?: string };
 }): CronScheduledToolPolicy | undefined {
