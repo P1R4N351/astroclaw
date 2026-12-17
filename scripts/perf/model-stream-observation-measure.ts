@@ -17,6 +17,9 @@ import {
 import { createDiagnosticTraceContext } from "../../src/infra/diagnostic-trace-context.js";
 import { getModelTransportContext } from "../../src/llm/model-transport-context.js";
 import type { AssistantMessage, AssistantMessageEvent } from "../../src/llm/types.js";
+import { getPluginExecutionFrame } from "../../src/plugins/plugin-instance-invocation.js";
+import { PluginInstance } from "../../src/plugins/plugin-instance.js";
+import { startCollectedHeapSampling } from "../lib/heap-sampling.ts";
 import { parseStrictIntegerOption } from "../lib/strict-integer-option.ts";
 
 const { values } = parseArgs({
@@ -26,6 +29,7 @@ const { values } = parseArgs({
     mode: { type: "string", default: "timing" },
     listeners: { type: "string", default: "none" },
     raw: { type: "boolean", default: false },
+    "plugin-bound": { type: "boolean", default: false },
     owner: { type: "string" },
     output: { type: "string" },
     "start-file": { type: "string" },
@@ -74,14 +78,11 @@ const message: AssistantMessage = {
   },
 };
 const events: AssistantMessageEvent[] = [
-  ...Array.from(
-    { length: chunks },
-    (): AssistantMessageEvent => ({
-      type: "text_delta",
-      contentIndex: 0,
-      delta: "x",
-    }),
-  ),
+  ...Array.from({ length: chunks }, (): AssistantMessageEvent => ({
+    type: "text_delta",
+    contentIndex: 0,
+    delta: "x",
+  })),
   { type: "done", reason: "stop", message },
 ];
 const expectedBytes = chunks + Buffer.byteLength(JSON.stringify(events.at(-1)), "utf8");
@@ -114,7 +115,12 @@ const source: StreamFn = (_model, _context, options) => ({
           counts.providerNext++;
         }
         if (identityProbe) {
+          const invocation = getPluginExecutionFrame()?.invocation;
+          if (plugin) {
+            assert.equal(invocation?.instance, plugin);
+          }
           await Promise.resolve();
+          assert.equal(getPluginExecutionFrame()?.invocation, invocation);
           identityProbe.push({
             expected: options?.requestId,
             observed: getModelTransportContext()?.requestId,
@@ -137,10 +143,12 @@ const source: StreamFn = (_model, _context, options) => ({
     return message;
   },
 });
+const plugin = values["plugin-bound"] ? new PluginInstance("synthetic-provider") : undefined;
+const boundSource = plugin?.wrap(source) ?? source;
 let sequence = 0;
 const wrapped = values.raw
-  ? source
-  : wrapStreamFnWithDiagnosticModelCallEvents(source, {
+  ? boundSource
+  : wrapStreamFnWithDiagnosticModelCallEvents(boundSource, {
       runId: "synthetic-stream-run",
       sessionKey: "agent:synthetic:stream",
       provider: "synthetic",
@@ -176,8 +184,6 @@ const unsubscribe =
           includePromptStats: values.listeners === "full",
         },
       );
-// Probe consecutive resumptions from interleaved callers; creating a generator in a
-// transport context alone does not establish the identity on its later next().
 identityProbe = [];
 const probes = await Promise.all([wrapped(model, context), wrapped(model, context)]);
 const iterators = probes.map((stream) => stream[Symbol.asyncIterator]());
@@ -249,12 +255,7 @@ if (values.mode === "timing") {
   gc.observe({ entryTypes: ["gc"] });
   loop.enable();
 } else if (values.mode === "allocation") {
-  inspector.connect();
-  await inspector.post("HeapProfiler.startSampling", {
-    samplingInterval: 4096,
-    includeObjectsCollectedByMajorGC: true,
-    includeObjectsCollectedByMinorGC: true,
-  });
+  await startCollectedHeapSampling(inspector, 4096);
 } else {
   const nativeStringify = JSON.stringify;
   const instrument = mock.method(JSON, "stringify", (...args: unknown[]) => {
@@ -266,6 +267,7 @@ if (values.mode === "timing") {
 }
 checkingMetrics = true;
 const cpu = process.cpuUsage();
+const threadCpu = process.threadCpuUsage();
 const started = performance.now();
 for (let index = 0; index < turns; index++) {
   const turnStarted = values.mode === "timing" ? performance.now() : 0;
@@ -281,6 +283,7 @@ for (let index = 0; index < turns; index++) {
 await waitForDiagnosticEventsDrained();
 const elapsedMs = performance.now() - started;
 const used = process.cpuUsage(cpu);
+const threadUsed = process.threadCpuUsage(threadCpu);
 checkingMetrics = false;
 counting = false;
 restoreCounting?.();
@@ -315,6 +318,7 @@ const report = {
   mode: values.mode,
   listeners: values.listeners,
   raw: values.raw,
+  pluginBound: values["plugin-bound"],
   owner: values.owner ?? "current source",
   turns,
   requests: turns * 2,
@@ -325,6 +329,7 @@ const report = {
     ? {
         elapsedMs,
         cpuMsPerTurn: (used.user + used.system) / 1000 / turns,
+        mainThreadCpuMsPerCall: (threadUsed.user + threadUsed.system) / 1000 / turns / 2,
         turnLatency: tail(turnLatencies),
         gcMsPerTurn:
           Object.values(pauses)
@@ -351,3 +356,4 @@ const report = {
 unsubscribe?.();
 await writeFile(output, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report));
+await plugin?.dispose();
