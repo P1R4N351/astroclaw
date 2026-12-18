@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { build } from "tsdown";
+import type { InlineConfig } from "tsdown";
 import { afterEach, expect, it } from "vitest";
 import { TSDOWN_UNIFIED_CONFIG_GROUP } from "../../scripts/lib/tsdown-config-groups.mts";
 import { resolveTestNodeExecPath } from "../../src/test-utils/node-process.js";
 import buildConfigs from "../../tsdown.config.ts";
 import { useAutoCleanupTempDirTracker } from "../helpers/temp-dir.js";
+import { withFixtureBuild } from "./tsdown-build.test-support.js";
 
 const tempDirs = useAutoCleanupTempDirTracker(afterEach);
 
@@ -17,19 +18,17 @@ it("resolves private QA delivery helpers from bundled flow expressions", async (
   const root = tempDirs.make("openclaw-qa-flow-bundle-");
   fs.copyFileSync("package.json", path.join(root, "package.json"));
   fs.symlinkSync(path.resolve("node_modules"), path.join(root, "node_modules"), "dir");
-  const { bundles } = await build({
+  const buildOptions: InlineConfig = {
     ...selected,
-    config: false,
     entry: { "qa-flow": "extensions/qa-lab/src/scenario-flow-runner.ts" },
     outDir: path.join(root, "dist"),
     dts: false,
-    logLevel: "silent",
-  });
-  try {
+  };
+  await withFixtureBuild(buildOptions, async () => {
     const script = `
       import assert from "node:assert/strict";
       import { runScenarioFlow } from "./dist/qa-flow.js";
-      await assert.rejects(import("openclaw/plugin-sdk/qa-runtime"), {
+      await assert.rejects(import("astroclaw/plugin-sdk/qa-runtime"), {
         code: "ERR_PACKAGE_PATH_NOT_EXPORTED",
       });
       const vars = {
@@ -48,7 +47,7 @@ it("resolves private QA delivery helpers from bundled flow expressions", async (
         },
         flow: { steps: [{ name: "normalize delivery", actions: [{
           set: "payloads",
-          value: { expr: "(await qaImport('openclaw/plugin-sdk/qa-runtime')).mergeAttemptToolMediaPayloads({ payloads: [{ text: finalText }], toolMediaUrls: [generatedPath] })" },
+          value: { expr: "(await qaImport('astroclaw/plugin-sdk/qa-runtime')).mergeAttemptToolMediaPayloads({ payloads: [{ text: finalText }], toolMediaUrls: [generatedPath] })" },
         }] }] },
       });
       assert.equal(vars.payloads.length, 1);
@@ -64,9 +63,5 @@ it("resolves private QA delivery helpers from bundled flow expressions", async (
       );
     });
     expect(result.error, result.stderr).toBeNull();
-  } finally {
-    for (const bundle of bundles) {
-      await bundle[Symbol.asyncDispose]();
-    }
-  }
+  });
 });
