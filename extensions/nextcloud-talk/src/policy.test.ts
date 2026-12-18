@@ -1,4 +1,3 @@
-// Nextcloud Talk tests cover group policy plugin behavior.
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { describe, expect, it } from "vitest";
 import {
