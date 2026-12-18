@@ -1,6 +1,5 @@
 import { createDeferred } from "astroclaw/plugin-sdk/extension-shared";
 import { awaitGateBeforeSettlement } from "astroclaw/plugin-sdk/test-fixtures";
-// Discord tests cover agent control plugin behavior.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { maybeControlDiscordVoiceAgentRun } from "./agent-control.js";
 
