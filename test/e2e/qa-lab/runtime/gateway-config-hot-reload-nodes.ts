@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import net from "node:net";
-import path from "node:path";
 import { WebSocket } from "ws";
 import type { QaGatewayChild } from "../../../../extensions/qa-lab/api.js";
 import { rawDataToString } from "../../../../packages/gateway-client/src/websocket-data.js";
@@ -33,8 +32,6 @@ const SKILL_NAME = "qa-hot-reload-node";
 const RFB_VERSION = Buffer.from("RFB 003.008\n", "ascii");
 const RFB_MARKER = "synthetic-node-desktop-bytes";
 
-// This peer implements only the RFB negotiation needed to prove the real node
-// stream and observer transports. It never captures a desktop or accepts input.
 async function startSyntheticRfbPeer(errors: unknown[]) {
   const peers = new Set<net.Socket>();
   const server = net.createServer((socket) => {
@@ -136,7 +133,7 @@ export async function proveHotReloadNodePolicies({
   const originalDeny = original?.commands?.deny ?? [];
   const baseAllow = [...new Set([...originalAllow, ECHO_COMMAND])];
   const identity = loadOrCreateDeviceIdentity({
-    path: path.join(temporaryRoot, "state/openclaw.sqlite"),
+    env: { ...process.env, OPENCLAW_STATE_DIR: temporaryRoot },
     identityKey: "runtime-policy-node",
   });
   let node: GatewayClient | undefined;
@@ -370,8 +367,9 @@ export async function proveHotReloadNodePolicies({
       const revoked = await delayed;
       assert(revoked instanceof GatewayClientRequestError);
       assert.match(revoked.message, /^POLICY_CHANGED:/);
-      await waitForHotReloadFact("command revocation reached the node cancellation transport", () =>
-        cancelledInvokes.has(pendingInvokeId) ? true : undefined,
+      await waitForHotReloadFact(
+        "command revocation reached the node cancellation transport",
+        () => (cancelledInvokes.has(pendingInvokeId) ? true : undefined),
       );
       await commandPolicy();
       const lateResult = await node.request<{ ignored?: boolean }>("node.invoke.result", {
