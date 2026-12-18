@@ -1,17 +1,3 @@
-/**
- * Isolated built-Gateway stress; never pass operator state. Generate each side independently:
- * node --import ./scripts/tsx.mjs scripts/perf/team-shape-fixture.ts \
- *   --state-dir "$PWD/.local/ws-base" --sessions 10000 --runs 6000 --settled-runs \
- *   --projects 32 --transcript-mib 16 --port 41721
- * node --import ./scripts/tsx.mjs scripts/perf/ws-counter-stress.ts \
- *   --state-dir "$PWD/.local/ws-base" --port 41721 --mock-port 41722 --revision <sha>
- * Run separate fixtures/builds in counterbalanced base/candidate order. The 600-second
- * untraced window gates CPU, GC and latency. A subsequent 60-second sampled allocation
- * window is reported separately, includes collected objects, and never gates GC/latency.
- * All 40 synthetic plugins must answer their inspection RPC; two also count prompt hooks
- * (one deterministic context contribution, one read-only observer) in every window.
- * Reuse --duration-seconds 10 --allocation-seconds 5 only for harness smoke, not perf proof.
- */
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -212,7 +198,7 @@ try {
   };
   config.diagnostics = { enabled: true };
   config.cron = { ...config.cron, enabled: true };
-  config.plugins.entries = { "memory-core": { config: { dreaming: { enabled: false } } } };
+
   const pluginFixtures = writePluginFixtures(output, { count: 40 });
   const promptHookIds = pluginFixtures.pluginIds.slice(0, 2);
   for (const [index, id] of pluginFixtures.pluginIds.entries()) {
@@ -413,9 +399,10 @@ try {
     const framesBefore = eventFrames;
     await Promise.all([
       ...clients.map(async (client, index) => {
+        const maxRounds = Math.ceil((seconds * 1000 - index * 10) / integer("poll-ms"));
         let ordinal = 0;
         await delay(index * 10);
-        while (performance.now() < deadline) {
+        while (performance.now() < deadline && ordinal < maxRounds) {
           if (failure) {
             throw failure;
           }
@@ -440,17 +427,18 @@ try {
             mutations++;
           }
           ordinal++;
-          await delay(
-            Math.min(
-              Math.max(0, integer("poll-ms") - (performance.now() - at)),
-              Math.max(0, deadline - performance.now()),
-            ),
-          );
+          const nextAt = at + integer("poll-ms");
+          if (nextAt >= deadline) {
+            break;
+          }
+          await delay(Math.max(0, nextAt - performance.now()));
         }
       }),
       ...clients.slice(0, active).map(async (client, index) => {
+        const maxRounds = Math.ceil((seconds * 1000 - index * 50) / integer("turn-ms"));
+        let ordinal = 0;
         await delay(index * 50);
-        while (performance.now() < deadline) {
+        while (performance.now() < deadline && ordinal < maxRounds) {
           if (failure) {
             throw failure;
           }
@@ -468,15 +456,16 @@ try {
           assert(isRecord(completed) && completed.status === "ok", "mock turn failed");
           assert(successfulTools.delete(runId), "turn lacked successful read/grep tool evidence");
           turns++;
-          await delay(
-            Math.min(
-              Math.max(0, integer("turn-ms") - (performance.now() - at)),
-              Math.max(0, deadline - performance.now()),
-            ),
-          );
+          ordinal++;
+          const nextAt = at + integer("turn-ms");
+          if (nextAt >= deadline) {
+            break;
+          }
+          await delay(Math.max(0, nextAt - performance.now()));
         }
       }),
     ]);
+    await delay(Math.max(0, deadline - performance.now()));
     if (failure) {
       throw failure;
     }
