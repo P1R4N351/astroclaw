@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { ChannelInboundMediaInput } from "astroclaw/plugin-sdk/channel-inbound";
 import { readFileHandleBounded } from "astroclaw/plugin-sdk/file-access-runtime";
+import { mimeTypeFromFilePath, normalizeMimeType } from "astroclaw/plugin-sdk/media-mime";
 import { isInboundPathAllowed, kindFromMime } from "astroclaw/plugin-sdk/media-runtime";
 import { saveMediaBuffer } from "astroclaw/plugin-sdk/media-store";
 import { logVerbose } from "astroclaw/plugin-sdk/runtime-env";
@@ -10,10 +11,16 @@ import { resolvePreferredAstroclawTmpDir, withTempWorkspace } from "astroclaw/pl
 import { loadWebMedia } from "astroclaw/plugin-sdk/web-media";
 import type { IMessageAttachment } from "./types.js";
 
-function createTypeOnlyIMessageAttachment(
+export function createIMessageAttachmentMediaFact(
   attachment: IMessageAttachment,
 ): ChannelInboundMediaInput {
-  const contentType = attachment.mime_type?.trim() || undefined;
+  const rawMime = normalizeMimeType(attachment.mime_type);
+  const declaredMime = rawMime && rawMime !== "unknown" ? rawMime : undefined;
+  const inferredMime = declaredMime
+    ? undefined
+    : mimeTypeFromFilePath(attachment.original_path?.trim());
+  const contentType =
+    declaredMime ?? (inferredMime && inferredMime !== "image/svg+xml" ? inferredMime : undefined);
   return { contentType, kind: kindFromMime(contentType) ?? "unknown" };
 }
 
@@ -110,7 +117,7 @@ export async function stageIMessageAttachments(
     const attachmentPath = attachment.original_path?.trim();
     if (!attachmentPath || attachment.missing) {
       unavailableCount += 1;
-      staged.push(createTypeOnlyIMessageAttachment(attachment));
+      staged.push(createIMessageAttachmentMediaFact(attachment));
       continue;
     }
 
@@ -136,7 +143,7 @@ export async function stageIMessageAttachments(
       });
     } catch (err) {
       unavailableCount += 1;
-      staged.push(createTypeOnlyIMessageAttachment(attachment));
+      staged.push(createIMessageAttachmentMediaFact(attachment));
       logVerbose(`imessage: failed to stage inbound attachment: ${String(err)}`);
     }
   }
