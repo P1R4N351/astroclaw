@@ -4,9 +4,10 @@ import type {
 } from "@astroclaw/model-catalog-core/model-catalog-types";
 import { describe, expect, it, vi } from "vitest";
 import { normalizeCapabilities } from "./catalog.test-support.js";
+import { DecisionContractError } from "./contract-error.js";
+import { validateDecisionBatchV2 } from "./input-validation.js";
+import { validateDecisionResultV2 } from "./result-validation.js";
 import type { DecisionAnswerV2, DecisionBatchV2 } from "./types-v2.js";
-import { validateDecisionBatchV2, validateDecisionResultV2 } from "./validation-v2.js";
-import { DecisionContractError } from "./validation.js";
 
 const batch: DecisionBatchV2 = {
   state: { type: "text", text: "synthetic evidence" },
@@ -139,8 +140,6 @@ describe("V2 decision admission", () => {
       const before = structuredClone(value);
       check(value);
       expect(value).toEqual(before);
-      // Choice/Score categorical distributions require positive mass, including
-      // rounded TypeSafe-style reports. Independent abstention does not.
       for (const answers of [
         { ...value.answers, pick: choice(null, { yes: 0, no: 0 }) },
         { ...value.answers, rank: { type: "score", score: 1.25, probabilities: [0, 0, 0] } },
