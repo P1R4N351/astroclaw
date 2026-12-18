@@ -1,4 +1,3 @@
-// Slack tests cover prepare thread context plugin behavior.
 import type { App } from "@slack/bolt";
 import { resolveEnvelopeFormatOptions } from "astroclaw/plugin-sdk/channel-inbound";
 import type { ContextVisibilityMode, OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
