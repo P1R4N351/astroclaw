@@ -10,6 +10,7 @@ import {
 } from "astroclaw/plugin-sdk/reply-payload";
 import { retryAsync } from "astroclaw/plugin-sdk/retry-runtime";
 import { sleepWithAbort } from "astroclaw/plugin-sdk/runtime-env";
+import { isBlockedHostnameOrIp } from "astroclaw/plugin-sdk/ssrf-runtime";
 import { normalizeOptionalLowercaseString } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { MarkdownTableMode, MSTeamsReplyStyle } from "../runtime-api.js";
 import type { MSTeamsAccessTokenProvider } from "./attachments/types.js";
@@ -266,6 +267,19 @@ export async function sendMSTeamsMessages(
 
           const base64 = media.buffer.toString("base64");
           contentUrl = `data:${media.contentType};base64,${base64}`;
+        } else if (!contentUrl.startsWith("data:")) {
+          const url = URL.parse(contentUrl);
+          if (
+            !url ||
+            !["https:", "http:"].includes(url.protocol) ||
+            url.username ||
+            url.password ||
+            isBlockedHostnameOrIp(url.hostname)
+          ) {
+            throw new Error(
+              "Teams attachment rejected. Use a public HTTP or HTTPS URL and remove any embedded username or password.",
+            );
+          }
         }
 
         activity.attachments = [
