@@ -3,8 +3,8 @@ import type {
   GatewayControlUiIngressV2,
   GatewayIngressMessage,
   GatewayIngressSocketV1,
-} from "openclaw/plugin-sdk/gateway-ingress";
-import type { PluginServiceSchedulerV1 } from "openclaw/plugin-sdk/plugin-entry";
+} from "astroclaw/plugin-sdk/gateway-ingress";
+import type { PluginServiceSchedulerV1 } from "astroclaw/plugin-sdk/plugin-entry";
 import { isRetiredBindingError } from "./grant-bindings.js";
 import { UiRequestBody } from "./ui-tunnel-body.js";
 import {
@@ -53,7 +53,7 @@ type HttpStream = StreamBase & {
 type SocketStream = StreamBase & {
   kind: "ws";
   socket?: GatewayIngressSocketV1;
-  partial?: { kind: "text" | "binary"; bytes: Buffer };
+  partial?: { kind: "text" | "binary"; bytes: Buffer; length: number };
   sending: Promise<void>;
 };
 type Stream = HttpStream | SocketStream;
@@ -94,7 +94,6 @@ export class UiTunnel {
       }
       const stream = this.#streams.get(sid);
       if (!stream) {
-        // Cancellation and close can arrive after the local terminal frame.
         if (frame.type !== "ui.cancel" && frame.type !== "ui.ws.close") {
           invalid("Unknown Control UI stream.");
         }
@@ -460,15 +459,29 @@ export class UiTunnel {
     if (stream.partial && stream.partial.kind !== kind) {
       invalid("WebSocket fragments must use the same data type.");
     }
-    if ((stream.partial?.bytes.byteLength ?? 0) + bytes.byteLength > 25 * 1024 * 1024) {
+    const length = (stream.partial?.length ?? 0) + bytes.byteLength;
+    const maxBytes = 25 * 1024 * 1024;
+    if (length > maxBytes) {
       throw new UiTunnelError("limit_exceeded", "WebSocket messages must not exceed 25 MiB.");
     }
-    const complete = stream.partial ? Buffer.concat([stream.partial.bytes, bytes]) : bytes;
-    stream.partial = { kind, bytes: complete };
+    const partial = stream.partial ?? { kind, bytes, length };
+    if (stream.partial) {
+      if (length > partial.bytes.byteLength) {
+        const grown = Buffer.allocUnsafe(
+          Math.min(maxBytes, Math.max(length, partial.bytes.byteLength * 2)),
+        );
+        partial.bytes.copy(grown, 0, 0, partial.length);
+        partial.bytes = grown;
+      }
+      bytes.copy(partial.bytes, partial.length);
+      partial.length = length;
+    }
+    stream.partial = partial;
     if (more) {
       return;
     }
     stream.partial = undefined;
+    const complete = partial.bytes.subarray(0, partial.length);
     const message: GatewayIngressMessage =
       kind === "text" ? { kind, text: complete.toString("utf8") } : { kind, bytes: complete };
     stream.sending = stream.sending.then(async () => {
