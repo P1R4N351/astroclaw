@@ -1,7 +1,7 @@
-// Openai tests cover openai plugin behavior.
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import OpenAI from "openai";
 import type { ResolvedTtsConfig } from "astroclaw/plugin-sdk/agent-runtime";
 import { AuthStorage, ModelRegistry } from "astroclaw/plugin-sdk/agent-sessions";
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
@@ -19,7 +19,6 @@ import {
   isServerErrorMessage,
   isTimeoutErrorMessage,
 } from "astroclaw/plugin-sdk/test-live";
-import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
 import { createReferencePng as createSyntheticPng } from "../test-support/generation-live-test-helpers.js";
 import { createModelProviderConfig } from "../test-support/model-provider-config.test-support.js";
@@ -84,11 +83,6 @@ function resolveLiveOpenAISkipReason(error: unknown): string | null {
   return null;
 }
 
-/**
- * Builds a synthetic config carrying only the live OpenAI credential this suite needs.
- * Deliberately does not read the operator's real ~/.openclaw config: strict schema
- * validation on that real, possibly-unmigrated file must never gate live provider tests.
- */
 function createLiveConfig(): OpenClawConfig {
   return createModelProviderConfig({
     openai: {
@@ -242,7 +236,6 @@ describeLive("openai plugin live", () => {
   it("transcribes fixture speech through the registered media provider", async () => {
     const { mediaProviders } = await registerOpenAIPlugin();
     const mediaProvider = requireRegisteredProvider(mediaProviders, "openai");
-    // Keep the batch STT proof independent of the live TTS endpoint.
     const audio = await fs.readFile(
       new URL("./test-fixtures/batch-transcription.mp3", import.meta.url),
     );
