@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import * as config from "openclaw/plugin-sdk/runtime-config-snapshot";
+import * as config from "astroclaw/plugin-sdk/runtime-config-snapshot";
 import { describe, expect, it } from "vitest";
 import {
   appendTranscriptMessage,
@@ -64,7 +64,6 @@ describe("session archive identity", () => {
       await fs.mkdir(path.dirname(storePath), { recursive: true });
       await state.writeConfig({ session: { store: storePath } });
       config.clearRuntimeConfigSnapshot();
-      config.clearConfigCache();
       await config.captureRuntimeConfigAsyncReader()();
       await upsertSessionEntryCore(identity, { sessionId, updatedAt: 1 });
       await appendTranscriptMessage(identity, {
