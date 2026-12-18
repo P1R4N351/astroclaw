@@ -3,7 +3,7 @@ import type { AssistantMessage } from "@astroclaw/llm-core";
 import type { AgentToolCall } from "./types.js";
 
 export type AgentToolPendingInput = {
-  hasPending: () => boolean;
+  hasPending: (kind?: "wait") => boolean;
   subscribe: (listener: () => void) => () => void;
 };
 
