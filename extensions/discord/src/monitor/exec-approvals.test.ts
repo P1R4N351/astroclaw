@@ -1,4 +1,3 @@
-// Discord tests cover exec approvals plugin behavior.
 import type { ApprovalResolveResult } from "astroclaw/plugin-sdk/approval-gateway-runtime";
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
