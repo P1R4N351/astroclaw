@@ -49,20 +49,29 @@ function comparison(activeSteer: unknown, withIdentity = true): ChatSendRetryCom
     source: "pending",
   };
 }
-it.each(["pending", "transcript"] as const)(
-  "fails closed on keyless transformed %s text but accepts unchanged retained text",
-  (source) => {
-    const keyless = { ...request, requestIdentity: undefined };
-    const retained = { ...comparison(marker, false), source };
-    expect(compareChatSendSubmittedInput(keyless, session, retained)).toBe("unverifiable");
-    expect(
-      compareChatSendSubmittedInput(keyless, session, {
-        ...retained,
-        submitted: { ...retained.submitted!, content: request.p.message },
-      }),
-    ).toBe(false);
-  },
-);
+it("requires a verifiable recording identity even when the retained words match", () => {
+  const text = { ...request, activeSteer: undefined, requestIdentity: undefined };
+  const retained = comparison(undefined, false);
+  retained.submitted = { ...retained.submitted!, content: text.rawMessage };
+  expect(compareChatSendSubmittedInput(text, session, retained)).toBe(false);
+  const audio = { ...text, hasDictationAudio: true as const };
+  expect(compareChatSendSubmittedInput(audio, session, retained)).toBe(true);
+  const identified = { ...audio, requestIdentity: "same-hmac" };
+  expect(compareChatSendSubmittedInput(identified, session, retained)).toBe(true);
+  expect(compareChatSendSubmittedInput(identified, session, comparison(undefined))).toBe(false);
+});
+
+it("fails closed on keyless transformed text but accepts unchanged retained text", () => {
+  const keyless = { ...request, requestIdentity: undefined };
+  const retained = comparison(marker, false);
+  expect(compareChatSendSubmittedInput(keyless, session, retained)).toBe("unverifiable");
+  expect(
+    compareChatSendSubmittedInput(keyless, session, {
+      ...retained,
+      submitted: { ...retained.submitted!, content: request.p.message },
+    }),
+  ).toBe(false);
+});
 it("requires proof that keyless retained text was not transformed", () => {
   const retained = comparison({ ...marker, textUnchanged: false }, false);
   retained.submitted = { ...retained.submitted!, content: request.p.message };
