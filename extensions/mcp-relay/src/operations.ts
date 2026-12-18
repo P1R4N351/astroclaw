@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { buildTimeoutAbortSignal } from "openclaw/plugin-sdk/extension-shared";
-import type { PluginLogger } from "openclaw/plugin-sdk/plugin-entry";
-import { isRecord, readStringValue } from "openclaw/plugin-sdk/string-coerce-runtime";
+import { buildTimeoutAbortSignal } from "astroclaw/plugin-sdk/extension-shared";
+import type { PluginLogger } from "astroclaw/plugin-sdk/plugin-entry";
+import { isRecord, readStringValue } from "astroclaw/plugin-sdk/string-coerce-runtime";
 import type { GatewayRequest } from "./gateway-request.js";
 import { RelayError, truncateText } from "./protocol.js";
 
@@ -203,14 +203,13 @@ export function createOperations({
         includeDerivedTitles: true,
       });
     } catch (error) {
-      const { isGatewayClientRequestError } = await import("openclaw/plugin-sdk/gateway-runtime");
+      const { isGatewayClientRequestError } = await import("astroclaw/plugin-sdk/gateway-runtime");
       if (
         !isGatewayClientRequestError(error) ||
         !["FORBIDDEN", "INVALID_REQUEST"].includes(error.gatewayCode)
       ) {
         throw error;
       }
-      // Hidden and absent sessions have the same public result; ingress invalidation still throws.
     }
     if (!isRecord(result) || !result.session) {
       throw new RelayError(
@@ -389,7 +388,6 @@ export function createOperations({
               "The latest conversation page has no message anchor. Open it in OpenClaw and retry.",
             );
           }
-          // Anchor once so subsequent pages use the host's source-bound opaque cursor.
           page = anchor ? await readHistory(session, { messageId: anchor, limit }, request) : tail;
         }
         return {
@@ -487,17 +485,14 @@ export function createOperations({
     assertAuthority: () => void,
     boundRequest: GatewayRequest,
   ): Promise<unknown> => {
-    // The SDK binding has no deadline; agent.wait owns its observation timeout.
     const request: GatewayRequest = async (method, requestParams) => {
       assertAuthority();
-      // Accepted runs retain the request signal; stop the deadline at RPC settlement.
       const { signal, cleanup } = buildTimeoutAbortSignal({
         timeoutMs: method === "agent.wait" ? undefined : 15_000,
       });
       try {
         return await boundRequest(method, requestParams, signal ? { signal } : undefined);
       } catch (error) {
-        // Host errors can echo request content; log only the failed operation.
         logger.error(`mcp-relay: op=${op} method=${method} failed`);
         if (signal?.aborted) {
           throw new RelayError(
