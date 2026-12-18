@@ -1,4 +1,3 @@
-// Root integration scope: packages cannot import extensions, and test/helpers cannot own them.
 import { GenerateContentResponse } from "@google/genai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -39,18 +38,17 @@ const upstream = vi.hoisted(() => ({
   google: vi.fn(),
 }));
 
-// Match the provider suites' SDK boundaries; no adapter or usage projection is mocked.
 vi.mock("@google/genai", async (importOriginal) => ({
   ...(await importOriginal()),
   GoogleGenAI: class {
     models = { generateContentStream: upstream.google };
   },
 }));
-vi.mock("openclaw/plugin-sdk/provider-transport-runtime", async (importOriginal) => ({
+vi.mock("astroclaw/plugin-sdk/provider-transport-runtime", async (importOriginal) => ({
   ...(await importOriginal()),
   buildGuardedModelFetch: () => upstream.fetch,
 }));
-vi.mock("openclaw/plugin-sdk/ssrf-runtime", async (importOriginal) => ({
+vi.mock("astroclaw/plugin-sdk/ssrf-runtime", async (importOriginal) => ({
   ...(await importOriginal()),
   fetchWithSsrFGuard: upstream.guardedFetch,
 }));
@@ -74,7 +72,6 @@ async function* events(values: unknown[]) {
 
 function respond(response: Response) {
   upstream.fetch.mockResolvedValue(response);
-  // Built-ins use the package host; plugin transports use the guarded-fetch ports above.
   configureAiTransportHost({ ...initialHost, buildModelFetch: () => upstream.fetch });
   vi.stubGlobal("fetch", upstream.fetch);
 }
@@ -151,7 +148,6 @@ type Row = {
   field: string;
   measured: number;
   total: number;
-  // Apple FM validates both counts in its native resultSchema: no usage-less completed result exists.
   requiresUsage?: boolean;
   unmeasuredCase?: string;
   run: (withUsage: boolean) => Promise<AssistantMessage>;
@@ -248,23 +244,21 @@ const rows: Row[] = [
       },
     }),
   ),
-  ...(["google-generative-ai", "google-vertex"] as const).map(
-    (api): Row => ({
-      name: api,
-      api,
-      field: "usageMetadata.promptTokenCount",
-      measured: 37,
-      total: 42,
-      run: async (withUsage) => {
-        upstream.google.mockResolvedValue(
-          events([Object.assign(new GenerateContentResponse(), geminiChunk(withUsage))]),
-        );
-        return builtin(
-          model(api, api === "google-vertex" ? "google-vertex" : "google", "gemini-2.5-flash"),
-        );
-      },
-    }),
-  ),
+  ...(["google-generative-ai", "google-vertex"] as const).map((api): Row => ({
+    name: api,
+    api,
+    field: "usageMetadata.promptTokenCount",
+    measured: 37,
+    total: 42,
+    run: async (withUsage) => {
+      upstream.google.mockResolvedValue(
+        events([Object.assign(new GenerateContentResponse(), geminiChunk(withUsage))]),
+      );
+      return builtin(
+        model(api, api === "google-vertex" ? "google-vertex" : "google", "gemini-2.5-flash"),
+      );
+    },
+  })),
   {
     name: "google-interactions",
     api: "google-interactions",
@@ -339,7 +333,6 @@ const rows: Row[] = [
     total: 42,
     run: async (withUsage) => {
       respond(completionsResponse(withUsage));
-      // Disable preloading; responseFormat selects LM Studio's real Completions delegation.
       const run = wrapLmstudioInferencePreload({
         provider: "lmstudio",
         modelId: "qwen3.5-0.8b",
@@ -367,7 +360,6 @@ const rows: Row[] = [
     field: "done.usage.input + cacheRead + cacheWrite",
     measured: 64,
     total: 76,
-    // Radius validates every numeric count: the valid unmeasured terminal has zero counts.
     unmeasuredCase: "zero prompt usage (terminal requires numeric counts)",
     run: async (withUsage) => {
       respond(
