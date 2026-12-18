@@ -1,8 +1,8 @@
-import { streamSimple, type Context, type Model } from "openclaw/plugin-sdk/llm";
-import type { ProviderRuntimeModel } from "openclaw/plugin-sdk/plugin-entry";
-import { registerSingleProviderPlugin } from "openclaw/plugin-sdk/plugin-test-runtime";
-import { clearLiveCatalogCacheForTests } from "openclaw/plugin-sdk/provider-catalog-live-runtime";
-import * as ssrfRuntime from "openclaw/plugin-sdk/ssrf-runtime";
+import { streamSimple, type Context, type Model } from "astroclaw/plugin-sdk/llm";
+import type { ProviderRuntimeModel } from "astroclaw/plugin-sdk/plugin-entry";
+import { registerSingleProviderPlugin } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { clearLiveCatalogCacheForTests } from "astroclaw/plugin-sdk/provider-catalog-live-runtime";
+import * as ssrfRuntime from "astroclaw/plugin-sdk/ssrf-runtime";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import plugin from "./index.js";
 import {
@@ -71,6 +71,25 @@ describe("ClawRouter Cohere compatibility client", () => {
       apiKey: "synthetic-router-key",
     });
   };
+
+  it.each([true, false])(
+    "uses the selected compatibility endpoint for audio input (%s)",
+    async (audio) => {
+      const payload = catalog();
+      const input = audio ? ["text", "audio"] : ["text"];
+      Object.assign(payload.providers[0]!.models[0]!, {
+        nativeCapabilities: {
+          version: "clawrouter.native-capabilities.v1",
+          endpoints: {
+            compatibility_chat: { input },
+            chat_completions: { input: audio ? ["text"] : ["text", "audio"] },
+          },
+        },
+      });
+      const { models } = await discover(payload);
+      expect(models.find((model) => model.id === MODEL)?.input).toEqual(input);
+    },
+  );
 
   it.each(["wrapStreamFn", "wrapSimpleCompletionStreamFn"] as const)(
     "discovers and streams through %s",
