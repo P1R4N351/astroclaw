@@ -1,4 +1,3 @@
-// Discord tests cover route resolution plugin behavior.
 import type { OpenClawConfig } from "astroclaw/plugin-sdk/config-contracts";
 import type { ResolvedAgentRoute } from "astroclaw/plugin-sdk/routing";
 import { describe, expect, it } from "vitest";
