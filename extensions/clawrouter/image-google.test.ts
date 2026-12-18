@@ -1,17 +1,16 @@
-import "openclaw/plugin-sdk/compiled-subprocess-testing";
+import "astroclaw/plugin-sdk/compiled-subprocess-testing";
 import type { ServerResponse } from "node:http";
 import { buffer } from "node:stream/consumers";
-import { createDeferred } from "openclaw/plugin-sdk/concurrency-runtime";
-import { generateImage } from "openclaw/plugin-sdk/image-generation-runtime";
-import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
-import { createCapturedPluginRegistration } from "openclaw/plugin-sdk/plugin-test-runtime";
-import { useIsolatedStateGuard, withServer } from "openclaw/plugin-sdk/test-env";
+import { createDeferred } from "astroclaw/plugin-sdk/concurrency-runtime";
+import { generateImage } from "astroclaw/plugin-sdk/image-generation-runtime";
+import type { OpenClawConfig } from "astroclaw/plugin-sdk/plugin-entry";
+import { createCapturedPluginRegistration } from "astroclaw/plugin-sdk/plugin-test-runtime";
+import { useIsolatedStateGuard, withServer } from "astroclaw/plugin-sdk/test-env";
 import { describe, expect, it } from "vitest";
 import plugin from "./index.js";
 
 const upstream = "gemini-3.1-flash-image";
 const model = "google/" + upstream;
-// Decoder-verified offline 2x2 PNG also used by the qualified Worker wrapper.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVQI12NkYPj/n4GBgYGJAQoAHRkCAhxhMhsAAAAASUVORK5CYII=",
   "base64",
